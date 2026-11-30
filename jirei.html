@@ -256,9 +256,8 @@
         <div class="p-4 sm:p-7 overflow-y-auto flex-1 space-y-5">
           <!-- 写真スライダー -->
           <div id="detailPhotoSliderSection" class="hidden bg-slate-900 rounded-xl overflow-hidden border border-slate-300 shadow-sm">
-            <div id="sliderViewport" class="relative h-64 sm:h-96 bg-slate-950 flex items-center justify-center select-none group">
-              <img id="sliderCurrentImg" src="" alt="実施例写真" onclick="openFullscreenPhoto()" title="クリック・タップで全画面表示"
-                class="max-h-full max-w-full object-contain transition-opacity duration-200 cursor-zoom-in" />
+            <div id="sliderViewport" class="relative h-64 sm:h-96 bg-slate-950 flex items-center justify-center select-none">
+              <img id="sliderCurrentImg" src="" alt="実施例写真" class="max-h-full max-w-full object-contain transition-opacity duration-200" />
               <button type="button" id="sliderPrevBtn" onclick="movePhotoSlide(-1)"
                 class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center shadow-md">
                 <i class="fa-solid fa-chevron-left"></i>
@@ -267,13 +266,9 @@
                 class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center shadow-md">
                 <i class="fa-solid fa-chevron-right"></i>
               </button>
-              <div id="sliderStageBadge" class="absolute top-3 left-3 px-3 py-1 rounded-full bg-emerald-600/90 text-white text-xs font-bold shadow pointer-events-none"></div>
-              <div id="sliderCounter" class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 text-white text-xs font-mono font-bold pointer-events-none">1 / 1</div>
-              <button type="button" onclick="openFullscreenPhoto()"
-                class="absolute bottom-11 right-3 px-2.5 py-1 rounded-full bg-black/65 hover:bg-black/85 text-white text-[11px] font-medium flex items-center gap-1 shadow transition">
-                <i class="fa-solid fa-expand"></i><span>全画面</span>
-              </button>
-              <div id="sliderCaption" class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 py-3 text-white text-xs sm:text-sm font-medium pointer-events-none"></div>
+              <div id="sliderStageBadge" class="absolute top-3 left-3 px-3 py-1 rounded-full bg-emerald-600/90 text-white text-xs font-bold shadow"></div>
+              <div id="sliderCounter" class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 text-white text-xs font-mono font-bold">1 / 1</div>
+              <div id="sliderCaption" class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 py-3 text-white text-xs sm:text-sm font-medium"></div>
             </div>
             <div id="sliderThumbnails" class="flex items-center gap-2 p-2.5 bg-slate-800 overflow-x-auto"></div>
           </div>
@@ -290,10 +285,16 @@
             </div>
           </div>
 
-          <!-- 工夫した点・導入後の効果 -->
-          <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-4">
-            <div class="text-xs font-bold text-emerald-900 mb-1.5"><i class="fa-solid fa-lightbulb text-emerald-600 mr-1"></i>施工・選定の工夫点 ＆ 導入後の効果</div>
-            <p id="detailSolution" class="text-sm text-slate-800 leading-relaxed whitespace-pre-line"></p>
+          <!-- 工夫した点・導入後の効果（個別表示） -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="detailIngenuityBox" class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-4">
+              <div class="text-xs font-bold text-emerald-900 mb-1.5"><i class="fa-solid fa-lightbulb text-emerald-600 mr-1"></i>施工・選定の工夫点</div>
+              <p id="detailIngenuity" class="text-sm text-slate-800 leading-relaxed whitespace-pre-line"></p>
+            </div>
+            <div id="detailEffectBox" class="bg-teal-50/80 border border-teal-200 rounded-xl p-4">
+              <div class="text-xs font-bold text-teal-900 mb-1.5"><i class="fa-solid fa-circle-check text-teal-600 mr-1"></i>導入後の効果</div>
+              <p id="detailEffect" class="text-sm text-slate-800 leading-relaxed whitespace-pre-line"></p>
+            </div>
           </div>
 
           <!-- 費用・担当業者・製品名 -->
@@ -321,41 +322,6 @@
           </div>
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- ==================== 全画面写真ライトボックスモーダル ==================== -->
-  <div id="fullscreenPhotoModal" class="hidden fixed inset-0 z-[60] bg-black/95 flex flex-col select-none" role="dialog" aria-modal="true">
-    <!-- 上部バー -->
-    <div class="flex items-center justify-between px-4 py-3 text-white bg-gradient-to-b from-black/80 to-transparent z-10 shrink-0">
-      <div class="flex items-center gap-2 min-w-0">
-        <span id="fsStageBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold shrink-0"></span>
-        <span id="fsCounter" class="text-xs sm:text-sm font-mono font-bold text-slate-300 shrink-0">1 / 1</span>
-      </div>
-      <button type="button" onclick="closeFullscreenPhoto()" aria-label="全画面を閉じる"
-        class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition shrink-0">
-        <i class="fa-solid fa-xmark text-xl"></i>
-      </button>
-    </div>
-
-    <!-- 中央画像表示エリア -->
-    <div id="fsViewport" onclick="if(event.target === this) closeFullscreenPhoto()"
-      class="relative flex-1 flex items-center justify-center overflow-hidden px-2 sm:px-14">
-      <img id="fsCurrentImg" src="" alt="全画面写真" class="max-h-full max-w-full object-contain" />
-
-      <button type="button" id="fsPrevBtn" onclick="movePhotoSlide(-1)" aria-label="前の写真"
-        class="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center shadow-lg transition">
-        <i class="fa-solid fa-chevron-left text-lg"></i>
-      </button>
-      <button type="button" id="fsNextBtn" onclick="movePhotoSlide(1)" aria-label="次の写真"
-        class="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center shadow-lg transition">
-        <i class="fa-solid fa-chevron-right text-lg"></i>
-      </button>
-    </div>
-
-    <!-- 下部キャプション -->
-    <div class="px-4 py-3.5 text-center text-white bg-gradient-to-t from-black/85 to-transparent shrink-0 pb-safe">
-      <p id="fsCaption" class="text-xs sm:text-sm font-medium text-slate-100 max-w-3xl mx-auto"></p>
     </div>
   </div>
 
@@ -421,7 +387,7 @@
             <p class="text-[11px] text-slate-500">※プライバシー保護のため、表札や個人情報が写り込まないようご注意ください。選択画像は自動リサイズされます。</p>
           </div>
 
-          <!-- 対象者像・課題・工夫 -->
+          <!-- 対象者像・課題・工夫・効果（すべて任意・個別入力） -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-xs font-bold text-sky-900 mb-1">対象者像・身体状況（匿名）</label>
@@ -431,9 +397,13 @@
               <label class="block text-xs font-bold text-rose-900 mb-1">導入前の課題・困りごと</label>
               <textarea id="formIssue" rows="2" placeholder="例：玄関框の段差が高く、外出時に家族の抱え上げが必要で転倒リスクが高かった" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea>
             </div>
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-emerald-900 mb-1">施工・選定の工夫点 ＆ 導入後の効果 <span class="text-rose-500">*</span></label>
-              <textarea id="formSolution" required rows="3" placeholder="例：式台（高さ14cm）を固定設置し、上がり框の縦手すりと玄関ポーチの横手すりを連続配置。見守りだけで安全に昇降できるようになりデイへの外出意欲が向上。" class="w-full px-3 py-2 border border-emerald-300 bg-emerald-50/30 rounded-lg text-sm"></textarea>
+            <div>
+              <label class="block text-xs font-bold text-emerald-900 mb-1">施工・選定の工夫点（任意）</label>
+              <textarea id="formIngenuity" rows="3" placeholder="例：式台（高さ14cm）を固定設置し、上がり框の縦手すりと玄関ポーチの横手すりを連続配置。" class="w-full px-3 py-2 border border-emerald-300 bg-emerald-50/30 rounded-lg text-sm"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-teal-900 mb-1">導入後の効果（任意）</label>
+              <textarea id="formEffect" rows="3" placeholder="例：見守りだけで安全に昇降できるようになり、デイサービスへの外出意欲が向上。" class="w-full px-3 py-2 border border-teal-300 bg-teal-50/30 rounded-lg text-sm"></textarea>
             </div>
           </div>
 
@@ -513,7 +483,9 @@
         photos: [],
         userProfile: '80代後半・要介護2・両変形性膝関節症、坂道の多い地域在住',
         issue: '玄関框の段差が高く、外出時に足が上がらず転倒しかけた。屋外アプローチにも手すりがなくデイサービスの送迎車までの移動が不安定。',
-        solution: '玄関土間に木製式台をアンカー固定し1段あたりの高さを13cmに軽減。室内側の縦手すりから屋外ポーチの横手すりまで動線が途切れないよう連続設置したことで、見守りレベルで安全に外出できるようになった。',
+        ingenuity: '玄関土間に木製式台をアンカー固定し1段あたりの高さを13cmに軽減。室内側の縦手すりから屋外ポーチの横手すりまで動線が途切れないよう連続設置。',
+        effect: '見守りレベルで安全に昇降できるようになり、デイサービスへの外出意欲が向上。',
+        solution: '',
         productName: 'マツ六 フリーRレール・木製式台',
         cost: '総額 約11.2万円（1割負担 約11,200円）',
         vendor: '長崎福祉住環境サポート',
@@ -529,7 +501,9 @@
         photos: [],
         userProfile: '70代男性・要介護1・脳梗塞後遺症（左片麻痺）・市営住宅居住',
         issue: '賃貸のため壁へのビス打ち工事の承諾に時間がかかる状況。トイレ内の立ち座りとズボンの上げ下げ時にバランスを崩しやすい。',
-        solution: '床と天井で突っ張るタイプの手すりと便器囲い型フレームをレンタルで即日導入。健側（右手）でしっかり引き寄せながら立ち上がれる位置に調整し、退院当日から安全にトイレ動作が自立した。',
+        ingenuity: '床と天井で突っ張るタイプの手すりと便器囲い型フレームをレンタルで即日導入し、健側（右手）で引き寄せやすい位置に調整。',
+        effect: '退院当日から安全にトイレ動作が自立。',
+        solution: '',
         productName: 'ベストポジションバー / たちあっぷ',
         cost: 'レンタル月額 約600円（1割負担）',
         vendor: 'みなと福祉用具レンタル',
@@ -550,6 +524,19 @@
       places: [],
       itemTypes: []
     };
+
+    function getCaseIngenuity(item) {
+      if (item.ingenuity !== undefined) return item.ingenuity || '';
+      return item.solution || '';
+    }
+
+    function getCaseEffect(item) {
+      return item.effect || '';
+    }
+
+    function getCaseSummaryText(item) {
+      return [getCaseIngenuity(item), getCaseEffect(item), item.solution || ''].filter(Boolean).join(' / ');
+    }
 
     document.addEventListener('DOMContentLoaded', async () => {
       loadLocalCache();
@@ -695,7 +682,8 @@
 
         if (kw) {
           const text = [
-            item.title, item.category, item.place, item.userProfile, item.issue, item.solution,
+            item.title, item.category, item.place, item.userProfile, item.issue,
+            getCaseIngenuity(item), getCaseEffect(item), item.solution,
             item.productName, item.cost, item.vendor, ...(item.itemTypes || [])
           ].join(' ').toLowerCase();
           if (!kw.split(/\s+/).every(k => text.includes(k))) return false;
@@ -745,6 +733,7 @@
       const photos = Array.isArray(item.photos) ? item.photos.filter(p => p && p.url) : [];
       const coverPhoto = photos.length > 0 ? normalizeImageUrl(photos[photos.length - 1].url) : '';
       const coverStage = photos.length > 0 ? (photos[photos.length - 1].stage || '') : '';
+      const summaryText = getCaseSummaryText(item);
 
       const itemBadges = (item.itemTypes || []).slice(0, 3).map(t =>
         `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">${escapeHtml(t)}</span>`
@@ -779,7 +768,7 @@
 
               ${itemBadges ? `<div class="flex flex-wrap gap-1 mb-2.5">${itemBadges}</div>` : ''}
 
-              <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed bg-slate-50 p-2.5 rounded-lg border border-slate-200/70 mb-2.5">${escapeHtml(item.solution || '')}</p>
+              ${summaryText ? `<p class="text-xs text-slate-600 line-clamp-2 leading-relaxed bg-slate-50 p-2.5 rounded-lg border border-slate-200/70 mb-2.5">${escapeHtml(summaryText)}</p>` : ''}
 
               <div class="text-xs text-slate-500 space-y-0.5">
                 ${item.productName ? `<div class="truncate"><i class="fa-solid fa-box-open text-slate-400 w-4"></i>${escapeHtml(item.productName)}</div>` : ''}
@@ -811,7 +800,7 @@
       await saveCasesToStorage();
     }
 
-    // ==================== 写真スライダー & 全画面表示 ====================
+    // ==================== 写真スライダー ====================
     function initDetailPhotoSlider(photos) {
       const section = document.getElementById('detailPhotoSliderSection');
       currentSliderPhotos = Array.isArray(photos) ? photos.filter(p => p && p.url) : [];
@@ -839,14 +828,9 @@
     function renderPhotoSlide() {
       const total = currentSliderPhotos.length;
       const current = currentSliderPhotos[currentSlideIndex];
-      const imgUrl = normalizeImageUrl(current.url);
-      const captionText = current.caption || `写真 ${currentSlideIndex + 1}`;
-      const showNav = total > 1;
-
-      // 詳細モーダル側スライダー更新
-      document.getElementById('sliderCurrentImg').src = imgUrl;
+      document.getElementById('sliderCurrentImg').src = normalizeImageUrl(current.url);
       document.getElementById('sliderCounter').textContent = `${currentSlideIndex + 1} / ${total}`;
-      document.getElementById('sliderCaption').textContent = captionText;
+      document.getElementById('sliderCaption').textContent = current.caption || `写真 ${currentSlideIndex + 1}`;
 
       const stageBadge = document.getElementById('sliderStageBadge');
       if (current.stage) {
@@ -856,6 +840,7 @@
         stageBadge.classList.add('hidden');
       }
 
+      const showNav = total > 1;
       document.getElementById('sliderPrevBtn').classList.toggle('hidden', !showNav);
       document.getElementById('sliderNextBtn').classList.toggle('hidden', !showNav);
 
@@ -865,66 +850,17 @@
           <img src="${escapeHtml(normalizeImageUrl(p.url))}" alt="" class="w-full h-full object-cover" />
         </button>
       `).join('');
-
-      // 全画面ライトボックスが開いている場合は同期更新
-      const fsModal = document.getElementById('fullscreenPhotoModal');
-      if (fsModal && !fsModal.classList.contains('hidden')) {
-        document.getElementById('fsCurrentImg').src = imgUrl;
-        document.getElementById('fsCounter').textContent = `${currentSlideIndex + 1} / ${total}`;
-        document.getElementById('fsCaption').textContent = captionText;
-
-        const fsStageBadge = document.getElementById('fsStageBadge');
-        if (current.stage) {
-          fsStageBadge.textContent = current.stage;
-          fsStageBadge.classList.remove('hidden');
-        } else {
-          fsStageBadge.classList.add('hidden');
-        }
-
-        document.getElementById('fsPrevBtn').classList.toggle('hidden', !showNav);
-        document.getElementById('fsNextBtn').classList.toggle('hidden', !showNav);
-      }
-    }
-
-    function openFullscreenPhoto() {
-      if (currentSliderPhotos.length === 0) return;
-      document.getElementById('fullscreenPhotoModal').classList.remove('hidden');
-      renderPhotoSlide();
-    }
-
-    function closeFullscreenPhoto() {
-      document.getElementById('fullscreenPhotoModal').classList.add('hidden');
     }
 
     function initSliderTouchEvents() {
-      ['sliderViewport', 'fsViewport'].forEach(id => {
-        const viewport = document.getElementById(id);
-        if (!viewport) return;
-        let startX = 0;
-        viewport.addEventListener('touchstart', e => {
-          if (e.touches.length === 1) startX = e.changedTouches[0].screenX;
-        }, { passive: true });
-        viewport.addEventListener('touchend', e => {
-          if (e.changedTouches.length === 1) {
-            const diffX = e.changedTouches[0].screenX - startX;
-            if (Math.abs(diffX) > 40) movePhotoSlide(diffX < 0 ? 1 : -1);
-          }
-        }, { passive: true });
-      });
-
-      document.addEventListener('keydown', e => {
-        const fsModal = document.getElementById('fullscreenPhotoModal');
-        const detailModal = document.getElementById('detailModal');
-        if (!fsModal.classList.contains('hidden')) {
-          if (e.key === 'Escape') closeFullscreenPhoto();
-          else if (e.key === 'ArrowLeft') movePhotoSlide(-1);
-          else if (e.key === 'ArrowRight') movePhotoSlide(1);
-        } else if (!detailModal.classList.contains('hidden')) {
-          if (e.key === 'Escape') closeDetailModal();
-          else if (e.key === 'ArrowLeft') movePhotoSlide(-1);
-          else if (e.key === 'ArrowRight') movePhotoSlide(1);
-        }
-      });
+      const viewport = document.getElementById('sliderViewport');
+      if (!viewport) return;
+      let startX = 0;
+      viewport.addEventListener('touchstart', e => { startX = e.changedTouches[0].screenX; }, { passive: true });
+      viewport.addEventListener('touchend', e => {
+        const diffX = e.changedTouches[0].screenX - startX;
+        if (Math.abs(diffX) > 40) movePhotoSlide(diffX < 0 ? 1 : -1);
+      }, { passive: true });
     }
 
     function openDetailModal(id) {
@@ -948,7 +884,8 @@
 
       document.getElementById('detailUserProfile').textContent = item.userProfile || '（記載なし）';
       document.getElementById('detailIssue').textContent = item.issue || '（記載なし）';
-      document.getElementById('detailSolution').textContent = item.solution || '（記載なし）';
+      document.getElementById('detailIngenuity').textContent = getCaseIngenuity(item) || '（記載なし）';
+      document.getElementById('detailEffect').textContent = getCaseEffect(item) || '（記載なし）';
       document.getElementById('detailProductName').textContent = item.productName || '未登録';
       document.getElementById('detailCost').textContent = item.cost || '未登録';
       document.getElementById('detailVendor').textContent = item.vendor || '未登録';
@@ -969,11 +906,7 @@
       document.getElementById('detailModal').classList.remove('hidden');
     }
 
-    function closeDetailModal() {
-      closeFullscreenPhoto();
-      document.getElementById('detailModal').classList.add('hidden');
-      currentDetailId = null;
-    }
+    function closeDetailModal() { document.getElementById('detailModal').classList.add('hidden'); currentDetailId = null; }
 
     // ==================== フォーム制御 ====================
     function initFormUI() {
@@ -1050,7 +983,8 @@
         (item.photos || []).forEach(p => addPhotoRow(p.stage || '施工後（After）', p.caption || '', p.url || ''));
         document.getElementById('formUserProfile').value = item.userProfile || '';
         document.getElementById('formIssue').value = item.issue || '';
-        document.getElementById('formSolution').value = item.solution || '';
+        document.getElementById('formIngenuity').value = getCaseIngenuity(item);
+        document.getElementById('formEffect').value = getCaseEffect(item);
         document.getElementById('formProductName').value = item.productName || '';
         document.getElementById('formCost').value = item.cost || '';
         document.getElementById('formVendor').value = item.vendor || '';
@@ -1074,6 +1008,9 @@
         url: row.querySelector('.photo-url').value.trim()
       })).filter(p => p.url);
 
+      const ingenuity = document.getElementById('formIngenuity').value.trim();
+      const effect = document.getElementById('formEffect').value.trim();
+
       const payload = {
         id: id || 'case_' + Date.now(),
         title: document.getElementById('formTitle').value.trim(),
@@ -1083,7 +1020,9 @@
         photos,
         userProfile: document.getElementById('formUserProfile').value.trim(),
         issue: document.getElementById('formIssue').value.trim(),
-        solution: document.getElementById('formSolution').value.trim(),
+        ingenuity,
+        effect,
+        solution: [ingenuity, effect].filter(Boolean).join('\n'),
         productName: document.getElementById('formProductName').value.trim(),
         cost: document.getElementById('formCost').value.trim(),
         vendor: document.getElementById('formVendor').value.trim(),
