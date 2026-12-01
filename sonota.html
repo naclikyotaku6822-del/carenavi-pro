@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="config.js"></script>
+  <script src="drive_time.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -272,6 +273,7 @@
               <label for="sortSelect" class="text-xs text-slate-500 whitespace-nowrap"><i class="fa-solid fa-arrow-down-wide-short mr-1"></i>並び替え:</label>
               <select id="sortSelect" onchange="applyFilters()" class="flex-1 sm:flex-initial bg-slate-50 border border-slate-300 text-slate-700 text-xs sm:text-sm rounded-lg px-2.5 py-1.5 font-medium">
                 <option value="favorite">お気に入り優先</option>
+                <option value="drive_asc">移動時間が短い順</option>
                 <option value="updated">情報更新日が新しい順</option>
                 <option value="name">事業所名順 (五十音)</option>
               </select>
@@ -714,7 +716,6 @@
       </div>
     </div>
   </div>
-
   <!-- ==================== モーダル3：確認ダイアログ ==================== -->
   <div id="confirmModal" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
     <div class="flex items-center justify-center min-h-screen p-4">
@@ -830,7 +831,7 @@
     const INITIAL_MEDICAL_CARE_TAGS = [
       '経管栄養法（胃ろうを含む）', '在宅中心静脈栄養法（IVH)', '点滴・静脈注射', '膀胱留置カテーテル',
       '腎ろう・膀胱ろう', '在宅酸素療法（HOT)', '人工呼吸療法（レスピレーター、ベンチレーター）',
-      '在宅自己腹膜灌流（CAPD）', '人工肛門（ストマ）', '人工膀胱', '気管カニューレ', '吸引', '麻薬を用いた疼痛管理'
+      '在宅自己腹膜灌流（CAPD）', '人工肛門（ストーマ）', '人工膀胱', '気管カニューレ', '吸引', '麻薬を用いた疼痛管理'
     ];
     const INITIAL_FACILITY_STAFF_TAGS = ['看護師', 'PT在籍', 'OT在籍', 'ST在籍', '男性スタッフ在籍'];
 
@@ -1340,8 +1341,16 @@
         return true;
       });
 
+      // ★ 移動時間（drive_time.js）絞り込み
+      if (window.CareNaviDriveTime) {
+        filtered = window.CareNaviDriveTime.filterList(filtered);
+      }
+
       const sortBy = document.getElementById('sortSelect').value;
       filtered.sort((a, b) => {
+        if (sortBy === 'drive_asc' && window.CareNaviDriveTime) {
+          return window.CareNaviDriveTime.sortComparator(a, b);
+        }
         if (sortBy === 'favorite') {
           if (a.favorite !== b.favorite) return b.favorite ? 1 : -1;
           return (b.updatedAt || '').localeCompare(a.updatedAt || '');
@@ -1359,7 +1368,8 @@
 
       let count = filterState.serviceTypes.length + filterState.areas.length + filterState.schedules.length +
         filterState.mealSchedules.length + filterState.transCategories.length + filterState.transOptions.length +
-        filterState.mealDeliveryTypes.length + (filterState.keyword.trim() ? 1 : 0) + (filterState.favoriteOnly ? 1 : 0);
+        filterState.mealDeliveryTypes.length + (filterState.keyword.trim() ? 1 : 0) + (filterState.favoriteOnly ? 1 : 0) +
+        (window.CareNaviDriveTime ? window.CareNaviDriveTime.getActiveBadgeCount() : 0);
       document.getElementById('activeFilterCount').textContent = count;
       document.getElementById('bottomFilterBadge').textContent = count;
       document.getElementById('activeFilterCount').classList.toggle('hidden', count === 0);
@@ -1387,6 +1397,7 @@
       const st = getServiceTypeObj(item.serviceType);
       const isSelected = isBulkSelectMode && selectedFacilityIds.has(item.id);
       const addTagsHtml = (item.additions || []).map(tag => `<span class="px-2 py-0.5 rounded-md text-xs font-medium border bg-blue-50 text-blue-800 border-blue-200">${escapeHtml(tag)}</span>`).join('');
+      const driveBadge = window.CareNaviDriveTime ? window.CareNaviDriveTime.getBadgeHTML(item.id) : '';
 
       let specificBadgesHtml = '';
       if (item.serviceType === 'transport_support') {
@@ -1436,6 +1447,7 @@
                   ` : ''}
                   <span class="px-2.5 py-0.5 rounded-md text-xs font-bold border ${st.color}">${escapeHtml(st.name)}</span>
                   <span class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.area)}</span>
+                  ${driveBadge}
                   ${item.homepage ? `<a href="${escapeHtml(sanitizeUrl(item.homepage))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-xs font-bold transition flex items-center gap-1"><i class="fa-solid fa-globe"></i><span>HP</span></a>` : ''}
                   ${photoCount > 0 ? `<button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-images"></i><span>写真${photoCount}枚</span></button>` : ''}
                   ${attCount > 0 ? `<button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-paperclip"></i><span>資料${attCount}件</span></button>` : ''}
@@ -1489,6 +1501,7 @@
       const isSelected = isBulkSelectMode && selectedFacilityIds.has(item.id);
       const attCount = Array.isArray(item.attachments) ? item.attachments.length : 0;
       const photoCount = Array.isArray(item.photos) ? item.photos.length : 0;
+      const driveBadge = window.CareNaviDriveTime ? window.CareNaviDriveTime.getBadgeHTML(item.id) : '';
       return `
         <div ${isBulkSelectMode ? `onclick="toggleFacilitySelection('${item.id}', event)"` : ''}
           class="bg-white rounded-xl border ${isSelected ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/15' : 'border-slate-200 hover:border-amber-400'} ${isBulkSelectMode ? 'cursor-pointer select-none' : ''} px-4 py-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
@@ -1504,6 +1517,7 @@
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap">
                 <h3 onclick="${isBulkSelectMode ? '' : `openDetailModal('${item.id}')`}" class="font-bold text-slate-900 hover:text-amber-700 cursor-pointer truncate text-sm sm:text-base">${escapeHtml(item.name)}</h3>
+                ${driveBadge}
                 ${item.serviceType === 'transport_support' && (item.transCategories || []).length > 0 ? (item.transCategories || []).map(c => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold shrink-0">${escapeHtml(c)}</span>`).join('') : ''}
                 ${item.serviceType === 'transport_support' && item.transTwoStaff ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold shrink-0">二人対応可</span>` : ''}
                 ${item.serviceType === 'transport_support' && item.transWheelchairRental ? `<span class="px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-200 text-[11px] font-bold shrink-0">車いす貸出可</span>` : ''}
@@ -2246,6 +2260,9 @@
       syncSearchInputs('');
       document.getElementById('favoriteOnlyToggle').checked = false;
       document.querySelectorAll('.filter-chip').forEach(b => highlightChip(b, false));
+      if (window.CareNaviDriveTime) {
+        window.CareNaviDriveTime.reset();
+      }
       updateServiceFilterSectionsVisibility();
       applyFilters();
     }
