@@ -15,6 +15,15 @@
     driveCache = {};
   }
 
+  function normalizeOrigin(addr) {
+    return String(addr || '').trim().replace(/\s+/g, ' ');
+  }
+
+  function escapeText(s) {
+    if (typeof escapeHtml === 'function') return escapeHtml(s);
+    return s == null ? '' : String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   window.CareNaviDrive = {
     getOrigin: () => clientOrigin,
     getLimit: () => driveFilterLimit,
@@ -32,7 +41,7 @@
     // カード表示用バッジHTML
     renderBadgeHTML: (facilityId) => {
       const info = window.CareNaviDrive.getInfo(facilityId);
-      if (!info) return '';
+      if (!info || typeof info.minutes !== 'number') return '';
       const isNear = info.minutes <= 15;
       const cls = isNear
         ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
@@ -40,7 +49,7 @@
           ? 'bg-sky-50 text-sky-800 border-sky-300'
           : 'bg-slate-100 text-slate-600 border-slate-200';
       return `<span class="px-2 py-0.5 rounded border ${cls} text-xs font-bold inline-flex items-center gap-1" title="利用者宅からの車での所要時間目安">
-        <i class="fa-solid fa-car-side"></i><span>車 約${info.minutes}分</span><span class="text-[10px] opacity-75">(${escapeHtml(info.distanceText || '')})</span>
+        <i class="fa-solid fa-car-side"></i><span>車 約${info.minutes}分</span><span class="text-[10px] opacity-75">(${escapeText(info.distanceText || '')})</span>
       </span>`;
     },
     reset: () => {
@@ -70,7 +79,7 @@
         <button type="button" id="driveClearBtn" class="text-[11px] font-semibold text-slate-500 hover:text-rose-600 ${clientOrigin ? '' : 'hidden'}">住所クリア</button>
       </div>
       <div class="flex gap-1.5">
-        <input type="text" id="clientOriginInput" value="${escapeHtml(clientOrigin)}" placeholder="例：長崎市浜町1-1 / 大浦町"
+        <input type="text" id="clientOriginInput" value="${escapeText(clientOrigin)}" placeholder="例：長崎市浜町1-1 / 大浦町"
           class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-sky-300 rounded-lg text-xs outline-none focus:border-sky-600" />
         <button type="button" id="calcDriveTimeBtn"
           class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0 shadow-2xs flex items-center gap-1">
@@ -83,16 +92,16 @@
         <button type="button" data-drive-limit="all" class="drive-limit-btn py-1.5 rounded-lg border border-sky-600 bg-sky-600 text-white text-xs font-bold">すべて</button>
       </div>
       <p id="driveStatusText" class="text-[11px] text-slate-600 leading-snug">
-        ${clientOrigin ? `基準地：<b>${escapeHtml(clientOrigin)}</b>` : '※住所を入力し「計測」を押すと表示中事業所の車移動時間を算出します'}
+        ${clientOrigin ? `基準地：<b>${escapeText(clientOrigin)}</b>` : '※住所を入力し「計測」を押すと表示中事業所の車移動時間を算出します'}
       </p>
     `;
     favWrapper.insertAdjacentElement('afterend', panel);
 
-    document.getElementById('calcDriveTimeBtn').addEventListener('click', executeDriveCalculation);
+    document.getElementById('calcDriveTimeBtn').addEventListener('click', () => executeDriveCalculation(true));
     document.getElementById('clientOriginInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        executeDriveCalculation();
+        executeDriveCalculation(true);
       }
     });
     document.getElementById('driveClearBtn').addEventListener('click', () => {
@@ -107,20 +116,31 @@
     });
 
     document.querySelectorAll('.drive-limit-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const val = btn.dataset.driveLimit;
         if (val === 'all') {
           driveFilterLimit = null;
-        } else {
-          if (!clientOrigin && !document.getElementById('clientOriginInput').value.trim()) {
-            if (typeof showToast === 'function') showToast('先に利用者宅の住所を入力してください');
-            document.getElementById('clientOriginInput').focus();
-            return;
-          }
-          driveFilterLimit = Number(val);
+          updateLimitButtonsUI();
+          if (typeof applyFilters === 'function') applyFilters();
+          return;
         }
+
+        const typedAddr = normalizeOrigin(document.getElementById('clientOriginInput').value);
+        if (!typedAddr) {
+          if (typeof showToast === 'function') showToast('先に利用者宅の住所を入力してください');
+          document.getElementById('clientOriginInput').focus();
+          return;
+        }
+
+        driveFilterLimit = Number(val);
         updateLimitButtonsUI();
-        if (typeof applyFilters === 'function') applyFilters();
+
+        const hasCacheForAddr = Boolean(driveCache[typedAddr] && Object.keys(driveCache[typedAddr]).length > 0);
+        if (clientOrigin !== typedAddr || !hasCacheForAddr) {
+          await executeDriveCalculation(false);
+        } else if (typeof applyFilters === 'function') {
+          applyFilters();
+        }
       });
     });
   }
@@ -144,9 +164,9 @@
     });
   }
 
-  async function executeDriveCalculation() {
+  async function executeDriveCalculation(showCompleteToast = true) {
     const inputEl = document.getElementById('clientOriginInput');
-    const addr = inputEl.value.trim();
+    const addr = normalizeOrigin(inputEl.value);
     if (!addr) {
       if (typeof showToast === 'function') showToast('利用者宅の住所を入力してください');
       return;
@@ -157,29 +177,30 @@
     }
 
     clientOrigin = addr;
+    inputEl.value = addr;
     localStorage.setItem(ORIGIN_KEY, clientOrigin);
     document.getElementById('driveClearBtn').classList.remove('hidden');
 
     if (!driveCache[clientOrigin]) driveCache[clientOrigin] = {};
 
-    // 現在このページに属する事業所のうち、住所があり未計測のものを抽出
     const pageList = typeof getCategoryFacilities === 'function' ? getCategoryFacilities() : facilities;
     const uncachedTargets = pageList
       .filter(f => f.address && f.address.trim() && !driveCache[clientOrigin][f.id])
       .map(f => ({ id: f.id, address: f.address.trim() }));
 
+    const btn = document.getElementById('calcDriveTimeBtn');
+    const statusEl = document.getElementById('driveStatusText');
+
     if (uncachedTargets.length === 0) {
-      document.getElementById('driveStatusText').innerHTML = `基準地：<b>${escapeHtml(clientOrigin)}</b>（計測済）`;
+      const cachedCount = Object.keys(driveCache[clientOrigin]).length;
+      statusEl.innerHTML = `基準地：<b>${escapeText(clientOrigin)}</b>（${cachedCount}件計測済）`;
       if (typeof applyFilters === 'function') applyFilters();
       return;
     }
 
-    const btn = document.getElementById('calcDriveTimeBtn');
-    const statusEl = document.getElementById('driveStatusText');
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>計測中</span>';
 
-    // 1回の通信がタイムアウトしないよう25件ずつ分割送信
     const CHUNK_SIZE = 25;
     let processed = 0;
 
@@ -201,15 +222,21 @@
         if (data.status === 'ok' && data.results) {
           Object.assign(driveCache[clientOrigin], data.results);
           localStorage.setItem(CACHE_KEY, JSON.stringify(driveCache));
+        } else {
+          throw new Error(data.message || 'GAS応答エラー');
         }
         processed += chunk.length;
         if (typeof applyFilters === 'function') applyFilters();
       }
 
-      statusEl.innerHTML = `基準地：<b>${escapeHtml(clientOrigin)}</b>（${Object.keys(driveCache[clientOrigin]).length}件計測済）`;
-      if (typeof showToast === 'function') showToast('所要時間の計測が完了しました', 'success');
+      const totalCached = Object.keys(driveCache[clientOrigin]).length;
+      statusEl.innerHTML = `基準地：<b>${escapeText(clientOrigin)}</b>（${totalCached}件計測済）`;
+      if (typeof applyFilters === 'function') applyFilters();
+      if (showCompleteToast && typeof showToast === 'function') {
+        showToast('所要時間の計測が完了しました', 'success');
+      }
     } catch (err) {
-      statusEl.textContent = '計測中に通信エラーが発生しました';
+      statusEl.textContent = `計測エラー：${err.message || '通信に失敗しました'}`;
       if (typeof showToast === 'function') showToast('ルート計算に失敗しました');
     } finally {
       btn.disabled = false;
