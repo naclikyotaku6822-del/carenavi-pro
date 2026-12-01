@@ -291,33 +291,63 @@
 
     <!-- ==================== 右側：検索結果一覧エリア ==================== -->
     <main class="flex-1 p-3 sm:p-6 lg:p-8 min-w-0">
-      <div class="bg-white rounded-xl border border-slate-200 p-3 sm:p-4 mb-4 sm:mb-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-baseline gap-1.5">
-            <span class="text-xs sm:text-sm font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 mr-1">施設系</span>
-            <span id="resultCount" class="text-xl sm:text-2xl font-bold text-purple-700 font-mono">0</span>
-            <span class="text-xs sm:text-sm text-slate-600 font-medium">件</span>
-            <span class="text-xs text-slate-400 ml-1">/ 施設系全 <span id="totalCount">0</span> 件</span>
+      <div class="bg-white rounded-xl border border-slate-200 p-3 sm:p-4 mb-4 sm:mb-5 shadow-2xs space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-xs sm:text-sm font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 mr-1">施設系</span>
+              <span id="resultCount" class="text-xl sm:text-2xl font-bold text-purple-700 font-mono">0</span>
+              <span class="text-xs sm:text-sm text-slate-600 font-medium">件</span>
+              <span class="text-xs text-slate-400 ml-1">/ 施設系全 <span id="totalCount">0</span> 件</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+            <!-- 複数選択モード切替ボタン -->
+            <button type="button" id="bulkModeToggleBtn" onclick="toggleBulkSelectMode()"
+              class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+              <i class="fa-regular fa-square-check"></i><span>複数選択</span>
+            </button>
+
+            <div class="flex items-center gap-1.5 flex-1 sm:flex-initial">
+              <label for="sortSelect" class="text-xs text-slate-500 whitespace-nowrap hidden md:inline"><i class="fa-solid fa-arrow-down-wide-short mr-1"></i>並び替え:</label>
+              <select id="sortSelect" onchange="applyFilters()" class="flex-1 sm:flex-initial bg-slate-50 border border-slate-300 text-slate-700 text-xs sm:text-sm rounded-lg px-2.5 py-1.5 font-medium">
+                <option value="favorite">お気に入り優先</option>
+                <option value="monthly_asc">月額利用料金が安い順</option>
+                <option value="monthly_desc">月額利用料金が高い順</option>
+                <option value="updated">情報更新日が新しい順</option>
+                <option value="name">施設名順 (五十音)</option>
+              </select>
+            </div>
+            <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 shrink-0">
+              <button type="button" id="viewCardBtn" onclick="setViewMode('card')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-purple-700 shadow-2xs flex items-center gap-1">
+                <i class="fa-solid fa-grip"></i><span class="hidden md:inline">カード</span>
+              </button>
+              <button type="button" id="viewListBtn" onclick="setViewMode('list')" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 flex items-center gap-1">
+                <i class="fa-solid fa-list"></i><span class="hidden md:inline">リスト</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-          <div class="flex items-center gap-1.5 flex-1 sm:flex-initial">
-            <label for="sortSelect" class="text-xs text-slate-500 whitespace-nowrap"><i class="fa-solid fa-arrow-down-wide-short mr-1"></i>並び替え:</label>
-            <select id="sortSelect" onchange="applyFilters()" class="flex-1 sm:flex-initial bg-slate-50 border border-slate-300 text-slate-700 text-xs sm:text-sm rounded-lg px-2.5 py-1.5 font-medium">
-              <option value="favorite">お気に入り優先</option>
-              <option value="monthly_asc">月額利用料金が安い順</option>
-              <option value="monthly_desc">月額利用料金が高い順</option>
-              <option value="updated">情報更新日が新しい順</option>
-              <option value="name">施設名順 (五十音)</option>
-            </select>
-          </div>
-          <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 shrink-0">
-            <button type="button" id="viewCardBtn" onclick="setViewMode('card')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-purple-700 shadow-2xs flex items-center gap-1">
-              <i class="fa-solid fa-grip"></i><span class="hidden md:inline">カード</span>
+        <!-- 複数選択一括操作バー -->
+        <div id="bulkActionBar" class="hidden pt-2.5 border-t border-rose-200 bg-rose-50/70 -mx-3 -mb-3 sm:-mx-4 sm:-mb-4 px-3 py-2.5 sm:px-4 rounded-b-xl flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="toggleSelectAllVisible()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i id="bulkSelectAllIcon" class="fa-regular fa-square text-slate-400"></i>
+              <span id="bulkSelectAllText">表示中を全選択</span>
             </button>
-            <button type="button" id="viewListBtn" onclick="setViewMode('list')" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 flex items-center gap-1">
-              <i class="fa-solid fa-list"></i><span class="hidden md:inline">リスト</span>
+            <span class="text-xs font-bold text-rose-900">
+              選択中: <span id="bulkSelectedCount" class="text-base font-mono text-rose-600 mx-0.5">0</span> 件
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="bulkDeleteBtn" onclick="confirmBulkDelete()" disabled
+              class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition">
+              <i class="fa-solid fa-trash-can"></i><span>選択した事業所を一括削除</span>
+            </button>
+            <button type="button" onclick="toggleBulkSelectMode(false)" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-600">
+              キャンセル
             </button>
           </div>
         </div>
@@ -401,11 +431,18 @@
             </div>
           </div>
 
-          <!-- ==================== 施設写真スライダー ==================== -->
+          <!-- ==================== 施設写真スライダー（クリックで全画面拡大） ==================== -->
           <div id="detailPhotoSliderSection" class="hidden bg-slate-900 rounded-xl overflow-hidden border border-slate-200 shadow-xs">
-            <div id="sliderViewport" class="relative aspect-video bg-slate-950 flex items-center justify-center select-none touch-pan-y">
-              <img id="sliderCurrentImg" src="" alt="施設写真" class="max-h-full max-w-full object-contain transition-opacity duration-200" />
+            <div id="sliderViewport" class="relative aspect-video bg-slate-950 flex items-center justify-center select-none touch-pan-y group">
+              <img id="sliderCurrentImg" src="" alt="施設写真" onclick="openPhotoFullscreen()" title="クリックで全画面拡大"
+                class="max-h-full max-w-full object-contain transition-opacity duration-200 cursor-zoom-in" />
               
+              <!-- 全画面拡大ボタン -->
+              <button type="button" onclick="openPhotoFullscreen()" aria-label="全画面表示" title="全画面で拡大表示"
+                class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/60 hover:bg-black/85 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-expand"></i><span>全画面拡大</span>
+              </button>
+
               <!-- 左右ナビゲーションボタン -->
               <button type="button" id="sliderPrevBtn" onclick="movePhotoSlide(-1)" aria-label="前の写真"
                 class="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center transition">
@@ -495,6 +532,34 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== 写真全画面拡大モーダル ==================== -->
+  <div id="photoFullscreenModal" class="hidden fixed inset-0 z-[70] bg-black/95 flex flex-col select-none" role="dialog" aria-modal="true">
+    <div class="flex items-center justify-between px-4 py-3 text-white bg-black/60 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="fullscreenCounter" class="px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-mono font-bold shrink-0">1 / 1</span>
+        <span id="fullscreenCaption" class="text-xs sm:text-sm font-medium truncate"></span>
+      </div>
+      <button type="button" onclick="closePhotoFullscreen()" aria-label="全画面を閉じる"
+        class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center text-lg transition shrink-0">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div id="fullscreenViewport" onclick="if(event.target === this) closePhotoFullscreen()"
+      class="relative flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden touch-pan-y">
+      <img id="fullscreenImg" src="" alt="施設写真（全画面表示）" class="max-h-full max-w-full object-contain shadow-2xl" />
+
+      <button type="button" id="fullscreenPrevBtn" onclick="movePhotoSlide(-1)" aria-label="前の写真"
+        class="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center text-lg transition">
+        <i class="fa-solid fa-chevron-left"></i>
+      </button>
+      <button type="button" id="fullscreenNextBtn" onclick="movePhotoSlide(1)" aria-label="次の写真"
+        class="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center text-lg transition">
+        <i class="fa-solid fa-chevron-right"></i>
+      </button>
     </div>
   </div>
 
@@ -809,7 +874,7 @@
   </div>
 
   <!-- ==================== モーダル3：確認ダイアログ ==================== -->
-  <div id="confirmModal" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+  <div id="confirmModal" class="hidden fixed inset-0 z-[60] overflow-y-auto" role="dialog" aria-modal="true">
     <div class="flex items-center justify-center min-h-screen p-4">
       <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeConfirmModal()"></div>
       <div class="relative bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 z-10">
@@ -847,7 +912,6 @@
   </div>
 
   <div id="toastContainer" class="fixed bottom-20 lg:bottom-5 right-3 sm:right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
   <script>
     const CURRENT_PAGE_CATEGORY = 'facility';
     const STORAGE_KEY = 'carenavi_facilities_v2';
@@ -970,6 +1034,12 @@
     let currentMasterTab = 'serviceTypes';
     let currentSliderPhotos = [];
     let currentSlideIndex = 0;
+
+    // 複数選択・一括削除用の状態管理
+    let isBulkSelectMode = false;
+    let selectedFacilityIds = new Set();
+    let currentFilteredIds = [];
+
     let filterState = { keyword: '', favoriteOnly: false, allowDrink: false, allowSmoke: false, allowWelfare: false, serviceTypes: [], yuuryouTypes: [], roomTypes: [], shortFacilityTypes: [], shortBaths: [], areas: [], careTags: [], schedules: [] };
 
     function parseMonthlyFeeNumbers(item) {
@@ -1252,6 +1322,103 @@
       inactiveClasses.forEach(c => btn.classList.toggle(c, !isSelected));
     }
 
+    // ==================== 複数選択・一括削除ロジック ====================
+    function toggleBulkSelectMode(forceState = null) {
+      isBulkSelectMode = forceState !== null ? forceState : !isBulkSelectMode;
+      selectedFacilityIds.clear();
+
+      const btn = document.getElementById('bulkModeToggleBtn');
+      const bar = document.getElementById('bulkActionBar');
+
+      if (isBulkSelectMode) {
+        btn.className = 'px-2.5 py-1.5 rounded-lg border border-rose-600 bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 transition shrink-0 shadow-2xs';
+        btn.innerHTML = '<i class="fa-solid fa-xmark"></i><span>選択終了</span>';
+        bar.classList.remove('hidden');
+      } else {
+        btn.className = 'px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition shrink-0';
+        btn.innerHTML = '<i class="fa-regular fa-square-check"></i><span>複数選択</span>';
+        bar.classList.add('hidden');
+      }
+
+      updateBulkActionUI();
+      applyFilters();
+    }
+
+    function toggleFacilitySelection(id, e) {
+      if (e) e.stopPropagation();
+      if (selectedFacilityIds.has(id)) {
+        selectedFacilityIds.delete(id);
+      } else {
+        selectedFacilityIds.add(id);
+      }
+      updateBulkActionUI();
+      applyFilters();
+    }
+
+    function toggleSelectAllVisible() {
+      if (currentFilteredIds.length === 0) return;
+      const allVisibleSelected = currentFilteredIds.every(id => selectedFacilityIds.has(id));
+      if (allVisibleSelected) {
+        currentFilteredIds.forEach(id => selectedFacilityIds.delete(id));
+      } else {
+        currentFilteredIds.forEach(id => selectedFacilityIds.add(id));
+      }
+      updateBulkActionUI();
+      applyFilters();
+    }
+
+    function updateBulkActionUI() {
+      const count = selectedFacilityIds.size;
+      const countEl = document.getElementById('bulkSelectedCount');
+      const delBtn = document.getElementById('bulkDeleteBtn');
+      const selectAllIcon = document.getElementById('bulkSelectAllIcon');
+      const selectAllText = document.getElementById('bulkSelectAllText');
+
+      if (countEl) countEl.textContent = count;
+      if (delBtn) delBtn.disabled = count === 0;
+
+      const allVisibleSelected = currentFilteredIds.length > 0 && currentFilteredIds.every(id => selectedFacilityIds.has(id));
+      if (selectAllIcon && selectAllText) {
+        if (allVisibleSelected) {
+          selectAllIcon.className = 'fa-solid fa-square-check text-rose-600';
+          selectAllText.textContent = '表示中の選択を解除';
+        } else {
+          selectAllIcon.className = 'fa-regular fa-square text-slate-400';
+          selectAllText.textContent = '表示中を全選択';
+        }
+      }
+    }
+
+    function confirmBulkDelete() {
+      const count = selectedFacilityIds.size;
+      if (count === 0) return;
+
+      const targetNames = facilities
+        .filter(f => selectedFacilityIds.has(f.id))
+        .slice(0, 5)
+        .map(f => `・${f.name}`)
+        .join('\n');
+      const moreText = count > 5 ? `\n…ほか ${count - 5} 件` : '';
+
+      document.getElementById('confirmTitle').textContent = `選択した ${count} 件の事業所を一括削除`;
+      document.getElementById('confirmMessage').style.whiteSpace = 'pre-line';
+      document.getElementById('confirmMessage').textContent =
+        `以下の ${count} 件の事業所を削除しますか？この操作は取り消せません（クラウドデータからも削除されます）。\n\n${targetNames}${moreText}`;
+
+      document.getElementById('confirmExecuteBtn').onclick = async () => {
+        const deleteSet = new Set(selectedFacilityIds);
+        facilities = facilities.filter(f => !deleteSet.has(f.id));
+        selectedFacilityIds.clear();
+        isBulkSelectMode = false;
+
+        closeConfirmModal();
+        toggleBulkSelectMode(false);
+        await saveToStorage();
+        showToast(`${deleteSet.size} 件の事業所を一括削除しました`, 'info');
+      };
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
     function initFilterUI() {
       const items = getCategoryServices();
       document.getElementById('serviceTypeFilters').innerHTML = items.map(st => `
@@ -1412,6 +1579,9 @@
         return a.name.localeCompare(b.name, 'ja');
       });
 
+      currentFilteredIds = filtered.map(f => f.id);
+      if (isBulkSelectMode) updateBulkActionUI();
+
       document.getElementById('resultCount').textContent = filtered.length;
       document.getElementById('mobileResultCount').textContent = filtered.length;
       document.getElementById('totalCount').textContent = baseList.length;
@@ -1454,6 +1624,7 @@
 
     function renderCardHTML(item) {
       const st = getServiceTypeObj(item.serviceType);
+      const isSelected = isBulkSelectMode && selectedFacilityIds.has(item.id);
       const medTags = (item.careTags || []).filter(tag => masterData.medicalCareTags.includes(tag));
       const tagsHtml = medTags.map(tag => `<span class="px-2 py-0.5 rounded-md text-xs font-medium border bg-rose-50 text-rose-800 border-rose-200">${escapeHtml(tag)}</span>`).join('');
       const allowBadgesHtml = renderAllowBadgesHTML(item);
@@ -1487,25 +1658,32 @@
       const yuuryouBadgesHtml = yuuryouTypes.map(yt => `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-300 text-xs font-bold">${escapeHtml(yt)}</span>`).join('');
 
       return `
-        <article class="bg-white rounded-2xl border border-slate-200 hover:border-purple-400 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group">
+        <article ${isBulkSelectMode ? `onclick="toggleFacilitySelection('${item.id}', event)"` : ''}
+          class="bg-white rounded-2xl border ${isSelected ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/15' : 'border-slate-200 hover:border-purple-400'} ${isBulkSelectMode ? 'cursor-pointer select-none' : ''} shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group">
           <div>
-            <div class="h-1.5 w-full ${st.bar}"></div>
+            <div class="h-1.5 w-full ${isSelected ? 'bg-rose-500' : st.bar}"></div>
             <div class="p-4 sm:p-5">
               <div class="flex items-start justify-between gap-2 mb-2">
                 <div class="flex flex-wrap items-center gap-1.5">
+                  ${isBulkSelectMode ? `
+                    <label onclick="event.stopPropagation()" class="inline-flex items-center justify-center mr-1 cursor-pointer">
+                      <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleFacilitySelection('${item.id}', event)"
+                        class="w-5 h-5 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+                    </label>
+                  ` : ''}
                   <span class="px-2.5 py-0.5 rounded-md text-xs font-bold border ${st.color}">${escapeHtml(st.name)}</span>
                   ${yuuryouBadgesHtml}
                   <span class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.area)}</span>
                   ${item.homepage ? `<a href="${escapeHtml(sanitizeUrl(item.homepage))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-xs font-bold transition flex items-center gap-1"><i class="fa-solid fa-globe"></i><span>HP</span></a>` : ''}
-                  ${photoCount > 0 ? `<button type="button" onclick="openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-images"></i><span>写真${photoCount}枚</span></button>` : ''}
-                  ${attCount > 0 ? `<button type="button" onclick="openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-paperclip"></i><span>資料${attCount}件</span></button>` : ''}
+                  ${photoCount > 0 ? `<button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-images"></i><span>写真${photoCount}枚</span></button>` : ''}
+                  ${attCount > 0 ? `<button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-paperclip"></i><span>資料${attCount}件</span></button>` : ''}
                 </div>
                 <button type="button" onclick="toggleFavorite('${item.id}', event)" class="p-2 -mt-1.5 -mr-1.5 rounded-lg hover:bg-amber-50 text-lg">
                   <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300'}"></i>
                 </button>
               </div>
               <div class="mb-3">
-                <h3 onclick="openDetailModal('${item.id}')" class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-purple-700 cursor-pointer leading-snug">${escapeHtml(item.name)}</h3>
+                <h3 onclick="${isBulkSelectMode ? '' : `openDetailModal('${item.id}')`}" class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-purple-700 cursor-pointer leading-snug">${escapeHtml(item.name)}</h3>
                 <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(item.corp || '')} ${item.code ? `<span class="font-mono text-slate-400 ml-2">${escapeHtml(item.code)}</span>` : ''}</div>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 mb-3 text-xs">
@@ -1540,8 +1718,8 @@
           <div class="px-4 py-2.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between">
             <span class="text-[11px] text-slate-400">更新: ${escapeHtml(item.updatedAt || '-')}</span>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="openFormModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-600 hover:bg-slate-200/70"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" onclick="openDetailModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-purple-500 text-xs font-semibold text-slate-700">詳細・写真・資料</button>
+              <button type="button" onclick="event.stopPropagation(); openFormModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-600 hover:bg-slate-200/70"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-purple-500 text-xs font-semibold text-slate-700">詳細・写真・資料</button>
             </div>
           </div>
         </article>
@@ -1550,19 +1728,27 @@
 
     function renderListHTML(item) {
       const st = getServiceTypeObj(item.serviceType);
+      const isSelected = isBulkSelectMode && selectedFacilityIds.has(item.id);
       const attCount = Array.isArray(item.attachments) ? item.attachments.length : 0;
       const photoCount = Array.isArray(item.photos) ? item.photos.length : 0;
       const yuuryouTypes = getItemYuuryouTypes(item);
       const yuuryouBadgesHtml = yuuryouTypes.map(yt => `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-300 text-[11px] font-bold shrink-0">${escapeHtml(yt)}</span>`).join('');
       return `
-        <div class="bg-white rounded-xl border border-slate-200 hover:border-purple-400 px-4 py-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div ${isBulkSelectMode ? `onclick="toggleFacilitySelection('${item.id}', event)"` : ''}
+          class="bg-white rounded-xl border ${isSelected ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/15' : 'border-slate-200 hover:border-purple-400'} ${isBulkSelectMode ? 'cursor-pointer select-none' : ''} px-4 py-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            ${isBulkSelectMode ? `
+              <label onclick="event.stopPropagation()" class="inline-flex items-center justify-center cursor-pointer shrink-0">
+                <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleFacilitySelection('${item.id}', event)"
+                  class="w-5 h-5 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+              </label>
+            ` : ''}
             <button type="button" onclick="toggleFavorite('${item.id}', event)" class="text-base p-1"><i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300'}"></i></button>
             <span class="px-2 py-0.5 rounded text-xs font-bold border ${st.color} shrink-0">${escapeHtml(st.name)}</span>
             ${yuuryouBadgesHtml}
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
-                <h3 onclick="openDetailModal('${item.id}')" class="font-bold text-slate-900 hover:text-purple-700 cursor-pointer truncate text-sm sm:text-base">${escapeHtml(item.name)}</h3>
+                <h3 onclick="${isBulkSelectMode ? '' : `openDetailModal('${item.id}')`}" class="font-bold text-slate-900 hover:text-purple-700 cursor-pointer truncate text-sm sm:text-base">${escapeHtml(item.name)}</h3>
                 ${item.homepage ? `<a href="${escapeHtml(sanitizeUrl(item.homepage))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold shrink-0">HP</a>` : ''}
                 ${photoCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold shrink-0">写真${photoCount}</span>` : ''}
                 ${attCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold shrink-0">資料${attCount}</span>` : ''}
@@ -1576,8 +1762,8 @@
               ${item.phone2 ? `<button type="button" onclick="copyText('${escapeHtml(item.phone2)}', '電話番号②', event)" class="font-mono font-semibold text-[11px] text-purple-600">② ${escapeHtml(item.phone2)}</button>` : ''}
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="openFormModal('${item.id}')" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 text-xs"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" onclick="openDetailModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-purple-600 hover:text-white text-xs font-semibold">詳細</button>
+              <button type="button" onclick="event.stopPropagation(); openFormModal('${item.id}')" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 text-xs"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-purple-600 hover:text-white text-xs font-semibold">詳細</button>
             </div>
           </div>
         </div>
@@ -1608,7 +1794,7 @@
       showToast(`${label}（${text}）をコピーしました`, 'success');
     }
 
-    // ==================== 写真スライダー制御 ====================
+    // ==================== 写真スライダー＆全画面表示制御 ====================
     function initDetailPhotoSlider(photos) {
       const section = document.getElementById('detailPhotoSliderSection');
       currentSliderPhotos = Array.isArray(photos) ? photos.filter(p => p && p.url) : [];
@@ -1636,11 +1822,14 @@
     function renderPhotoSlide() {
       const total = currentSliderPhotos.length;
       const current = currentSliderPhotos[currentSlideIndex];
-      document.getElementById('sliderCurrentImg').src = normalizeImageUrl(current.url);
-      document.getElementById('sliderCounter').textContent = `${currentSlideIndex + 1} / ${total}`;
-      document.getElementById('sliderCaption').textContent = current.caption || `写真 ${currentSlideIndex + 1}`;
-
+      const imgUrl = normalizeImageUrl(current.url);
+      const captionText = current.caption || `写真 ${currentSlideIndex + 1}`;
+      const counterText = `${currentSlideIndex + 1} / ${total}`;
       const showNav = total > 1;
+
+      document.getElementById('sliderCurrentImg').src = imgUrl;
+      document.getElementById('sliderCounter').textContent = counterText;
+      document.getElementById('sliderCaption').textContent = captionText;
       document.getElementById('sliderPrevBtn').classList.toggle('hidden', !showNav);
       document.getElementById('sliderNextBtn').classList.toggle('hidden', !showNav);
 
@@ -1650,21 +1839,61 @@
           <img src="${escapeHtml(normalizeImageUrl(p.url))}" alt="" class="w-full h-full object-cover" />
         </button>
       `).join('');
+
+      const fsModal = document.getElementById('photoFullscreenModal');
+      if (fsModal && !fsModal.classList.contains('hidden')) {
+        document.getElementById('fullscreenImg').src = imgUrl;
+        document.getElementById('fullscreenCounter').textContent = counterText;
+        document.getElementById('fullscreenCaption').textContent = captionText;
+        document.getElementById('fullscreenPrevBtn').classList.toggle('hidden', !showNav);
+        document.getElementById('fullscreenNextBtn').classList.toggle('hidden', !showNav);
+      }
     }
 
-    function initSliderTouchEvents() {
-      const viewport = document.getElementById('sliderViewport');
-      if (!viewport) return;
+    function openPhotoFullscreen() {
+      if (currentSliderPhotos.length === 0) return;
+      const fsModal = document.getElementById('photoFullscreenModal');
+      fsModal.classList.remove('hidden');
+      renderPhotoSlide();
+    }
+
+    function closePhotoFullscreen() {
+      const fsModal = document.getElementById('photoFullscreenModal');
+      if (fsModal) fsModal.classList.add('hidden');
+    }
+
+    function attachSwipeHandler(el) {
+      if (!el) return;
       let startX = 0;
-      viewport.addEventListener('touchstart', e => {
+      el.addEventListener('touchstart', e => {
         startX = e.changedTouches[0].screenX;
       }, { passive: true });
-      viewport.addEventListener('touchend', e => {
+      el.addEventListener('touchend', e => {
         const diffX = e.changedTouches[0].screenX - startX;
         if (Math.abs(diffX) > 40) {
           movePhotoSlide(diffX < 0 ? 1 : -1);
         }
       }, { passive: true });
+    }
+
+    function initSliderTouchEvents() {
+      attachSwipeHandler(document.getElementById('sliderViewport'));
+      attachSwipeHandler(document.getElementById('fullscreenViewport'));
+
+      document.addEventListener('keydown', e => {
+        const fsModal = document.getElementById('photoFullscreenModal');
+        if (!fsModal || fsModal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closePhotoFullscreen();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          movePhotoSlide(-1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          movePhotoSlide(1);
+        }
+      });
     }
 
     function openDetailModal(id) {
@@ -1847,9 +2076,11 @@
       document.getElementById('detailEditBtn').onclick = () => { closeDetailModal(); openFormModal(item.id); };
       document.getElementById('detailDeleteBtn').onclick = () => {
         document.getElementById('confirmTitle').textContent = '施設の削除';
+        document.getElementById('confirmMessage').style.whiteSpace = 'normal';
         document.getElementById('confirmMessage').textContent = `「${item.name}」を削除しますか？（クラウドからも削除されます）`;
         document.getElementById('confirmExecuteBtn').onclick = async () => {
           facilities = facilities.filter(f => f.id !== item.id);
+          selectedFacilityIds.delete(item.id);
           closeConfirmModal(); closeDetailModal(); applyFilters();
           await saveToStorage();
           showToast('削除しました', 'info');
@@ -1859,7 +2090,11 @@
       document.getElementById('detailModal').classList.remove('hidden');
     }
 
-    function closeDetailModal() { document.getElementById('detailModal').classList.add('hidden'); currentDetailId = null; }
+    function closeDetailModal() {
+      closePhotoFullscreen();
+      document.getElementById('detailModal').classList.add('hidden');
+      currentDetailId = null;
+    }
 
     // ==================== フォーム用写真追加・圧縮 ====================
     function addPhotoRow(caption = '', url = '') {
@@ -2316,6 +2551,7 @@
     function openResetConfirmModal() {
       document.getElementById('dataMenuDropdown').classList.add('hidden');
       document.getElementById('confirmTitle').textContent = '初期データにリセット';
+      document.getElementById('confirmMessage').style.whiteSpace = 'normal';
       document.getElementById('confirmMessage').textContent = 'すべてのデータを初期サンプルに戻しますか？（クラウドデータも上書きされます）';
       document.getElementById('confirmExecuteBtn').onclick = async () => {
         masterData = structuredClone(INITIAL_MASTER_DATA); facilities = structuredClone(INITIAL_FACILITIES);
