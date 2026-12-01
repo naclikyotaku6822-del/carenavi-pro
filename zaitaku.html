@@ -6,6 +6,7 @@
   <title>ケアナビPro｜在宅系サービス（訪問・通所・福祉用具・居宅・病院診療所）</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="config.js"></script>
+  <script src="drive_time.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
@@ -170,7 +171,7 @@
             <button type="button" onclick="resetAllFilters()" class="text-xs font-medium text-slate-500 hover:text-brand-600">クリア</button>
           </div>
 
-          <!-- お気に入り -->
+          <!-- お気に入り（直下に drive_time.js が車移動時間パネルを自動挿入） -->
           <div>
             <label class="flex items-center justify-between cursor-pointer p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 hover:bg-amber-50">
               <span class="flex items-center gap-2 text-sm font-semibold text-amber-900">
@@ -446,6 +447,7 @@
       </div>
     </div>
   </div>
+
   <!-- ==================== モーダル2：新規登録・編集フォーム ==================== -->
   <div id="formModal" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
     <div class="flex items-end sm:items-center justify-center min-h-screen p-0 sm:p-5">
@@ -490,6 +492,13 @@
               <div><label class="block text-xs font-bold text-slate-700 mb-1">自費対応の料金（身体介護）</label><input type="text" id="formHomeCareSelfPayPhysical" placeholder="例：30分 2,500円 / 1時間 4,500円" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
               <div><label class="block text-xs font-bold text-slate-700 mb-1">自費対応の料金（生活援助）</label><input type="text" id="formHomeCareSelfPayLife" placeholder="例：30分 1,800円 / 1時間 3,000円" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
               <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">備考</label><input type="text" id="formHomeCareNote" placeholder="例：総合事業・同行援護対応可、通院等乗降介助あり 等" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
+            </div>
+
+            <!-- 訪問入浴介護 -->
+            <div id="fields_home_bath" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="block text-xs font-bold text-slate-700 mb-1">自費利用の料金目安</label><input type="text" id="formHomeBathSelfPay" placeholder="例：1回 13,000円〜" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
+              <div><label class="block text-xs font-bold text-slate-700 mb-1">浴槽タイプ・装備特色</label><input type="text" id="formHomeBathTub" placeholder="例：分割式浴槽・マイクロバブル・給湯車対応" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
+              <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">備考</label><input type="text" id="formHomeBathNote" placeholder="例：3名体制（看護1・介護2）、シーツ交換・清拭対応、駐車スペース要相談 等" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
             </div>
 
             <!-- 訪問看護 -->
@@ -754,7 +763,6 @@
       </div>
     </div>
   </div>
-
   <!-- ==================== モーダル4：マスター設定 ==================== -->
   <div id="masterModal" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
     <div class="flex items-end sm:items-center justify-center min-h-screen p-0 sm:p-5">
@@ -792,6 +800,7 @@
 
     const COLOR_THEMES = [
       { id: 'sky', label: 'スカイブルー', color: 'bg-sky-100 text-sky-800 border-sky-200', bar: 'bg-sky-500' },
+      { id: 'blue', label: 'ロイヤルブルー', color: 'bg-blue-100 text-blue-800 border-blue-200', bar: 'bg-blue-500' },
       { id: 'rose', label: 'ローズピンク', color: 'bg-rose-100 text-rose-800 border-rose-200', bar: 'bg-rose-500' },
       { id: 'indigo', label: 'インディゴ', color: 'bg-indigo-100 text-indigo-800 border-indigo-200', bar: 'bg-indigo-500' },
       { id: 'emerald', label: 'エメラルド', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: 'bg-emerald-500' },
@@ -811,6 +820,7 @@
     const INITIAL_MASTER_DATA = {
       serviceTypes: [
         { id: 'home_care', category: 'home', name: '訪問介護', themeId: 'sky', color: 'bg-sky-100 text-sky-800 border-sky-200', bar: 'bg-sky-500' },
+        { id: 'home_bath', category: 'home', name: '訪問入浴介護', themeId: 'blue', color: 'bg-blue-100 text-blue-800 border-blue-200', bar: 'bg-blue-500' },
         { id: 'home_nursing', category: 'home', name: '訪問看護', themeId: 'rose', color: 'bg-rose-100 text-rose-800 border-rose-200', bar: 'bg-rose-500' },
         { id: 'home_rehab', category: 'home', name: '訪問リハビリ', themeId: 'indigo', color: 'bg-indigo-100 text-indigo-800 border-indigo-200', bar: 'bg-indigo-500' },
         { id: 'day_service', category: 'home', name: '通所介護（デイサービス）※地密含む', themeId: 'emerald', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: 'bg-emerald-500' },
@@ -924,7 +934,16 @@
         return { ...st, category: matched ? matched.category : 'home' };
       });
       INITIAL_MASTER_DATA.serviceTypes.forEach(initSt => {
-        if (!normalized.some(s => s.id === initSt.id)) normalized.push({ ...initSt });
+        if (!normalized.some(s => s.id === initSt.id)) {
+          if (initSt.id === 'home_bath') {
+            const careIdx = normalized.findIndex(s => s.id === 'home_care');
+            if (careIdx !== -1) {
+              normalized.splice(careIdx + 1, 0, { ...initSt });
+              return;
+            }
+          }
+          normalized.push({ ...initSt });
+        }
       });
       return normalized;
     }
@@ -1235,7 +1254,6 @@
     }
 
     function updateBulkSelectUI() {
-      // 存在しないIDをクリーンアップ
       const existingIds = new Set(facilities.map(f => f.id));
       selectedFacilityIds.forEach(id => {
         if (!existingIds.has(id)) selectedFacilityIds.delete(id);
@@ -1296,6 +1314,7 @@
 
       let filtered = baseList.filter(item => {
         if (filterState.favoriteOnly && !item.favorite) return false;
+        if (window.CareNaviDrive && !window.CareNaviDrive.matchesFilter(item.id)) return false;
         if (filterState.serviceTypes.length > 0 && !filterState.serviceTypes.includes(item.serviceType)) return false;
 
         if (filterState.dayCapacities.length > 0) {
@@ -1324,6 +1343,7 @@
             item.name, item.corp, item.code, item.phone, item.phone2, item.fax, item.address, item.area, item.areaDetail, item.contact, item.memo,
             item.homepage, attNames, photoCaptions, getNurseSummaryText(item), getDaySummaryText(item),
             item.homeCareSelfPayPhysical, item.homeCareSelfPayLife, item.homeCareNote, item.homeCareScope, item.homeCareExtra,
+            item.homeBathSelfPay, item.homeBathTub, item.homeBathNote,
             item.welfareSelfPayAvailable ? '介護保険外の自費利用可 自費利用可能' : '', item.welfareSelfPayPrice,
             item.careMgmtChief ? '主任介護支援専門員 主任ケアマネ' : '', item.careMgmtNote,
             medHomeText, item.medicalDepartments, medBedText,
@@ -1337,6 +1357,11 @@
 
       const sortBy = document.getElementById('sortSelect').value;
       filtered.sort((a, b) => {
+        if (sortBy === 'driveTime' && window.CareNaviDrive) {
+          const aMin = window.CareNaviDrive.getInfo(a.id)?.minutes ?? 9999;
+          const bMin = window.CareNaviDrive.getInfo(b.id)?.minutes ?? 9999;
+          if (aMin !== bMin) return aMin - bMin;
+        }
         if (sortBy === 'favorite') {
           if (a.favorite !== b.favorite) return b.favorite ? 1 : -1;
           return (b.updatedAt || '').localeCompare(a.updatedAt || '');
@@ -1352,9 +1377,10 @@
       document.getElementById('mobileResultCount').textContent = filtered.length;
       document.getElementById('totalCount').textContent = baseList.length;
 
+      const driveCount = (window.CareNaviDrive && window.CareNaviDrive.getLimit()) ? 1 : 0;
       let count = filterState.serviceTypes.length + filterState.dayCapacities.length + filterState.dayBaths.length +
         filterState.areas.length + filterState.careTags.length + filterState.schedules.length +
-        (filterState.keyword.trim() ? 1 : 0) + (filterState.favoriteOnly ? 1 : 0);
+        (filterState.keyword.trim() ? 1 : 0) + (filterState.favoriteOnly ? 1 : 0) + driveCount;
       document.getElementById('activeFilterCount').textContent = count;
       document.getElementById('bottomFilterBadge').textContent = count;
       document.getElementById('activeFilterCount').classList.toggle('hidden', count === 0);
@@ -1414,6 +1440,13 @@
         }
         specSummary = hcParts.join(' ／ ');
       }
+      else if (item.serviceType === 'home_bath') {
+        const hbParts = [];
+        if (item.homeBathSelfPay) hbParts.push(`自費料金：${escapeHtml(item.homeBathSelfPay)}`);
+        if (item.homeBathTub) hbParts.push(`浴槽・装備：${escapeHtml(item.homeBathTub)}`);
+        if (item.homeBathNote) hbParts.push(escapeHtml(item.homeBathNote));
+        specSummary = hbParts.join(' ／ ');
+      }
       else if (item.serviceType === 'home_nursing') specSummary = escapeHtml(getNurseSummaryText(item));
       else if (item.serviceType === 'home_rehab') specSummary = [escapeHtml(item.homeRehabClinic), escapeHtml(item.homeRehabSlot)].filter(Boolean).join(' ／ ');
       else if (item.serviceType === 'welfare_equip') {
@@ -1462,6 +1495,7 @@
                   ` : ''}
                   <span class="px-2.5 py-0.5 rounded-md text-xs font-bold border ${st.color}">${escapeHtml(st.name)}</span>
                   <span class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.area)}</span>
+                  ${window.CareNaviDrive ? window.CareNaviDrive.renderBadgeHTML(item.id) : ''}
                   ${item.homepage ? `<a href="${escapeHtml(sanitizeUrl(item.homepage))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-xs font-bold transition flex items-center gap-1"><i class="fa-solid fa-globe"></i><span>HP</span></a>` : ''}
                   ${photoCount > 0 ? `<button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-images"></i><span>写真${photoCount}枚</span></button>` : ''}
                   ${attCount > 0 ? `<button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-paperclip"></i><span>資料${attCount}件</span></button>` : ''}
@@ -1521,8 +1555,9 @@
             <button type="button" onclick="toggleFavorite('${item.id}', event)" class="text-base p-1"><i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300'}"></i></button>
             <span class="px-2 py-0.5 rounded text-xs font-bold border ${st.color} shrink-0">${escapeHtml(st.name)}</span>
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <h3 onclick="${isBulkSelectMode ? '' : `openDetailModal('${item.id}')`}" class="font-bold text-slate-900 hover:text-brand-700 cursor-pointer truncate text-sm sm:text-base">${escapeHtml(item.name)}</h3>
+                ${window.CareNaviDrive ? window.CareNaviDrive.renderBadgeHTML(item.id) : ''}
                 ${item.homepage ? `<a href="${escapeHtml(sanitizeUrl(item.homepage))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold shrink-0">HP</a>` : ''}
                 ${photoCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold shrink-0">写真${photoCount}</span>` : ''}
                 ${attCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold shrink-0">資料${attCount}</span>` : ''}
@@ -1638,6 +1673,7 @@
         <span class="px-2 py-0.5 rounded-md text-xs font-bold border bg-brand-50 text-brand-800 border-brand-200">在宅系</span>
         <span class="px-2.5 py-0.5 rounded-md text-xs font-bold border ${st.color}">${escapeHtml(st.name)}</span>
         <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs font-medium">${escapeHtml(item.area)}</span>
+        ${window.CareNaviDrive ? window.CareNaviDrive.renderBadgeHTML(item.id) : ''}
       `;
       document.getElementById('detailName').textContent = item.name;
       document.getElementById('detailCorp').textContent = item.corp || '';
@@ -1710,6 +1746,10 @@
           addRow('生活援助・身体介護の対応範囲', item.homeCareScope);
           addRow('同行援護・総合事業・自費対応', item.homeCareExtra);
         }
+      } else if (item.serviceType === 'home_bath') {
+        addRow('自費利用の料金目安', item.homeBathSelfPay);
+        addRow('浴槽タイプ・装備特色', item.homeBathTub);
+        addRow('備考', item.homeBathNote, true);
       } else if (item.serviceType === 'home_nursing') {
         const feats = Array.isArray(item.nurseFeatures) ? item.nurseFeatures : [];
         const note = item.nurseNote || item.nurseSpecialty || '';
@@ -1927,14 +1967,13 @@
       const stId = document.getElementById('formServiceType').value;
       const stObj = getServiceTypeObj(stId);
       document.getElementById('serviceSpecificFormTitle').textContent = `詳細仕様（${stObj.name}）`;
-      ['fields_home_care', 'fields_home_nursing', 'fields_home_rehab', 'fields_day', 'fields_welfare_equip', 'fields_care_management', 'fields_hospital_clinic'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['fields_home_care', 'fields_home_bath', 'fields_home_nursing', 'fields_home_rehab', 'fields_day', 'fields_welfare_equip', 'fields_care_management', 'fields_hospital_clinic'].forEach(id => document.getElementById(id).classList.add('hidden'));
 
       const schedSec = document.getElementById('formScheduleSection');
       const tagsOuterSec = document.getElementById('formTagsOuterSection');
       const medSec = document.getElementById('formMedicalCareSection');
       const staffSec = document.getElementById('formStaffSection');
 
-      // 専門職・職員体制のチェックボックス表示制御
       const homeCareAllowedStaff = ['看護師', '男性スタッフ在籍'];
       const homeRehabHiddenStaff = ['個浴', '機械浴', '特浴'];
       document.querySelectorAll('#formFacilityStaffTags label').forEach(label => {
@@ -1971,7 +2010,8 @@
         if (tagsOuterSec) tagsOuterSec.classList.remove('hidden');
         if (medSec) medSec.classList.remove('hidden');
         if (staffSec) staffSec.classList.remove('hidden');
-        if (stId === 'home_nursing') document.getElementById('fields_home_nursing').classList.remove('hidden');
+        if (stId === 'home_bath') document.getElementById('fields_home_bath').classList.remove('hidden');
+        else if (stId === 'home_nursing') document.getElementById('fields_home_nursing').classList.remove('hidden');
         else document.getElementById('fields_day').classList.remove('hidden');
       }
     }
@@ -1993,6 +2033,10 @@
         document.getElementById('formHomeCareSelfPayPhysical').value = item.homeCareSelfPayPhysical || '';
         document.getElementById('formHomeCareSelfPayLife').value = item.homeCareSelfPayLife || '';
         document.getElementById('formHomeCareNote').value = item.homeCareNote || [item.homeCareScope, item.homeCareExtra].filter(Boolean).join(' / ') || '';
+
+        document.getElementById('formHomeBathSelfPay').value = item.homeBathSelfPay || '';
+        document.getElementById('formHomeBathTub').value = item.homeBathTub || '';
+        document.getElementById('formHomeBathNote').value = item.homeBathNote || '';
 
         const nurseFeats = Array.isArray(item.nurseFeatures) ? item.nurseFeatures : [];
         document.querySelectorAll('input[name="formNurseFeature"]').forEach(c => c.checked = nurseFeats.includes(c.value));
@@ -2085,6 +2129,9 @@
         homeCareSelfPayPhysical: document.getElementById('formHomeCareSelfPayPhysical').value.trim(),
         homeCareSelfPayLife: document.getElementById('formHomeCareSelfPayLife').value.trim(),
         homeCareNote: document.getElementById('formHomeCareNote').value.trim(),
+        homeBathSelfPay: document.getElementById('formHomeBathSelfPay').value.trim(),
+        homeBathTub: document.getElementById('formHomeBathTub').value.trim(),
+        homeBathNote: document.getElementById('formHomeBathNote').value.trim(),
         nurseFeatures: Array.from(document.querySelectorAll('input[name="formNurseFeature"]:checked')).map(c => c.value),
         nurseNote: document.getElementById('formNurseNote').value.trim(),
         homeRehabClinic: document.getElementById('formHomeRehabClinic').value.trim(),
@@ -2349,6 +2396,7 @@
         careTags: [],
         schedules: []
       };
+      if (window.CareNaviDrive) window.CareNaviDrive.reset();
       syncSearchInputs('');
       document.getElementById('favoriteOnlyToggle').checked = false;
       document.querySelectorAll('.filter-chip').forEach(b => highlightChip(b, false));
