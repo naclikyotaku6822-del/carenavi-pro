@@ -462,6 +462,13 @@
               <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">備考</label><input type="text" id="formHomeCareNote" placeholder="例：総合事業・同行援護対応可、通院等乗降介助あり 等" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
             </div>
 
+            <!-- 訪問入浴介護 -->
+            <div id="fields_home_bathing" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="block text-xs font-bold text-slate-700 mb-1">人員体制・看護職員配置</label><input type="text" id="formHomeBathingStaff" placeholder="例：看護師1名＋介護職員2名の3名体制" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
+              <div><label class="block text-xs font-bold text-slate-700 mb-1">特殊対応・機材設備</label><input type="text" id="formHomeBathingEquip" placeholder="例：階段昇降機対応・シーツ交換・医療機器装着可" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
+              <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">備考（キャンセル規定・自費利用など）</label><input type="text" id="formHomeBathingNote" placeholder="例：当日朝8時までの連絡でキャンセル料無料、自費利用1回12,000円" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
+            </div>
+
             <!-- 訪問看護 -->
             <div id="fields_home_nursing" class="hidden space-y-3">
               <div>
@@ -781,6 +788,7 @@
     const INITIAL_MASTER_DATA = {
       serviceTypes: [
         { id: 'home_care', category: 'home', name: '訪問介護', themeId: 'sky', color: 'bg-sky-100 text-sky-800 border-sky-200', bar: 'bg-sky-500' },
+        { id: 'home_bathing', category: 'home', name: '訪問入浴介護', themeId: 'cyan', color: 'bg-cyan-100 text-cyan-800 border-cyan-200', bar: 'bg-cyan-500' },
         { id: 'home_nursing', category: 'home', name: '訪問看護', themeId: 'rose', color: 'bg-rose-100 text-rose-800 border-rose-200', bar: 'bg-rose-500' },
         { id: 'home_rehab', category: 'home', name: '訪問リハビリ', themeId: 'indigo', color: 'bg-indigo-100 text-indigo-800 border-indigo-200', bar: 'bg-indigo-500' },
         { id: 'day_service', category: 'home', name: '通所介護（デイサービス）※地密含む', themeId: 'emerald', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: 'bg-emerald-500' },
@@ -1287,6 +1295,10 @@
         }
         specSummary = hcParts.join(' ／ ');
       }
+      else if (item.serviceType === 'home_bathing') {
+        const hbParts = [escapeHtml(item.homeBathingStaff), escapeHtml(item.homeBathingEquip), escapeHtml(item.homeBathingNote)].filter(Boolean);
+        specSummary = hbParts.join(' ／ ');
+      }
       else if (item.serviceType === 'home_nursing') specSummary = escapeHtml(getNurseSummaryText(item));
       else if (item.serviceType === 'home_rehab') specSummary = [escapeHtml(item.homeRehabClinic), escapeHtml(item.homeRehabSlot)].filter(Boolean).join(' ／ ');
       else if (item.serviceType === 'welfare_equip') {
@@ -1560,6 +1572,10 @@
           addRow('生活援助・身体介護の対応範囲', item.homeCareScope);
           addRow('同行援護・総合事業・自費対応', item.homeCareExtra);
         }
+      } else if (item.serviceType === 'home_bathing') {
+        addRow('人員体制・看護職員配置', item.homeBathingStaff);
+        addRow('特殊対応・機材設備', item.homeBathingEquip);
+        addRow('備考', item.homeBathingNote, true);
       } else if (item.serviceType === 'home_nursing') {
         const feats = Array.isArray(item.nurseFeatures) ? item.nurseFeatures : [];
         const note = item.nurseNote || item.nurseSpecialty || '';
@@ -1777,7 +1793,7 @@
       const stId = document.getElementById('formServiceType').value;
       const stObj = getServiceTypeObj(stId);
       document.getElementById('serviceSpecificFormTitle').textContent = `詳細仕様（${stObj.name}）`;
-      ['fields_home_care', 'fields_home_nursing', 'fields_home_rehab', 'fields_day', 'fields_welfare_equip', 'fields_care_management', 'fields_hospital_clinic'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['fields_home_care', 'fields_home_bathing', 'fields_home_nursing', 'fields_home_rehab', 'fields_day', 'fields_welfare_equip', 'fields_care_management', 'fields_hospital_clinic'].forEach(id => document.getElementById(id).classList.add('hidden'));
 
       const schedSec = document.getElementById('formScheduleSection');
       const tagsOuterSec = document.getElementById('formTagsOuterSection');
@@ -1821,7 +1837,8 @@
         if (tagsOuterSec) tagsOuterSec.classList.remove('hidden');
         if (medSec) medSec.classList.remove('hidden');
         if (staffSec) staffSec.classList.remove('hidden');
-        if (stId === 'home_nursing') document.getElementById('fields_home_nursing').classList.remove('hidden');
+        if (stId === 'home_bathing') document.getElementById('fields_home_bathing').classList.remove('hidden');
+        else if (stId === 'home_nursing') document.getElementById('fields_home_nursing').classList.remove('hidden');
         else document.getElementById('fields_day').classList.remove('hidden');
       }
     }
@@ -1843,6 +1860,10 @@
         document.getElementById('formHomeCareSelfPayPhysical').value = item.homeCareSelfPayPhysical || '';
         document.getElementById('formHomeCareSelfPayLife').value = item.homeCareSelfPayLife || '';
         document.getElementById('formHomeCareNote').value = item.homeCareNote || [item.homeCareScope, item.homeCareExtra].filter(Boolean).join(' / ') || '';
+
+        document.getElementById('formHomeBathingStaff').value = item.homeBathingStaff || '';
+        document.getElementById('formHomeBathingEquip').value = item.homeBathingEquip || '';
+        document.getElementById('formHomeBathingNote').value = item.homeBathingNote || '';
 
         const nurseFeats = Array.isArray(item.nurseFeatures) ? item.nurseFeatures : [];
         document.querySelectorAll('input[name="formNurseFeature"]').forEach(c => c.checked = nurseFeats.includes(c.value));
@@ -1935,6 +1956,9 @@
         homeCareSelfPayPhysical: document.getElementById('formHomeCareSelfPayPhysical').value.trim(),
         homeCareSelfPayLife: document.getElementById('formHomeCareSelfPayLife').value.trim(),
         homeCareNote: document.getElementById('formHomeCareNote').value.trim(),
+        homeBathingStaff: document.getElementById('formHomeBathingStaff').value.trim(),
+        homeBathingEquip: document.getElementById('formHomeBathingEquip').value.trim(),
+        homeBathingNote: document.getElementById('formHomeBathingNote').value.trim(),
         nurseFeatures: Array.from(document.querySelectorAll('input[name="formNurseFeature"]:checked')).map(c => c.value),
         nurseNote: document.getElementById('formNurseNote').value.trim(),
         homeRehabClinic: document.getElementById('formHomeRehabClinic').value.trim(),
