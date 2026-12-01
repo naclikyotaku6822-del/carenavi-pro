@@ -242,27 +242,58 @@
 
     <!-- 右メインエリア -->
     <main class="flex-1 min-w-0">
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="text-xs sm:text-sm text-slate-600">検索結果:</span>
-          <span id="resultCount" class="text-lg sm:text-xl font-bold text-brand-700">0</span>
-          <span class="text-xs sm:text-sm text-slate-600">件</span>
-          <span class="text-xs text-slate-400">（在宅系全 <span id="totalCount">0</span> 件中）</span>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs px-4 py-3 mb-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs sm:text-sm text-slate-600">検索結果:</span>
+            <span id="resultCount" class="text-lg sm:text-xl font-bold text-brand-700">0</span>
+            <span class="text-xs sm:text-sm text-slate-600">件</span>
+            <span class="text-xs text-slate-400">（在宅系全 <span id="totalCount">0</span> 件中）</span>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" id="bulkModeToggleBtn" onclick="toggleBulkSelectMode()"
+              class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 text-xs sm:text-sm font-semibold text-slate-700 flex items-center gap-1.5 transition">
+              <i class="fa-regular fa-square-check text-rose-500"></i><span>一括選択</span>
+            </button>
+
+            <select id="sortSelect" onchange="applyFilters()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 outline-none">
+              <option value="favorite">お気に入り優先</option>
+              <option value="updated">更新日が新しい順</option>
+              <option value="name">事業所名（五十音順）</option>
+            </select>
+
+            <div class="hidden sm:flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
+              <button type="button" id="viewCardBtn" onclick="setViewMode('card')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-brand-700 shadow-2xs flex items-center gap-1">
+                <i class="fa-solid fa-grip"></i><span>カード</span>
+              </button>
+              <button type="button" id="viewListBtn" onclick="setViewMode('list')" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 flex items-center gap-1">
+                <i class="fa-solid fa-list"></i><span>リスト</span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <select id="sortSelect" onchange="applyFilters()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 outline-none">
-            <option value="favorite">お気に入り優先</option>
-            <option value="updated">更新日が新しい順</option>
-            <option value="name">事業所名（五十音順）</option>
-          </select>
-
-          <div class="hidden sm:flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
-            <button type="button" id="viewCardBtn" onclick="setViewMode('card')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-brand-700 shadow-2xs flex items-center gap-1">
-              <i class="fa-solid fa-grip"></i><span>カード</span>
+        <!-- 一括削除操作バー -->
+        <div id="bulkActionBar" class="hidden pt-2.5 border-t border-rose-200 bg-rose-50/70 -mx-4 -mb-3 px-4 py-2.5 rounded-b-2xl flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs sm:text-sm font-bold text-rose-900">
+              選択中: <span id="bulkSelectedCount" class="text-base text-rose-600 font-mono">0</span> 件
+            </span>
+            <button type="button" onclick="selectAllVisible()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700">
+              表示中をすべて選択
             </button>
-            <button type="button" id="viewListBtn" onclick="setViewMode('list')" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 flex items-center gap-1">
-              <i class="fa-solid fa-list"></i><span>リスト</span>
+            <button type="button" onclick="clearBulkSelection()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-600">
+              選択解除
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="bulkDeleteExecuteBtn" onclick="openBulkDeleteConfirmModal()" disabled
+              class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-2xs flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-trash-can"></i><span>選択した事業所を削除</span>
+            </button>
+            <button type="button" onclick="toggleBulkSelectMode(false)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white">
+              閉じる
             </button>
           </div>
         </div>
@@ -415,7 +446,6 @@
       </div>
     </div>
   </div>
-
   <!-- ==================== モーダル2：新規登録・編集フォーム ==================== -->
   <div id="formModal" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
     <div class="flex items-end sm:items-center justify-center min-h-screen p-0 sm:p-5">
@@ -460,13 +490,6 @@
               <div><label class="block text-xs font-bold text-slate-700 mb-1">自費対応の料金（身体介護）</label><input type="text" id="formHomeCareSelfPayPhysical" placeholder="例：30分 2,500円 / 1時間 4,500円" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
               <div><label class="block text-xs font-bold text-slate-700 mb-1">自費対応の料金（生活援助）</label><input type="text" id="formHomeCareSelfPayLife" placeholder="例：30分 1,800円 / 1時間 3,000円" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
               <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">備考</label><input type="text" id="formHomeCareNote" placeholder="例：総合事業・同行援護対応可、通院等乗降介助あり 等" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
-            </div>
-
-            <!-- 訪問入浴介護 -->
-            <div id="fields_home_bathing" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="block text-xs font-bold text-slate-700 mb-1">人員体制・看護職員配置</label><input type="text" id="formHomeBathingStaff" placeholder="例：看護師1名＋介護職員2名の3名体制" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
-              <div><label class="block text-xs font-bold text-slate-700 mb-1">特殊対応・機材設備</label><input type="text" id="formHomeBathingEquip" placeholder="例：階段昇降機対応・シーツ交換・医療機器装着可" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
-              <div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">備考（キャンセル規定・自費利用など）</label><input type="text" id="formHomeBathingNote" placeholder="例：当日朝8時までの連絡でキャンセル料無料、自費利用1回12,000円" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm" /></div>
             </div>
 
             <!-- 訪問看護 -->
@@ -723,7 +746,7 @@
       <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeConfirmModal()"></div>
       <div class="relative bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 z-10">
         <h3 id="confirmTitle" class="text-lg font-bold text-slate-900 mb-2">確認</h3>
-        <p id="confirmMessage" class="text-sm text-slate-600 leading-relaxed mb-6"></p>
+        <p id="confirmMessage" class="text-sm text-slate-600 leading-relaxed mb-6 whitespace-pre-line"></p>
         <div class="flex items-center justify-end gap-2.5">
           <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium">キャンセル</button>
           <button type="button" id="confirmExecuteBtn" class="px-4 py-2 rounded-lg bg-rose-600 text-white text-sm font-semibold">実行する</button>
@@ -788,7 +811,6 @@
     const INITIAL_MASTER_DATA = {
       serviceTypes: [
         { id: 'home_care', category: 'home', name: '訪問介護', themeId: 'sky', color: 'bg-sky-100 text-sky-800 border-sky-200', bar: 'bg-sky-500' },
-        { id: 'home_bathing', category: 'home', name: '訪問入浴介護', themeId: 'cyan', color: 'bg-cyan-100 text-cyan-800 border-cyan-200', bar: 'bg-cyan-500' },
         { id: 'home_nursing', category: 'home', name: '訪問看護', themeId: 'rose', color: 'bg-rose-100 text-rose-800 border-rose-200', bar: 'bg-rose-500' },
         { id: 'home_rehab', category: 'home', name: '訪問リハビリ', themeId: 'indigo', color: 'bg-indigo-100 text-indigo-800 border-indigo-200', bar: 'bg-indigo-500' },
         { id: 'day_service', category: 'home', name: '通所介護（デイサービス）※地密含む', themeId: 'emerald', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: 'bg-emerald-500' },
@@ -859,6 +881,11 @@
     let currentMasterTab = 'serviceTypes';
     let currentSliderPhotos = [];
     let currentSlideIndex = 0;
+
+    // 一括選択・削除用状態
+    let isBulkSelectMode = false;
+    let selectedFacilityIds = new Set();
+    let currentFilteredIds = [];
 
     let filterState = {
       keyword: '',
@@ -1174,6 +1201,94 @@
       applyFilters();
     }
 
+    // ==================== 一括選択・一括削除制御 ====================
+    function toggleBulkSelectMode(forceState = null) {
+      isBulkSelectMode = forceState !== null ? forceState : !isBulkSelectMode;
+      if (!isBulkSelectMode) {
+        selectedFacilityIds.clear();
+      }
+      updateBulkSelectUI();
+      applyFilters();
+    }
+
+    function toggleFacilitySelection(id, e) {
+      if (e) e.stopPropagation();
+      if (selectedFacilityIds.has(id)) {
+        selectedFacilityIds.delete(id);
+      } else {
+        selectedFacilityIds.add(id);
+      }
+      updateBulkSelectUI();
+      applyFilters();
+    }
+
+    function selectAllVisible() {
+      currentFilteredIds.forEach(id => selectedFacilityIds.add(id));
+      updateBulkSelectUI();
+      applyFilters();
+    }
+
+    function clearBulkSelection() {
+      selectedFacilityIds.clear();
+      updateBulkSelectUI();
+      applyFilters();
+    }
+
+    function updateBulkSelectUI() {
+      // 存在しないIDをクリーンアップ
+      const existingIds = new Set(facilities.map(f => f.id));
+      selectedFacilityIds.forEach(id => {
+        if (!existingIds.has(id)) selectedFacilityIds.delete(id);
+      });
+
+      const toggleBtn = document.getElementById('bulkModeToggleBtn');
+      const actionBar = document.getElementById('bulkActionBar');
+      const countEl = document.getElementById('bulkSelectedCount');
+      const execBtn = document.getElementById('bulkDeleteExecuteBtn');
+
+      if (toggleBtn) {
+        if (isBulkSelectMode) {
+          toggleBtn.className = 'px-3 py-1.5 rounded-lg border border-rose-500 bg-rose-600 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-2xs transition';
+          toggleBtn.innerHTML = '<i class="fa-solid fa-square-check"></i><span>選択中</span>';
+        } else {
+          toggleBtn.className = 'px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 text-xs sm:text-sm font-semibold text-slate-700 flex items-center gap-1.5 transition';
+          toggleBtn.innerHTML = '<i class="fa-regular fa-square-check text-rose-500"></i><span>一括選択</span>';
+        }
+      }
+
+      if (actionBar) actionBar.classList.toggle('hidden', !isBulkSelectMode);
+      const count = selectedFacilityIds.size;
+      if (countEl) countEl.textContent = count;
+      if (execBtn) {
+        execBtn.disabled = count === 0;
+        execBtn.innerHTML = `<i class="fa-solid fa-trash-can"></i><span>選択した${count > 0 ? count + '件の' : ''}事業所を削除</span>`;
+      }
+    }
+
+    function openBulkDeleteConfirmModal() {
+      const count = selectedFacilityIds.size;
+      if (count === 0) return;
+
+      const targetNames = facilities
+        .filter(f => selectedFacilityIds.has(f.id))
+        .map(f => `・${f.name}`);
+      const previewNames = targetNames.slice(0, 5).join('\n') + (targetNames.length > 5 ? `\n…ほか ${targetNames.length - 5} 件` : '');
+
+      document.getElementById('confirmTitle').textContent = `選択した ${count} 件の事業所を一括削除`;
+      document.getElementById('confirmMessage').textContent = `以下の ${count} 件の事業所を削除しますか？（クラウドからも完全に削除されます）\n\n${previewNames}`;
+      document.getElementById('confirmExecuteBtn').onclick = async () => {
+        facilities = facilities.filter(f => !selectedFacilityIds.has(f.id));
+        selectedFacilityIds.clear();
+        isBulkSelectMode = false;
+        closeConfirmModal();
+        updateBulkSelectUI();
+        applyFilters();
+        await saveToStorage();
+        showToast(`${count}件の事業所を削除しました`, 'info');
+      };
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
     function applyFilters() {
       filterState.favoriteOnly = document.getElementById('favoriteOnlyToggle').checked;
       const kw = filterState.keyword.trim().toLowerCase();
@@ -1230,6 +1345,9 @@
         return a.name.localeCompare(b.name, 'ja');
       });
 
+      currentFilteredIds = filtered.map(f => f.id);
+      updateBulkSelectUI();
+
       document.getElementById('resultCount').textContent = filtered.length;
       document.getElementById('mobileResultCount').textContent = filtered.length;
       document.getElementById('totalCount').textContent = baseList.length;
@@ -1270,6 +1388,7 @@
 
     function renderCardHTML(item) {
       const st = getServiceTypeObj(item.serviceType);
+      const isSelected = selectedFacilityIds.has(item.id);
       const isHospital = item.serviceType === 'hospital_clinic';
       const hideMedCare = isHospital || item.serviceType === 'home_care' || item.serviceType === 'home_rehab' || item.serviceType === 'welfare_equip' || item.serviceType === 'care_management';
       const visibleCareTags = isHospital ? [] : (item.careTags || []).filter(tag => {
@@ -1294,10 +1413,6 @@
           hcParts.push(...[escapeHtml(item.homeCareScope), escapeHtml(item.homeCareExtra)].filter(Boolean));
         }
         specSummary = hcParts.join(' ／ ');
-      }
-      else if (item.serviceType === 'home_bathing') {
-        const hbParts = [escapeHtml(item.homeBathingStaff), escapeHtml(item.homeBathingEquip), escapeHtml(item.homeBathingNote)].filter(Boolean);
-        specSummary = hbParts.join(' ／ ');
       }
       else if (item.serviceType === 'home_nursing') specSummary = escapeHtml(getNurseSummaryText(item));
       else if (item.serviceType === 'home_rehab') specSummary = [escapeHtml(item.homeRehabClinic), escapeHtml(item.homeRehabSlot)].filter(Boolean).join(' ／ ');
@@ -1327,25 +1442,36 @@
       const attCount = Array.isArray(item.attachments) ? item.attachments.length : 0;
       const photoCount = Array.isArray(item.photos) ? item.photos.length : 0;
 
+      const cardBorderClass = isBulkSelectMode && isSelected
+        ? 'border-rose-500 ring-2 ring-rose-200 bg-rose-50/10'
+        : 'border-slate-200 hover:border-brand-400';
+
       return `
-        <article class="bg-white rounded-2xl border border-slate-200 hover:border-brand-400 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group">
+        <article ${isBulkSelectMode ? `onclick="toggleFacilitySelection('${item.id}', event)"` : ''}
+          class="bg-white rounded-2xl border ${cardBorderClass} shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group ${isBulkSelectMode ? 'cursor-pointer select-none' : ''}">
           <div>
             <div class="h-1.5 w-full ${st.bar}"></div>
             <div class="p-4 sm:p-5">
               <div class="flex items-start justify-between gap-2 mb-2">
                 <div class="flex flex-wrap items-center gap-1.5">
+                  ${isBulkSelectMode ? `
+                    <label onclick="event.stopPropagation()" class="inline-flex items-center mr-1 cursor-pointer">
+                      <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleFacilitySelection('${item.id}', event)"
+                        class="w-5 h-5 accent-rose-600 rounded border-slate-300 cursor-pointer" />
+                    </label>
+                  ` : ''}
                   <span class="px-2.5 py-0.5 rounded-md text-xs font-bold border ${st.color}">${escapeHtml(st.name)}</span>
                   <span class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.area)}</span>
                   ${item.homepage ? `<a href="${escapeHtml(sanitizeUrl(item.homepage))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-xs font-bold transition flex items-center gap-1"><i class="fa-solid fa-globe"></i><span>HP</span></a>` : ''}
-                  ${photoCount > 0 ? `<button type="button" onclick="openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-images"></i><span>写真${photoCount}枚</span></button>` : ''}
-                  ${attCount > 0 ? `<button type="button" onclick="openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-paperclip"></i><span>資料${attCount}件</span></button>` : ''}
+                  ${photoCount > 0 ? `<button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-images"></i><span>写真${photoCount}枚</span></button>` : ''}
+                  ${attCount > 0 ? `<button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-paperclip"></i><span>資料${attCount}件</span></button>` : ''}
                 </div>
                 <button type="button" onclick="toggleFavorite('${item.id}', event)" class="p-2 -mt-1.5 -mr-1.5 rounded-lg hover:bg-amber-50 text-lg">
                   <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300'}"></i>
                 </button>
               </div>
               <div class="mb-3">
-                <h3 onclick="openDetailModal('${item.id}')" class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-brand-700 cursor-pointer leading-snug">${escapeHtml(item.name)}</h3>
+                <h3 onclick="${isBulkSelectMode ? '' : `openDetailModal('${item.id}')`}" class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-brand-700 cursor-pointer leading-snug">${escapeHtml(item.name)}</h3>
                 <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(item.corp || '')} ${item.code ? `<span class="font-mono text-slate-400 ml-2">${escapeHtml(item.code)}</span>` : ''}</div>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 mb-3 text-xs">
@@ -1365,8 +1491,8 @@
           <div class="px-4 py-2.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between">
             <span class="text-[11px] text-slate-400">更新: ${escapeHtml(item.updatedAt || '-')}</span>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="openFormModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-600 hover:bg-slate-200/70"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" onclick="openDetailModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-brand-500 text-xs font-semibold text-slate-700">詳細・写真・資料</button>
+              <button type="button" onclick="event.stopPropagation(); openFormModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-600 hover:bg-slate-200/70"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-brand-500 text-xs font-semibold text-slate-700">詳細・写真・資料</button>
             </div>
           </div>
         </article>
@@ -1375,16 +1501,28 @@
 
     function renderListHTML(item) {
       const st = getServiceTypeObj(item.serviceType);
+      const isSelected = selectedFacilityIds.has(item.id);
       const attCount = Array.isArray(item.attachments) ? item.attachments.length : 0;
       const photoCount = Array.isArray(item.photos) ? item.photos.length : 0;
+      const rowBorderClass = isBulkSelectMode && isSelected
+        ? 'border-rose-500 ring-2 ring-rose-200 bg-rose-50/20'
+        : 'border-slate-200 hover:border-brand-400 bg-white';
+
       return `
-        <div class="bg-white rounded-xl border border-slate-200 hover:border-brand-400 px-4 py-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div ${isBulkSelectMode ? `onclick="toggleFacilitySelection('${item.id}', event)"` : ''}
+          class="${rowBorderClass} rounded-xl border px-4 py-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 ${isBulkSelectMode ? 'cursor-pointer select-none' : ''}">
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            ${isBulkSelectMode ? `
+              <label onclick="event.stopPropagation()" class="inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleFacilitySelection('${item.id}', event)"
+                  class="w-5 h-5 accent-rose-600 rounded border-slate-300 cursor-pointer" />
+              </label>
+            ` : ''}
             <button type="button" onclick="toggleFavorite('${item.id}', event)" class="text-base p-1"><i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300'}"></i></button>
             <span class="px-2 py-0.5 rounded text-xs font-bold border ${st.color} shrink-0">${escapeHtml(st.name)}</span>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
-                <h3 onclick="openDetailModal('${item.id}')" class="font-bold text-slate-900 hover:text-brand-700 cursor-pointer truncate text-sm sm:text-base">${escapeHtml(item.name)}</h3>
+                <h3 onclick="${isBulkSelectMode ? '' : `openDetailModal('${item.id}')`}" class="font-bold text-slate-900 hover:text-brand-700 cursor-pointer truncate text-sm sm:text-base">${escapeHtml(item.name)}</h3>
                 ${item.homepage ? `<a href="${escapeHtml(sanitizeUrl(item.homepage))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold shrink-0">HP</a>` : ''}
                 ${photoCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold shrink-0">写真${photoCount}</span>` : ''}
                 ${attCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold shrink-0">資料${attCount}</span>` : ''}
@@ -1398,8 +1536,8 @@
               ${item.phone2 ? `<span class="text-slate-300 text-xs">/</span><button type="button" onclick="copyText('${escapeHtml(item.phone2)}', '電話番号2', event)" class="font-mono font-bold text-xs text-brand-700 hover:underline">${escapeHtml(item.phone2)}</button>` : ''}
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="openFormModal('${item.id}')" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 text-xs"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" onclick="openDetailModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-brand-600 hover:text-white text-xs font-semibold">詳細</button>
+              <button type="button" onclick="event.stopPropagation(); openFormModal('${item.id}')" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 text-xs"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="event.stopPropagation(); openDetailModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-brand-600 hover:text-white text-xs font-semibold">詳細</button>
             </div>
           </div>
         </div>
@@ -1572,10 +1710,6 @@
           addRow('生活援助・身体介護の対応範囲', item.homeCareScope);
           addRow('同行援護・総合事業・自費対応', item.homeCareExtra);
         }
-      } else if (item.serviceType === 'home_bathing') {
-        addRow('人員体制・看護職員配置', item.homeBathingStaff);
-        addRow('特殊対応・機材設備', item.homeBathingEquip);
-        addRow('備考', item.homeBathingNote, true);
       } else if (item.serviceType === 'home_nursing') {
         const feats = Array.isArray(item.nurseFeatures) ? item.nurseFeatures : [];
         const note = item.nurseNote || item.nurseSpecialty || '';
@@ -1793,7 +1927,7 @@
       const stId = document.getElementById('formServiceType').value;
       const stObj = getServiceTypeObj(stId);
       document.getElementById('serviceSpecificFormTitle').textContent = `詳細仕様（${stObj.name}）`;
-      ['fields_home_care', 'fields_home_bathing', 'fields_home_nursing', 'fields_home_rehab', 'fields_day', 'fields_welfare_equip', 'fields_care_management', 'fields_hospital_clinic'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['fields_home_care', 'fields_home_nursing', 'fields_home_rehab', 'fields_day', 'fields_welfare_equip', 'fields_care_management', 'fields_hospital_clinic'].forEach(id => document.getElementById(id).classList.add('hidden'));
 
       const schedSec = document.getElementById('formScheduleSection');
       const tagsOuterSec = document.getElementById('formTagsOuterSection');
@@ -1837,8 +1971,7 @@
         if (tagsOuterSec) tagsOuterSec.classList.remove('hidden');
         if (medSec) medSec.classList.remove('hidden');
         if (staffSec) staffSec.classList.remove('hidden');
-        if (stId === 'home_bathing') document.getElementById('fields_home_bathing').classList.remove('hidden');
-        else if (stId === 'home_nursing') document.getElementById('fields_home_nursing').classList.remove('hidden');
+        if (stId === 'home_nursing') document.getElementById('fields_home_nursing').classList.remove('hidden');
         else document.getElementById('fields_day').classList.remove('hidden');
       }
     }
@@ -1860,10 +1993,6 @@
         document.getElementById('formHomeCareSelfPayPhysical').value = item.homeCareSelfPayPhysical || '';
         document.getElementById('formHomeCareSelfPayLife').value = item.homeCareSelfPayLife || '';
         document.getElementById('formHomeCareNote').value = item.homeCareNote || [item.homeCareScope, item.homeCareExtra].filter(Boolean).join(' / ') || '';
-
-        document.getElementById('formHomeBathingStaff').value = item.homeBathingStaff || '';
-        document.getElementById('formHomeBathingEquip').value = item.homeBathingEquip || '';
-        document.getElementById('formHomeBathingNote').value = item.homeBathingNote || '';
 
         const nurseFeats = Array.isArray(item.nurseFeatures) ? item.nurseFeatures : [];
         document.querySelectorAll('input[name="formNurseFeature"]').forEach(c => c.checked = nurseFeats.includes(c.value));
@@ -1956,9 +2085,6 @@
         homeCareSelfPayPhysical: document.getElementById('formHomeCareSelfPayPhysical').value.trim(),
         homeCareSelfPayLife: document.getElementById('formHomeCareSelfPayLife').value.trim(),
         homeCareNote: document.getElementById('formHomeCareNote').value.trim(),
-        homeBathingStaff: document.getElementById('formHomeBathingStaff').value.trim(),
-        homeBathingEquip: document.getElementById('formHomeBathingEquip').value.trim(),
-        homeBathingNote: document.getElementById('formHomeBathingNote').value.trim(),
         nurseFeatures: Array.from(document.querySelectorAll('input[name="formNurseFeature"]:checked')).map(c => c.value),
         nurseNote: document.getElementById('formNurseNote').value.trim(),
         homeRehabClinic: document.getElementById('formHomeRehabClinic').value.trim(),
