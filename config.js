@@ -39,3 +39,13 @@
   window.CARE_NAVI_CONFIG = configObj;
   window.GAS_URL = GAS_URL_VALUE;
 })();
+window.CARE_NAVI_CONFIG = Object.assign({
+  STORAGE_KEY: 'carenavi_facilities_v1',
+  MASTER_STORAGE_KEY: 'carenavi_master_v1',
+  FONT_SIZE_KEY: 'carenavi_font_size',
+  DEFAULT_MEDICAL_ITEMS: ['インスリン注射', '在宅酸素療法', 'たん吸引', '胃ろう・経管栄養', '尿道カテーテル', 'ストーマ（人工肛門）', '褥瘡（床ずれ）処置', '看取り・ターミナルケア'],
+  DEFAULT_AREA_ITEMS: ['中央エリア', '浦上・滑石エリア', '西浦上・三川エリア', '大浦・南山手エリア', '小ヶ倉・土井首エリア', '東長崎エリア', '茂木・日見エリア', '外海・三重・琴海エリア'],
+  isGasConfigured: function () {
+    return Boolean(this.GAS_API_URL && this.GAS_API_URL.startsWith('https://script.google.com/'));
+  }
+}, window.CARENAVI_CONFIG || {}, window.CARE_NAVI_CONFIG || {});
