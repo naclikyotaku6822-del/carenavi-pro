@@ -390,6 +390,7 @@
       </div>
     </div>
   </div>
+
   <!-- ==================== モーダル2：登録・編集モーダル ==================== -->
   <div id="formModal" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
     <div class="flex items-end sm:items-center justify-center min-h-screen p-0 sm:p-5">
@@ -709,8 +710,6 @@
       <span id="toastMessage">処理が完了しました</span>
     </div>
   </div>
-
-  <!-- ==================== JavaScript ==================== -->
   <script>
     const FACILITY_SERVICES = [
       '短期入所生活介護',
@@ -786,7 +785,6 @@
       areas: new Set()
     };
 
-    // ==================== 初期起動 ====================
     document.addEventListener('DOMContentLoaded', async () => {
       initFontSize();
       loadFromLocalCache();
@@ -838,9 +836,9 @@
         ...f,
         yuuryouTypes: yTypes,
         roomTypes: Array.isArray(f.roomTypes) ? f.roomTypes : [],
-        allowDrink: !!f.allowDrink,
-        allowSmoke: !!f.allowSmoke,
-        allowWelfare: !!f.allowWelfare,
+        allowDrink: Boolean(f.allowDrink),
+        allowSmoke: Boolean(f.allowSmoke),
+        allowWelfare: Boolean(f.allowWelfare),
         shortBathTypes: Array.isArray(f.shortBathTypes) ? f.shortBathTypes : [],
         medicalCares: Array.isArray(f.medicalCares) ? f.medicalCares : [],
         schedules: Array.isArray(f.schedules) ? f.schedules : [],
@@ -934,7 +932,6 @@
       return [...base, ...extraSamples].map(normalizeFacilityObject);
     }
 
-    // ==================== クラウド同期 ====================
     function setSyncStatus(state, text) {
       const icon = document.getElementById('syncStatusIcon');
       const label = document.getElementById('syncStatusText');
@@ -957,7 +954,7 @@
         const res = await fetch(CARE_NAVI_CONFIG.GAS_API_URL + '?t=' + Date.now(), { method: 'GET', cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        if (data.status === 'success') {
+        if (data.status === 'success' || data.status === 'ok') {
           if (data.master && Array.isArray(data.master.medicalItems) && data.master.medicalItems.length > 0) {
             masterData = {
               medicalItems: data.master.medicalItems,
@@ -1001,7 +998,7 @@
           body: JSON.stringify({ action: 'syncAll', facilities: allFacilities, master: masterData })
         });
         const data = await res.json();
-        if (data.status === 'success') {
+        if (data.status === 'success' || data.status === 'ok') {
           setSyncStatus('ok', 'クラウド保存済');
           if (showToastMsg) showToast('スプレッドシートへ保存しました');
         } else {
@@ -1013,7 +1010,6 @@
       }
     }
 
-    // ==================== 文字サイズ・イベント ====================
     function initFontSize() {
       const saved = localStorage.getItem(CARE_NAVI_CONFIG.FONT_SIZE_KEY) || 'normal';
       setFontSize(saved, false);
@@ -1107,9 +1103,7 @@
       document.getElementById('mobileFilterBackdrop')?.classList.add('hidden');
     }
 
-    // ==================== サイドバー絞り込みUI描画 ====================
     function renderSidebarFilterChips() {
-      // 1. 施設系サービス種別
       const serviceWrap = document.getElementById('serviceTypeFilters');
       if (serviceWrap) {
         serviceWrap.innerHTML = FACILITY_SERVICES.map(s => {
@@ -1121,7 +1115,6 @@
         }).join('');
       }
 
-      // 2. 有料老人ホーム種別
       const yuuryouWrap = document.getElementById('yuuryouTypeFilters');
       if (yuuryouWrap) {
         yuuryouWrap.innerHTML = YUU_RYOU_TYPES.map(yt => {
@@ -1133,7 +1126,6 @@
         }).join('');
       }
 
-      // 3. 居室タイプ
       const roomWrap = document.getElementById('roomTypeFilters');
       if (roomWrap) {
         roomWrap.innerHTML = ROOM_TYPES.map(r => {
@@ -1145,7 +1137,6 @@
         }).join('');
       }
 
-      // 4. 短期入所系 施設形態
       const shortTypeWrap = document.getElementById('shortFacilityTypeFilters');
       if (shortTypeWrap) {
         shortTypeWrap.innerHTML = SHORT_FACILITY_TYPES.map(t => {
@@ -1157,7 +1148,6 @@
         }).join('');
       }
 
-      // 5. 短期入所系 入浴設備
       const shortBathWrap = document.getElementById('shortBathFilters');
       if (shortBathWrap) {
         shortBathWrap.innerHTML = SHORT_BATH_TYPES.map(b => {
@@ -1169,7 +1159,6 @@
         }).join('');
       }
 
-      // 6. 医療処置
       const medWrap = document.getElementById('medicalCareFilters');
       if (medWrap) {
         medWrap.innerHTML = masterData.medicalItems.map(m => {
@@ -1181,7 +1170,6 @@
         }).join('');
       }
 
-      // 7. 営業曜日・時間帯
       const schWrap = document.getElementById('scheduleFilters');
       if (schWrap) {
         schWrap.innerHTML = SCHEDULE_OPTIONS.map(opt => {
@@ -1195,7 +1183,6 @@
         }).join('');
       }
 
-      // 8. 対象包括エリア
       const areaWrap = document.getElementById('areaFilters');
       if (areaWrap) {
         areaWrap.innerHTML = masterData.areaItems.map(a => {
@@ -1261,7 +1248,6 @@
       applyFilters();
     }
 
-    // ==================== フィルタリング＆ソート ====================
     function extractMonthlyPriceNumber(str) {
       if (!str) return Number.MAX_SAFE_INTEGER;
       const cleaned = String(str).replace(/,/g, '');
@@ -1270,9 +1256,9 @@
     }
 
     function applyFilters() {
-      activeFilters.allowDrink = !!document.getElementById('filterDrinkCheck')?.checked;
-      activeFilters.allowSmoke = !!document.getElementById('filterSmokeCheck')?.checked;
-      activeFilters.allowWelfare = !!document.getElementById('filterWelfareCheck')?.checked;
+      activeFilters.allowDrink = Boolean(document.getElementById('filterDrinkCheck')?.checked);
+      activeFilters.allowSmoke = Boolean(document.getElementById('filterSmokeCheck')?.checked);
+      activeFilters.allowWelfare = Boolean(document.getElementById('filterWelfareCheck')?.checked);
 
       const facilityList = allFacilities.filter(f => FACILITY_SERVICES.includes(f.serviceType));
       const totalEl = document.getElementById('totalCount');
@@ -1282,15 +1268,15 @@
 
       filteredFacilities = facilityList.filter(f => {
         if (activeFilters.favoriteOnly && !f.favorite) return false;
-        if (activeFilters.serviceTypes.size > 0 && !activeFilters.serviceTypes.has(f.serviceType)) return false;
+        if (activeFilters.serviceTypes.size !== 0 && !activeFilters.serviceTypes.has(f.serviceType)) return false;
 
-        if (activeFilters.yuuryouTypes.size > 0) {
+        if (activeFilters.yuuryouTypes.size !== 0) {
           const fYTypes = Array.isArray(f.yuuryouTypes) ? f.yuuryouTypes : [];
           const hasAnyY = [...activeFilters.yuuryouTypes].some(yt => fYTypes.includes(yt));
           if (!hasAnyY) return false;
         }
 
-        if (activeFilters.roomTypes.size > 0) {
+        if (activeFilters.roomTypes.size !== 0) {
           const fRooms = Array.isArray(f.roomTypes) ? f.roomTypes : [];
           const hasAnyRoom = [...activeFilters.roomTypes].some(r => fRooms.includes(r));
           if (!hasAnyRoom) return false;
@@ -1300,29 +1286,29 @@
         if (activeFilters.allowSmoke && !f.allowSmoke) return false;
         if (activeFilters.allowWelfare && !f.allowWelfare) return false;
 
-        if (activeFilters.shortFacilityTypes.size > 0) {
+        if (activeFilters.shortFacilityTypes.size !== 0) {
           if (!activeFilters.shortFacilityTypes.has(f.shortFacilityType)) return false;
         }
 
-        if (activeFilters.shortBaths.size > 0) {
+        if (activeFilters.shortBaths.size !== 0) {
           const fBaths = Array.isArray(f.shortBathTypes) ? f.shortBathTypes : [];
           const hasAllBaths = [...activeFilters.shortBaths].every(b => fBaths.includes(b));
           if (!hasAllBaths) return false;
         }
 
-        if (activeFilters.medicalCares.size > 0) {
+        if (activeFilters.medicalCares.size !== 0) {
           const fMeds = Array.isArray(f.medicalCares) ? f.medicalCares : [];
           const hasAllMeds = [...activeFilters.medicalCares].every(m => fMeds.includes(m));
           if (!hasAllMeds) return false;
         }
 
-        if (activeFilters.schedules.size > 0) {
+        if (activeFilters.schedules.size !== 0) {
           const fSch = Array.isArray(f.schedules) ? f.schedules : [];
           const hasAllSch = [...activeFilters.schedules].every(s => fSch.includes(s));
           if (!hasAllSch) return false;
         }
 
-        if (activeFilters.areas.size > 0) {
+        if (activeFilters.areas.size !== 0) {
           const fAreas = Array.isArray(f.areas) ? f.areas : [];
           const hasAnyArea = [...activeFilters.areas].some(a => fAreas.includes(a));
           if (!hasAnyArea) return false;
@@ -1351,6 +1337,13 @@
 
       const sortVal = document.getElementById('sortSelect')?.value || 'favorite';
       filteredFacilities.sort((a, b) => {
+        if (sortVal === 'driveTime' && window.CareNaviDrive) {
+          const ia = window.CareNaviDrive.getInfo(a.id);
+          const ib = window.CareNaviDrive.getInfo(b.id);
+          const ma = (ia && typeof ia.minutes === 'number') ? ia.minutes : Number.MAX_SAFE_INTEGER;
+          const mb = (ib && typeof ib.minutes === 'number') ? ib.minutes : Number.MAX_SAFE_INTEGER;
+          if (ma !== mb) return ma - mb;
+        }
         if (sortVal === 'favorite') {
           if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
           return (b.updatedAt || '').localeCompare(a.updatedAt || '');
@@ -1381,6 +1374,7 @@
       let count = 0;
       if (activeFilters.search) count++;
       if (activeFilters.favoriteOnly) count++;
+      if (window.CareNaviDrive && window.CareNaviDrive.getLimit()) count++;
       count += activeFilters.serviceTypes.size;
       count += activeFilters.yuuryouTypes.size;
       count += activeFilters.roomTypes.size;
@@ -1412,7 +1406,6 @@
       if (mrEl) mrEl.textContent = filteredFacilities.length;
     }
 
-    // ==================== 一覧表示切替・カード描画 ====================
     function setViewMode(mode) {
       currentViewMode = mode;
       const cBtn = document.getElementById('viewCardBtn');
@@ -1458,13 +1451,15 @@
           f.allowWelfare ? `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200"><i class="fa-solid fa-hand-holding-heart mr-1"></i>生活保護入居可</span>` : ''
         ].filter(Boolean).join('');
 
-        const roomBadges = (f.roomTypes || []).slice(0, 3).map(r =>
+        const roomList = f.roomTypes || [];
+        const roomBadges = roomList.slice(0, 3).map(r =>
           `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(r)}</span>`
-        ).join('') + ((f.roomTypes || []).length > 3 ? `<span class="text-[11px] text-slate-400">+${f.roomTypes.length - 3}</span>` : '');
+        ).join('') + (roomList.length - 3 > 0 ? `<span class="text-[11px] text-slate-400">+${roomList.length - 3}</span>` : '');
 
-        const medBadges = (f.medicalCares || []).slice(0, 4).map(m =>
+        const medList = f.medicalCares || [];
+        const medBadges = medList.slice(0, 4).map(m =>
           `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50/70 text-rose-800 border border-rose-200/80">${escapeHtml(m)}</span>`
-        ).join('') + ((f.medicalCares || []).length > 4 ? `<span class="text-[11px] text-slate-400">+${f.medicalCares.length - 4}</span>` : '');
+        ).join('') + (medList.length - 4 > 0 ? `<span class="text-[11px] text-slate-400">+${medList.length - 4}</span>` : '');
 
         const priceHighlight = f.monthlyTotal || f.rentFee || '';
 
@@ -1479,7 +1474,7 @@
                   ${yuuryouBadges}
                   ${f.shortFacilityType ? `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200">${escapeHtml(f.shortFacilityType)}</span>` : ''}
                   ${driveBadgeHtml}
-                  ${driveLinksCount > 0 ? `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200"><i class="fa-brands fa-google-drive mr-1"></i>資料${driveLinksCount}件</span>` : ''}
+                  ${driveLinksCount !== 0 ? `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200"><i class="fa-brands fa-google-drive mr-1"></i>資料${driveLinksCount}件</span>` : ''}
                 </div>
                 <div class="flex items-center gap-2">
                   <button type="button" onclick="event.stopPropagation(); toggleFavorite('${f.id}')" class="text-base ${f.favorite ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">
@@ -1500,6 +1495,7 @@
             </article>`;
         }
 
+        const areaList = f.areas || [];
         return `
           <article onclick="handleCardClick(event, '${f.id}')" class="bg-white rounded-2xl border ${isSelected ? 'border-rose-500 ring-2 ring-rose-200 bg-rose-50/20' : 'border-slate-200 hover:border-purple-400'} shadow-2xs hover:shadow-md transition cursor-pointer flex flex-col justify-between relative overflow-hidden">
             <div class="h-1.5 w-full ${style.bar}"></div>
@@ -1560,8 +1556,8 @@
 
             <div class="px-4 sm:px-5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
               <div class="flex items-center gap-2 truncate">
-                ${(f.areas && f.areas.length > 0) ? `<span class="truncate"><i class="fa-solid fa-map-pin text-purple-500 mr-1"></i>${escapeHtml(f.areas[0])}${f.areas.length > 1 ? ` 他${f.areas.length - 1}` : ''}</span>` : '<span>エリア未設定</span>'}
-                ${driveLinksCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold shrink-0"><i class="fa-brands fa-google-drive mr-1"></i>${driveLinksCount}</span>` : ''}
+                ${areaList.length !== 0 ? `<span class="truncate"><i class="fa-solid fa-map-pin text-purple-500 mr-1"></i>${escapeHtml(areaList[0])}${areaList.length !== 1 ? ` 他${areaList.length - 1}` : ''}</span>` : '<span>エリア未設定</span>'}
+                ${driveLinksCount !== 0 ? `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold shrink-0"><i class="fa-brands fa-google-drive mr-1"></i>${driveLinksCount}</span>` : ''}
               </div>
               <span class="font-bold text-purple-700 shrink-0">詳細・編集 <i class="fa-solid fa-chevron-right ml-0.5"></i></span>
             </div>
@@ -1585,7 +1581,6 @@
       await pushToCloud(false);
     }
 
-    // ==================== 複数選択・一括削除 ====================
     function toggleBulkSelectMode(forceState) {
       isBulkSelectMode = typeof forceState === 'boolean' ? forceState : !isBulkSelectMode;
       if (!isBulkSelectMode) selectedFacilityIds.clear();
@@ -1611,7 +1606,7 @@
 
     function toggleSelectAllVisible() {
       const visibleIds = filteredFacilities.map(f => f.id);
-      const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedFacilityIds.has(id));
+      const allSelected = visibleIds.length !== 0 && visibleIds.every(id => selectedFacilityIds.has(id));
       if (allSelected) {
         visibleIds.forEach(id => selectedFacilityIds.delete(id));
       } else {
@@ -1630,7 +1625,7 @@
       if (delBtn) delBtn.disabled = selectedFacilityIds.size === 0;
 
       const visibleIds = filteredFacilities.map(f => f.id);
-      const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedFacilityIds.has(id));
+      const allSelected = visibleIds.length !== 0 && visibleIds.every(id => selectedFacilityIds.has(id));
       if (allIcon) allIcon.className = allSelected ? 'fa-solid fa-square-check text-rose-600' : 'fa-regular fa-square text-slate-400';
       if (allText) allText.textContent = allSelected ? '表示中の選択を解除' : '表示中を全選択';
     }
@@ -1650,7 +1645,6 @@
       );
     }
 
-    // ==================== 詳細モーダル ====================
     function openDetailModal(id) {
       const f = allFacilities.find(item => item.id === id);
       if (!f) return;
@@ -1702,11 +1696,12 @@
         </div>
       `;
 
-      const driveLinksHtml = (f.driveLinks && f.driveLinks.length > 0)
+      const dLinks = f.driveLinks || [];
+      const driveLinksHtml = dLinks.length !== 0
         ? `<section class="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-2">
             <h4 class="font-bold text-blue-950 text-xs sm:text-sm flex items-center gap-1.5"><i class="fa-brands fa-google-drive text-blue-600"></i>Google Drive 資料・パンフレット・料金表</h4>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              ${f.driveLinks.map(l => `
+              ${dLinks.map(l => `
                 <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white border border-blue-200 hover:border-blue-400 hover:shadow-2xs text-xs sm:text-sm font-bold text-blue-800 transition">
                   <span class="truncate"><i class="fa-solid fa-file-pdf text-rose-500 mr-1.5"></i>${escapeHtml(l.title || '資料を開く')}</span>
                   <i class="fa-solid fa-arrow-up-right-from-square text-xs text-blue-500 shrink-0"></i>
@@ -1716,8 +1711,12 @@
           </section>`
         : '';
 
+      const rTypes = f.roomTypes || [];
+      const bTypes = f.shortBathTypes || [];
+      const mCares = f.medicalCares || [];
+      const aList = f.areas || [];
+
       document.getElementById('detailBody').innerHTML = `
-        <!-- 連絡先・住所 -->
         <section class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2.5">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -1745,7 +1744,6 @@
 
         ${driveLinksHtml}
 
-        <!-- 入居・宿泊条件・料金内訳 -->
         <section class="bg-indigo-50/40 border border-indigo-200 rounded-xl p-4 space-y-3">
           <h4 class="font-bold text-indigo-950 text-xs sm:text-sm flex items-center gap-1.5"><i class="fa-solid fa-yen-sign text-indigo-600"></i>入居・宿泊条件・居室・料金内訳</h4>
           ${lifeConditionsHtml}
@@ -1758,31 +1756,29 @@
             <div class="bg-white p-2.5 rounded-lg border border-slate-200"><span class="text-xs text-slate-400 block">入居一時金・敷金</span><span class="font-semibold text-slate-800">${escapeHtml(f.initialFee || '未登録')}</span></div>
           </div>
           ${f.extraFeeNote ? `<div class="bg-white p-2.5 rounded-lg border border-slate-200 text-xs text-slate-700"><span class="font-bold text-slate-500">その他費用備考: </span>${escapeHtml(f.extraFeeNote)}</div>` : ''}
-          ${(f.roomTypes && f.roomTypes.length > 0) ? `
+          ${rTypes.length !== 0 ? `
             <div>
               <div class="text-xs font-bold text-slate-600 mb-1">居室タイプ・設備</div>
-              <div class="flex flex-wrap gap-1.5">${f.roomTypes.map(r => `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-indigo-200 text-indigo-900">${escapeHtml(r)}</span>`).join('')}</div>
+              <div class="flex flex-wrap gap-1.5">${rTypes.map(r => `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-indigo-200 text-indigo-900">${escapeHtml(r)}</span>`).join('')}</div>
             </div>` : ''}
         </section>
 
-        ${(SHORT_STAY_SERVICES.includes(f.serviceType) || f.shortFacilityType || (f.shortBathTypes && f.shortBathTypes.length > 0) || f.shortTransportNote) ? `
+        ${(SHORT_STAY_SERVICES.includes(f.serviceType) || f.shortFacilityType || bTypes.length !== 0 || f.shortTransportNote) ? `
           <section class="bg-sky-50/50 border border-sky-200 rounded-xl p-4 space-y-2.5">
             <h4 class="font-bold text-sky-950 text-xs sm:text-sm flex items-center gap-1.5"><i class="fa-solid fa-bed text-sky-600"></i>短期入所系 設備・送迎情報</h4>
             <div class="text-xs sm:text-sm"><span class="font-bold text-slate-600">施設形態: </span>${escapeHtml(f.shortFacilityType || '未設定')}</div>
-            ${(f.shortBathTypes && f.shortBathTypes.length > 0) ? `
-              <div class="flex flex-wrap gap-1.5">${f.shortBathTypes.map(b => `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-sky-200 text-sky-900">${escapeHtml(b)}</span>`).join('')}</div>` : ''}
+            ${bTypes.length !== 0 ? `
+              <div class="flex flex-wrap gap-1.5">${bTypes.map(b => `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-sky-200 text-sky-900">${escapeHtml(b)}</span>`).join('')}</div>` : ''}
             ${f.shortTransportNote ? `<div class="text-xs text-slate-700 bg-white p-2.5 rounded-lg border border-sky-100"><span class="font-bold">送迎・予約ルール: </span>${escapeHtml(f.shortTransportNote)}</div>` : ''}
           </section>` : ''}
 
-        <!-- 対応可能な医療処置 -->
         <section class="space-y-2">
           <h4 class="font-bold text-slate-800 text-xs sm:text-sm flex items-center gap-1.5"><i class="fa-solid fa-notes-medical text-rose-600"></i>対応可能な医療処置</h4>
-          ${(f.medicalCares && f.medicalCares.length > 0)
-            ? `<div class="flex flex-wrap gap-1.5">${f.medicalCares.map(m => `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200">${escapeHtml(m)}</span>`).join('')}</div>`
+          ${mCares.length !== 0
+            ? `<div class="flex flex-wrap gap-1.5">${mCares.map(m => `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200">${escapeHtml(m)}</span>`).join('')}</div>`
             : `<p class="text-xs text-slate-400">登録なし</p>`}
         </section>
 
-        <!-- 営業時間・対象エリア -->
         <section class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
             <h4 class="font-bold text-slate-800 text-xs"><i class="fa-regular fa-clock text-purple-600 mr-1"></i>相談・見学対応時間</h4>
@@ -1798,14 +1794,13 @@
           <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
             <h4 class="font-bold text-slate-800 text-xs"><i class="fa-solid fa-map-location-dot text-purple-600 mr-1"></i>対象包括エリア</h4>
             <div class="flex flex-wrap gap-1">
-              ${(f.areas && f.areas.length > 0)
-                ? f.areas.map(a => `<span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 text-xs font-medium">${escapeHtml(a)}</span>`).join('')
+              ${aList.length !== 0
+                ? aList.map(a => `<span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 text-xs font-medium">${escapeHtml(a)}</span>`).join('')
                 : `<span class="text-xs text-slate-400">未設定</span>`}
             </div>
           </div>
         </section>
 
-        <!-- 職員体制・特徴・メモ -->
         <section class="space-y-3">
           ${f.staffSystem ? `<div><h4 class="font-bold text-slate-700 text-xs mb-1">配置職種・看護体制・協力医療機関</h4><p class="text-xs sm:text-sm text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 whitespace-pre-line">${escapeHtml(f.staffSystem)}</p></div>` : ''}
           ${f.features ? `<div><h4 class="font-bold text-slate-700 text-xs mb-1">施設の特徴・強み</h4><p class="text-xs sm:text-sm text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 whitespace-pre-line">${escapeHtml(f.features)}</p></div>` : ''}
@@ -1850,7 +1845,6 @@
       );
     }
 
-    // ==================== 登録・編集フォームモーダル ====================
     function renderFormCheckboxes() {
       const serviceSelect = document.getElementById('formServiceType');
       if (serviceSelect) {
@@ -1991,9 +1985,9 @@
           cb.checked = (f.roomTypes || []).includes(cb.value);
         });
 
-        document.getElementById('formAllowDrink').checked = !!f.allowDrink;
-        document.getElementById('formAllowSmoke').checked = !!f.allowSmoke;
-        document.getElementById('formAllowWelfare').checked = !!f.allowWelfare;
+        document.getElementById('formAllowDrink').checked = Boolean(f.allowDrink);
+        document.getElementById('formAllowSmoke').checked = Boolean(f.allowSmoke);
+        document.getElementById('formAllowWelfare').checked = Boolean(f.allowWelfare);
 
         document.getElementById('formRentFee').value = f.rentFee || '';
         document.getElementById('formFoodFee').value = f.foodFee || '';
@@ -2010,7 +2004,7 @@
         });
         document.getElementById('formShortTransportNote').value = f.shortTransportNote || '';
 
-        if (f.driveLinks && f.driveLinks.length > 0) {
+        if (f.driveLinks && f.driveLinks.length !== 0) {
           f.driveLinks.forEach(l => addDriveLinkRow(l.title, l.url));
         } else {
           addDriveLinkRow();
@@ -2113,7 +2107,7 @@
         staffSystem: document.getElementById('formStaffSystem').value.trim(),
         features: document.getElementById('formFeatures').value.trim(),
         memo: document.getElementById('formMemo').value.trim(),
-        favorite: existing ? !!existing.favorite : false,
+        favorite: existing ? Boolean(existing.favorite) : false,
         updatedAt: todayStr
       };
 
@@ -2129,7 +2123,6 @@
       await pushToCloud(true);
     }
 
-    // ==================== マスター管理・CSV・JSONバックアップ ====================
     function openMasterModal(tab = 'medical') {
       renderMasterLists();
       switchMasterTab(tab);
@@ -2222,11 +2215,11 @@
         try {
           const text = e.target.result;
           const lines = text.split(/\r?\n/).filter(l => l.trim());
-          if (lines.length < 2) throw new Error('データ行がありません');
+          if (lines.length === 0 || lines.length === 1) throw new Error('データ行がありません');
           const parseCsvLine = (line) => {
             const out = [];
             let cur = '', inQ = false;
-            for (let i = 0; i < line.length; i++) {
+            for (let i = 0; i !== line.length; i++) {
               const ch = line[i];
               if (ch === '"') {
                 if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
@@ -2330,7 +2323,6 @@
       );
     }
 
-    // ==================== 汎用確認モーダル・ユーティリティ ====================
     let pendingConfirmAction = null;
 
     function openConfirmModal(title, message, onExecute) {
