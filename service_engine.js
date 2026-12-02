@@ -7,7 +7,7 @@
   let filterState = {
     keyword: "",
     favoriteOnly: false,
-    areas: [],
+    mainAreas: [],
     customFilters: {}
   };
 
@@ -160,7 +160,7 @@
 
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">フリーワード検索</label>
-            <input type="text" id="searchInput" placeholder="事業所名・特徴・メモを検索..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
+            <input type="text" id="searchInput" placeholder="事業所名・電話番号・特徴・メモを検索..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
           </div>
 
           <!-- 利用者宅からの車移動時間パネル（drive_time.js が自動で描画） -->
@@ -175,11 +175,13 @@
 
           <div id="customFiltersContainer" class="space-y-4"></div>
 
+          <!-- 主担当エリア絞り込み（OR検索） -->
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-            <label class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-              <i class="fa-solid fa-map-location-dot ${major.colorText}"></i><span>対応エリア（OR検索）</span>
+            <label class="text-xs font-bold text-slate-800 flex items-center justify-between">
+              <span class="flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot ${major.colorText}"></i><span>主担当エリア</span></span>
+              <span class="text-[10px] text-slate-400">いずれか一致</span>
             </label>
-            <div id="areaFilters" class="grid grid-cols-2 gap-1.5"></div>
+            <div id="mainAreaFilters" class="grid grid-cols-2 gap-1.5"></div>
           </div>
         </aside>
 
@@ -229,12 +231,16 @@
                 <input type="text" id="formCode" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">電話番号 <span class="text-rose-500">*</span></label>
-                <input type="tel" id="formPhone" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono" />
+                <label class="block text-xs font-bold text-slate-700 mb-1">電話番号 1（代表） <span class="text-rose-500">*</span></label>
+                <input type="tel" id="formPhone" required placeholder="例：095-800-0000" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">電話番号 2（直通・携帯）</label>
+                <input type="tel" id="formPhone2" placeholder="例：090-0000-0000" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">FAX番号</label>
-                <input type="tel" id="formFax" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono" />
+                <input type="tel" id="formFax" placeholder="例：095-800-0001" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">窓口担当者</label>
@@ -244,13 +250,17 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">主担当エリア</label>
                 <select id="formArea" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
               </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">営業時間</label>
+                <input type="text" id="formHours" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              </div>
               <div class="sm:col-span-2">
                 <label class="block text-xs font-bold text-slate-700 mb-1">所在地（住所 ※車移動時間の計算に使用）</label>
                 <input type="text" id="formAddress" placeholder="例：長崎市〇〇町1-2-3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
               </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">営業時間</label>
-                <input type="text" id="formHours" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">対応エリア（記述）</label>
+                <input type="text" id="formAreaText" placeholder="例：長崎市全域（外海・琴海除く）、長与町・時津町" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">定休日</label>
@@ -259,11 +269,6 @@
             </div>
 
             <div id="customFormFieldsContainer" class="space-y-4 pt-2 border-t border-slate-200"></div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">対応エリア（複数選択可）</label>
-              <div id="formAreasMulti" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
-            </div>
 
             <div>
               <label class="block text-xs font-bold text-amber-800 mb-1">ケアマネ共有メモ（空き状況・特記事項）</label>
@@ -327,23 +332,26 @@
       };
     });
 
-    const areaBox = document.getElementById("areaFilters");
+    // 主担当エリアチップ初期化
+    const areaBox = document.getElementById("mainAreaFilters");
     areaBox.innerHTML = CFG.AREAS.slice(0, 19).map(a => `
       <button type="button" data-area="${escapeHtml(a)}"
-        class="area-chip px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 truncate">
+        class="main-area-chip px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 truncate">
         ${escapeHtml(a)}
       </button>
     `).join("");
 
-    areaBox.querySelectorAll(".area-chip").forEach(btn => {
+    areaBox.querySelectorAll(".main-area-chip").forEach(btn => {
       btn.onclick = () => {
         const a = btn.dataset.area;
-        const idx = filterState.areas.indexOf(a);
+        const idx = filterState.mainAreas.indexOf(a);
         const sel = idx === -1;
-        if (sel) filterState.areas.push(a); else filterState.areas.splice(idx, 1);
+        if (sel) filterState.mainAreas.push(a); else filterState.mainAreas.splice(idx, 1);
         btn.classList.toggle("bg-teal-600", sel);
         btn.classList.toggle("text-white", sel);
+        btn.classList.toggle("border-teal-600", sel);
         btn.classList.toggle("bg-white", !sel);
+        btn.classList.toggle("text-slate-700", !sel);
         applyFilters();
       };
     });
@@ -351,11 +359,6 @@
 
   function initFormFields(schema) {
     document.getElementById("formArea").innerHTML = CFG.AREAS.slice(0, 19).map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
-    document.getElementById("formAreasMulti").innerHTML = CFG.AREAS.slice(0, 19).map(a => `
-      <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs cursor-pointer">
-        <input type="checkbox" name="formAreaMulti" value="${escapeHtml(a)}"><span class="truncate">${escapeHtml(a)}</span>
-      </label>
-    `).join("");
 
     const container = document.getElementById("customFormFieldsContainer");
     container.innerHTML = (schema.formFields || []).map(field => {
@@ -401,8 +404,11 @@
 
     const filtered = baseList.filter(item => {
       if (filterState.favoriteOnly && !item.favorite) return false;
-      const areas = Array.isArray(item.areas) ? item.areas : (item.area ? [item.area] : []);
-      if (filterState.areas.length > 0 && !filterState.areas.some(a => areas.includes(a) || areas.includes("全市対応"))) return false;
+
+      // 主担当エリア絞り込み（OR検索）
+      if (filterState.mainAreas.length > 0 && !filterState.mainAreas.includes(item.area)) {
+        return false;
+      }
 
       const customData = item.customData || {};
       for (const group of (schema.filterGroups || [])) {
@@ -420,7 +426,7 @@
       if (typeof window.matchDriveTimeFilter === "function" && !window.matchDriveTimeFilter(item)) return false;
 
       if (kw) {
-        const blob = [item.name, item.corp, item.phone, item.address, item.contact, item.memo, areas.join(" "), JSON.stringify(customData)].join(" ").toLowerCase();
+        const blob = [item.name, item.corp, item.phone, item.phone2, item.fax, item.address, item.area, item.areaText, item.contact, item.memo, JSON.stringify(customData)].join(" ").toLowerCase();
         if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
       }
       return true;
@@ -462,7 +468,6 @@
       else if (val) badges.push(`${f.shortLabel || f.label}: ${val}`);
     });
 
-    // drive_time.js から車移動時間バッジを取得
     const driveBadgeHtml = typeof window.renderDriveTimeBadge === "function"
       ? window.renderDriveTimeBadge(item)
       : "";
@@ -486,10 +491,13 @@
             <div class="text-xs text-slate-500 mb-3">${escapeHtml(item.corp || "")} ${item.code ? `<span class="font-mono ml-2">${escapeHtml(item.code)}</span>` : ""}</div>
 
             <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 mb-3 text-xs grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-              <div>TEL: <strong class="font-mono text-sm text-teal-700">${escapeHtml(item.phone)}</strong></div>
+              <div>TEL1: <strong class="font-mono text-sm text-teal-700">${escapeHtml(item.phone)}</strong></div>
+              ${item.phone2 ? `<div>TEL2: <strong class="font-mono text-sm text-teal-700">${escapeHtml(item.phone2)}</strong></div>` : ""}
               <div>FAX: <strong class="font-mono text-sm text-slate-700">${escapeHtml(item.fax || "-")}</strong></div>
+              <div class="text-slate-600">窓口: ${escapeHtml(item.contact || "未設定")}</div>
               <div class="sm:col-span-2 text-slate-600 truncate"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.address || "住所未登録")}</div>
-              <div class="sm:col-span-2 text-slate-600">窓口: ${escapeHtml(item.contact || "未設定")} / 営業: ${escapeHtml(item.hours || "-")}</div>
+              ${item.areaText ? `<div class="sm:col-span-2 text-slate-600">対応エリア: ${escapeHtml(item.areaText)}</div>` : ""}
+              ${item.hours ? `<div class="sm:col-span-2 text-slate-600">営業: ${escapeHtml(item.hours)}</div>` : ""}
             </div>
 
             ${badges.length ? `<div class="flex flex-wrap gap-1 mb-3">${badges.map(b => `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-teal-50 text-teal-800 border border-teal-200">${escapeHtml(b)}</span>`).join("")}</div>` : ""}
@@ -515,20 +523,20 @@
     if (editId) {
       const item = allFacilities.find(f => f.id === editId);
       if (!item) return;
+      document.getElementById("formModalTitle").textContent = `${CFG.resolveService(schema.serviceId).sub.name} 編集`;
       document.getElementById("formName").value = item.name || "";
       document.getElementById("formCorp").value = item.corp || "";
       document.getElementById("formCode").value = item.code || "";
       document.getElementById("formPhone").value = item.phone || "";
+      document.getElementById("formPhone2").value = item.phone2 || "";
       document.getElementById("formFax").value = item.fax || "";
       document.getElementById("formContact").value = item.contact || "";
       document.getElementById("formArea").value = item.area || CFG.AREAS[0];
       document.getElementById("formAddress").value = item.address || "";
+      document.getElementById("formAreaText").value = item.areaText || (Array.isArray(item.areas) && item.areas.length > 1 ? item.areas.join("、") : "");
       document.getElementById("formHours").value = item.hours || "";
       document.getElementById("formHolidays").value = item.holidays || "";
       document.getElementById("formMemo").value = item.memo || "";
-
-      const areas = Array.isArray(item.areas) ? item.areas : [];
-      document.querySelectorAll('input[name="formAreaMulti"]').forEach(c => c.checked = areas.includes(c.value));
 
       const customData = item.customData || {};
       (schema.formFields || []).forEach(field => {
@@ -540,6 +548,8 @@
           if (el) el.value = customData[field.key] || "";
         }
       });
+    } else {
+      document.getElementById("formModalTitle").textContent = `${CFG.resolveService(schema.serviceId).sub.name} 新規登録`;
     }
     document.getElementById("formModal").classList.remove("hidden");
   }
@@ -549,7 +559,7 @@
     const schema = window.PAGE_SCHEMA;
     const id = document.getElementById("formId").value;
     const mainArea = document.getElementById("formArea").value;
-    const multiAreas = Array.from(document.querySelectorAll('input[name="formAreaMulti"]:checked')).map(c => c.value);
+    const areaText = document.getElementById("formAreaText").value.trim();
 
     const customData = {};
     (schema.formFields || []).forEach(field => {
@@ -568,10 +578,12 @@
       corp: document.getElementById("formCorp").value.trim(),
       code: document.getElementById("formCode").value.trim(),
       phone: document.getElementById("formPhone").value.trim(),
+      phone2: document.getElementById("formPhone2").value.trim(),
       fax: document.getElementById("formFax").value.trim(),
       contact: document.getElementById("formContact").value.trim(),
       area: mainArea,
-      areas: Array.from(new Set([mainArea, ...multiAreas])),
+      areas: [mainArea],
+      areaText: areaText,
       address: document.getElementById("formAddress").value.trim(),
       hours: document.getElementById("formHours").value.trim(),
       holidays: document.getElementById("formHolidays").value.trim(),
@@ -598,10 +610,10 @@
   }
 
   function resetAllFilters() {
-    filterState = { keyword: "", favoriteOnly: false, areas: [], customFilters: {} };
+    filterState = { keyword: "", favoriteOnly: false, mainAreas: [], customFilters: {} };
     document.getElementById("searchInput").value = "";
     document.getElementById("favoriteOnlyToggle").checked = false;
-    document.querySelectorAll(".custom-chip, .area-chip").forEach(b => {
+    document.querySelectorAll(".custom-chip, .main-area-chip").forEach(b => {
       b.classList.remove("bg-teal-600", "text-white", "border-teal-600");
       b.classList.add("bg-white", "text-slate-700");
     });
