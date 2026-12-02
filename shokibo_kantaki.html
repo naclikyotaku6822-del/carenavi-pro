@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 小規模多機能・看多機 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "shokibo_kantaki",
+      filterGroups: [
+        { key: "serviceKind", label: "事業所種別", mode: "OR", options: ["小規模多機能型居宅介護", "看護小規模多機能型居宅介護（看多機）", "サテライト型"] },
+        { key: "medicalCares", label: "医療処置・重度受入", mode: "AND", options: ["在宅酸素療法", "たん吸引", "胃ろう・経管栄養", "インスリン注射", "褥瘡処置", "看取り・ターミナル対応", "認知症BPSD対応"] },
+        { key: "flexSupport", label: "柔軟対応・体制", mode: "AND", options: ["緊急・当日宿泊受入可", "早朝・夜間送迎可", "独居・老々介護世帯実績多数"] }
+      ],
+      formFields: [
+        { key: "serviceKind", label: "事業所種別", type: "select", options: ["小規模多機能型居宅介護", "看護小規模多機能型居宅介護（看多機）", "サテライト型"] },
+        { key: "medicalCares", label: "医療処置・重度受入", type: "checkboxes", options: ["在宅酸素療法", "たん吸引", "胃ろう・経管栄養", "インスリン注射", "褥瘡処置", "看取り・ターミナル対応", "認知症BPSD対応"] },
+        { key: "flexSupport", label: "柔軟対応・体制", type: "checkboxes", options: ["緊急・当日宿泊受入可", "早朝・夜間送迎可", "独居・老々介護世帯実績多数"] },
+        { key: "stayCost", label: "宿泊費・食費・登録空き目安", shortLabel: "宿泊費・空き", type: "text", placeholder: "例：宿泊 2,800円/泊・食費 1,500円/日・登録空き2名" }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>

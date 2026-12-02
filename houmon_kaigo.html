@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 訪問介護 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "houmon_kaigo",
+      filterGroups: [
+        { key: "serviceScope", label: "対応サービス内容", mode: "AND", options: ["身体介護", "生活援助", "通院等乗降介助", "自費サービス併用", "認知症専門対応"] },
+        { key: "staffing", label: "営業時間・ヘルパー体制", mode: "AND", options: ["早朝・夜間対応", "土曜営業", "日曜・祝日営業", "男性ヘルパー在籍", "2名体制対応可"] },
+        { key: "additions", label: "特定事業所加算・体制", mode: "OR", options: ["特定事業所加算Ⅰ", "特定事業所加算Ⅱ", "特定事業所加算Ⅲ", "口腔連携強化加算"] }
+      ],
+      formFields: [
+        { key: "serviceScope", label: "対応サービス内容", type: "checkboxes", options: ["身体介護", "生活援助", "通院等乗降介助", "自費サービス併用", "認知症専門対応"] },
+        { key: "staffing", label: "営業時間・ヘルパー体制", type: "checkboxes", options: ["早朝・夜間対応", "土曜営業", "日曜・祝日営業", "男性ヘルパー在籍", "2名体制対応可"] },
+        { key: "additions", label: "算定加算", type: "checkboxes", options: ["特定事業所加算Ⅰ", "特定事業所加算Ⅱ", "特定事業所加算Ⅲ", "口腔連携強化加算"] },
+        { key: "selfPayRate", label: "自費サービス料金目安", shortLabel: "自費料金", type: "text", placeholder: "例：30分 1,500円〜（院内付き添い等）" }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>

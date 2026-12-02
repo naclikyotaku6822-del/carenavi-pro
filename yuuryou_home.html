@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 有料老人ホーム 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "yuuryou_home",
+      filterGroups: [
+        { key: "homeType", label: "有料老人ホーム種別", mode: "OR", options: ["介護付き有料老人ホーム", "住宅型有料老人ホーム", "サービス付き高齢者向け住宅(サ高住)"] },
+        { key: "priceBand", label: "月額費用目安（家賃・管理費・食費）", mode: "OR", options: ["10万円未満", "10〜13万円", "13〜16万円", "16〜20万円", "20万円以上"] },
+        { key: "conditions", label: "生活・契約条件", mode: "AND", options: ["生活保護受入可", "身元保証人なし相談可", "24時間看護師配置", "外部デイ・訪問介護利用自由", "夫婦部屋あり", "看取り対応可"] },
+        { key: "medicalCares", label: "医療処置受入", mode: "AND", options: ["インスリン注射", "在宅酸素療法", "胃ろう・経管栄養", "たん吸引", "尿道カテーテル", "ストーマ", "透析通院対応"] }
+      ],
+      formFields: [
+        { key: "homeType", label: "有料老人ホーム種別", type: "select", options: ["介護付き有料老人ホーム", "住宅型有料老人ホーム", "サービス付き高齢者向け住宅(サ高住)"] },
+        { key: "priceBand", label: "月額費用帯", type: "select", options: ["10万円未満", "10〜13万円", "13〜16万円", "16〜20万円", "20万円以上"] },
+        { key: "conditions", label: "生活・契約条件", type: "checkboxes", options: ["生活保護受入可", "身元保証人なし相談可", "24時間看護師配置", "外部デイ・訪問介護利用自由", "夫婦部屋あり", "看取り対応可"] },
+        { key: "medicalCares", label: "医療処置受入", type: "checkboxes", options: ["インスリン注射", "在宅酸素療法", "胃ろう・経管栄養", "たん吸引", "尿道カテーテル", "ストーマ", "透析通院対応"] },
+        { key: "costDetail", label: "入居一時金・月額内訳（家賃/管理費/食費）", shortLabel: "費用内訳", type: "text", placeholder: "例：敷金10万円 / 月額合計 12.8万円（家賃4.5万・管理費3.5万・食費4.8万）" },
+        { key: "docUrl", label: "料金表・パンフレットURL", shortLabel: "資料URL", type: "text", placeholder: "https://..." }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>

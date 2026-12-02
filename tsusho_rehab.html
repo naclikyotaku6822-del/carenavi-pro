@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 通所リハビリ（デイケア） 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "tsusho_rehab",
+      filterGroups: [
+        { key: "durationType", label: "利用時間区分", mode: "OR", options: ["短時間型（1〜2時間）", "半日型（3〜4時間）", "1日型（6〜7時間以上）"] },
+        { key: "capacityBand", label: "定員規模区分", mode: "OR", options: ["20名以下", "21〜40名", "41名以上"] },
+        { key: "bathType", label: "入浴設備", mode: "OR", options: ["個浴", "一般浴", "リフト浴", "機械浴・特浴", "入浴なし（リハ特化）"] },
+        { key: "staffing", label: "専門職・体制", mode: "AND", options: ["理学療法士(PT)", "作業療法士(OT)", "言語聴覚士(ST)", "看護師常駐", "土曜営業", "短時間個別リハ加算"] }
+      ],
+      formFields: [
+        { key: "durationType", label: "利用時間区分", type: "checkboxes", options: ["短時間型（1〜2時間）", "半日型（3〜4時間）", "1日型（6〜7時間以上）"] },
+        { key: "capacityBand", label: "定員規模区分", type: "select", options: ["20名以下", "21〜40名", "41名以上"] },
+        { key: "bathType", label: "入浴設備", type: "checkboxes", options: ["個浴", "一般浴", "リフト浴", "機械浴・特浴", "入浴なし（リハ特化）"] },
+        { key: "staffing", label: "専門職・体制", type: "checkboxes", options: ["理学療法士(PT)", "作業療法士(OT)", "言語聴覚士(ST)", "看護師常駐", "土曜営業", "短時間個別リハ加算"] },
+        { key: "staffDetail", label: "専門職人数・昼食費・特徴（自由記述）", shortLabel: "体制・食費", type: "text", placeholder: "例：PT3名・OT2名・ST1名・看護師2名 / 昼食代600円" }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>

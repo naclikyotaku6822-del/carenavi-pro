@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 通所介護（デイサービス） 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "tsusho_kaigo",
+      filterGroups: [
+        { key: "dayType", label: "デイサービス区分", mode: "OR", options: ["通常規模型・大規模型", "地域密着型(定員18名以下)", "認知症対応型通所介護", "半日・機能訓練特化型"] },
+        { key: "bathType", label: "入浴設備", mode: "OR", options: ["一般浴・個浴", "リフト浴・中間浴", "特殊浴槽（寝台・ストレッチャー）"] },
+        { key: "support", label: "受入・営業条件", mode: "AND", options: ["土曜営業", "日曜・祝日営業", "時間延長・早朝預かり", "在宅酸素受入可", "胃ろう・バルーン受入可", "個別機能訓練加算算定"] }
+      ],
+      formFields: [
+        { key: "dayType", label: "デイサービス区分", type: "checkboxes", options: ["通常規模型・大規模型", "地域密着型(定員18名以下)", "認知症対応型通所介護", "半日・機能訓練特化型"] },
+        { key: "bathType", label: "入浴設備", type: "checkboxes", options: ["一般浴・個浴", "リフト浴・中間浴", "特殊浴槽（寝台・ストレッチャー）"] },
+        { key: "support", label: "受入・営業条件", type: "checkboxes", options: ["土曜営業", "日曜・祝日営業", "時間延長・早朝預かり", "在宅酸素受入可", "胃ろう・バルーン受入可", "個別機能訓練加算算定"] },
+        { key: "capacity", label: "1日の定員・食事代目安", shortLabel: "定員・食費", type: "text", placeholder: "例：定員25名 / 昼食代 650円" }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>

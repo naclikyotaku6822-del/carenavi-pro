@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 訪問リハビリ・訪問入浴 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "houmon_rehab",
+      filterGroups: [
+        { key: "serviceCategory", label: "サービス区分", mode: "OR", options: ["訪問リハビリテーション", "訪問入浴介護", "看護職員同行入浴"] },
+        { key: "specialists", label: "配置専門職・体制", mode: "AND", options: ["理学療法士(PT)", "作業療法士(OT)", "言語聴覚士(ST)", "退院直後集中リハ対応", "特殊浴槽・分割浴槽搬入可"] },
+        { key: "medicalCares", label: "対応可能な医療処置", mode: "AND", options: ["在宅酸素療法", "胃ろう・経管栄養", "尿道カテーテル", "ストーマ", "褥瘡処置", "気管切開・たん吸引"] }
+      ],
+      formFields: [
+        { key: "serviceCategory", label: "サービス区分", type: "checkboxes", options: ["訪問リハビリテーション", "訪問入浴介護", "看護職員同行入浴"] },
+        { key: "specialists", label: "配置専門職・体制", type: "checkboxes", options: ["理学療法士(PT)", "作業療法士(OT)", "言語聴覚士(ST)", "退院直後集中リハ対応", "特殊浴槽・分割浴槽搬入可"] },
+        { key: "medicalCares", label: "対応可能な医療処置", type: "checkboxes", options: ["在宅酸素療法", "胃ろう・経管栄養", "尿道カテーテル", "ストーマ", "褥瘡処置", "気管切開・たん吸引"] },
+        { key: "doctorOrderNote", label: "指示書・併設医療機関メモ", shortLabel: "指示書連携", type: "text", placeholder: "例：併設クリニック往診連携可 / 他院指示書受入可" }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>

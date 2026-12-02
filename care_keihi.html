@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | ケアハウス・軽費・生活支援ハウス 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "care_keihi",
+      filterGroups: [
+        { key: "facilityKind", label: "施設種別", mode: "OR", options: ["ケアハウス（一般型）", "ケアハウス（特定施設・介護付き）", "軽費老人ホーム（A型・B型）", "生活支援ハウス", "養護老人ホーム"] },
+        { key: "acceptCondition", label: "対象者・入居条件", mode: "AND", options: ["自立（要介護認定なし）入居可", "要支援1・2入居可", "要介護1〜5入居可", "低所得・生活保護相談可", "外部ヘルパー・デイ利用可", "現在空室あり"] }
+      ],
+      formFields: [
+        { key: "facilityKind", label: "施設種別", type: "select", options: ["ケアハウス（一般型）", "ケアハウス（特定施設・介護付き）", "軽費老人ホーム（A型・B型）", "生活支援ハウス", "養護老人ホーム"] },
+        { key: "acceptCondition", label: "対象者・入居条件", type: "checkboxes", options: ["自立（要介護認定なし）入居可", "要支援1・2入居可", "要介護1〜5入居可", "低所得・生活保護相談可", "外部ヘルパー・デイ利用可", "現在空室あり"] },
+        { key: "costDetail", label: "所得階層別の月額料金目安", shortLabel: "料金目安", type: "text", placeholder: "例：収入階層により月額 6.5万円〜11万円" }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>

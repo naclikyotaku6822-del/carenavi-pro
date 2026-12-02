@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 買い物支援・自費代行 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "kaimono_jihi",
+      filterGroups: [
+        { key: "supportKind", label: "支援メニュー", mode: "OR", options: ["買い物代行・日用品配達", "移動スーパー・巡回販売", "ネットスーパー・宅配", "院内付き添い・入退院支援", "見守り・安否確認訪問", "草刈り・大掃除・ゴミ出し・家具移動", "理美容（訪問カット）"] },
+        { key: "providerType", label: "運営主体", mode: "OR", options: ["民間生活支援サービス", "社会福祉協議会・住民互助", "生協・スーパー宅配", "シルバー人材センター"] }
+      ],
+      formFields: [
+        { key: "supportKind", label: "支援メニュー", type: "checkboxes", options: ["買い物代行・日用品配達", "移動スーパー・巡回販売", "ネットスーパー・宅配", "院内付き添い・入退院支援", "見守り・安否確認訪問", "草刈り・大掃除・ゴミ出し・家具移動", "理美容（訪問カット）"] },
+        { key: "providerType", label: "運営主体", type: "select", options: ["民間生活支援サービス", "社会福祉協議会・住民互助", "生協・スーパー宅配", "シルバー人材センター"] },
+        { key: "feeDetail", label: "利用料金・配達料・曜日目安", shortLabel: "料金・曜日", type: "text", placeholder: "例：30分 1,200円〜 / 毎週火・金曜 午前巡回" }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 特別養護老人ホーム 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "tokuyou",
+      filterGroups: [
+        { key: "roomType", label: "居室・施設タイプ", mode: "OR", options: ["ユニット型個室", "従来型個室", "多床室", "地域密着型（29床以下）", "ショートステイ併設"] },
+        { key: "medicalCares", label: "受入可能な医療処置（AND検索）", mode: "AND", options: ["看取り・ターミナル対応", "胃ろう・経管栄養", "在宅酸素療法", "インスリン注射", "たん吸引（夜間対応可）", "尿道カテーテル", "ストーマ", "褥瘡処置"] },
+        { key: "vacancy", label: "空床・待機目安", mode: "OR", options: ["即入所・早期入所相談可", "短期待機（1〜3ヶ月）", "要申込・待機あり", "ショートステイ空床あり"] }
+      ],
+      formFields: [
+        { key: "roomType", label: "居室・施設タイプ", type: "checkboxes", options: ["ユニット型個室", "従来型個室", "多床室", "地域密着型（29床以下）", "ショートステイ併設"] },
+        { key: "medicalCares", label: "受入可能な医療処置", type: "checkboxes", options: ["看取り・ターミナル対応", "胃ろう・経管栄養", "在宅酸素療法", "インスリン注射", "たん吸引（夜間対応可）", "尿道カテーテル", "ストーマ", "褥瘡処置"] },
+        { key: "vacancy", label: "空床・待機目安", type: "select", options: ["即入所・早期入所相談可", "短期待機（1〜3ヶ月）", "要申込・待機あり", "ショートステイ空床あり"] },
+        { key: "costInfo", label: "居住費・食費・月額目安", shortLabel: "費用目安", type: "text", placeholder: "例：第4段階 月額約13〜15万円（第1〜3段階 減免対象）" },
+        { key: "docUrl", label: "パンフレット・申込書URL（Google Drive等）", shortLabel: "資料URL", type: "text", placeholder: "https://drive.google.com/..." }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>
