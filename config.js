@@ -15,13 +15,15 @@
       colorBorder: "border-teal-500",
       badgeBg: "bg-teal-600",
       services: [
-        { id: "houmon_kaigo", name: "訪問介護", desc: "身体介護・生活援助・通院等乗降介助・早朝夜間対応", page: "houmon_kaigo.html", icon: "fa-hands-holding-child", bar: "bg-sky-500", badge: "bg-sky-100 text-sky-800 border-sky-200" },
+        { id: "houmon_kaigo", name: "訪問介護", desc: "早朝夜間対応・土日祝営業・ヘルパー体制・自費料金", page: "houmon_kaigo.html", icon: "fa-hands-holding-child", bar: "bg-sky-500", badge: "bg-sky-100 text-sky-800 border-sky-200" },
         { id: "houmon_kango", name: "訪問看護", desc: "医療処置・24時間緊急対応・看取り・精神科訪問看護", page: "houmon_kango.html", icon: "fa-user-nurse", bar: "bg-rose-500", badge: "bg-rose-100 text-rose-800 border-rose-200" },
-        { id: "houmon_rehab", name: "訪問リハビリ・訪問入浴", desc: "PT/OT/ST配置・退院直後集中リハ・特殊浴槽搬入", page: "houmon_rehab.html", icon: "fa-person-walking-with-cane", bar: "bg-indigo-500", badge: "bg-indigo-100 text-indigo-800 border-indigo-200" },
+        { id: "houmon_rehab", name: "訪問リハビリ", desc: "PT/OT/ST配置・退院直後集中リハ・指示書連携", page: "houmon_rehab.html", icon: "fa-person-walking-with-cane", bar: "bg-indigo-500", badge: "bg-indigo-100 text-indigo-800 border-indigo-200" },
+        { id: "houmon_nyuyoku", name: "訪問入浴", desc: "特殊浴槽・看護職員同行・シーツ貸出・医療処置対応", page: "houmon_nyuyoku.html", icon: "fa-bath", bar: "bg-cyan-600", badge: "bg-cyan-100 text-cyan-800 border-cyan-200" },
         { id: "tsusho_kaigo", name: "通所介護（デイサービス）", desc: "一般型・地域密着型・認知症対応・機械浴・個別機能訓練", page: "tsusho_kaigo.html", icon: "fa-sun", bar: "bg-emerald-500", badge: "bg-emerald-100 text-emerald-800 border-emerald-200" },
-        { id: "tsusho_rehab", name: "通所リハビリ（デイケア）", desc: "短時間リハ・個別リハ・言語聴覚・食事入浴有無", page: "tsusho_rehab.html", icon: "fa-dumbbell", bar: "bg-green-600", badge: "bg-green-100 text-green-800 border-green-200" },
+        { id: "tsusho_rehab", name: "通所リハビリ（デイケア）", desc: "短時間リハ・定員規模・入浴設備・PT/OT/ST・看護師", page: "tsusho_rehab.html", icon: "fa-dumbbell", bar: "bg-green-600", badge: "bg-green-100 text-green-800 border-green-200" },
         { id: "shokibo_kantaki", name: "小規模多機能・看多機", desc: "通い・泊まり・訪問の柔軟対応・医療ニーズ受入", page: "shokibo_kantaki.html", icon: "fa-arrows-spin", bar: "bg-orange-500", badge: "bg-orange-100 text-orange-800 border-orange-200" },
-        { id: "kyotaku_shien", name: "居宅介護支援・居宅療養", desc: "特定事業所加算・主任ケアマネ・往診医/訪問歯科/薬局", page: "kyotaku_shien.html", icon: "fa-clipboard-user", bar: "bg-teal-600", badge: "bg-teal-100 text-teal-800 border-teal-200" }
+        { id: "kyotaku_shien", name: "居宅介護支援事業所", desc: "特定事業所加算・主任ケアマネ・新規受入・看取り実績", page: "kyotaku_shien.html", icon: "fa-clipboard-user", bar: "bg-teal-600", badge: "bg-teal-100 text-teal-800 border-teal-200" },
+        { id: "kyotaku_ryoyo", name: "居宅療養管理指導", desc: "訪問診療（往診）・訪問歯科・在宅対応薬局・管理栄養士", page: "kyotaku_ryoyo.html", icon: "fa-stethoscope", bar: "bg-blue-600", badge: "bg-blue-100 text-blue-800 border-blue-200" }
       ]
     },
     {
@@ -36,7 +38,7 @@
       services: [
         { id: "tokuyou", name: "特別養護老人ホーム", desc: "従来型・ユニット型・看取り対応・医療処置受入・待機目安", page: "tokuyou.html", icon: "fa-building", bar: "bg-purple-600", badge: "bg-purple-100 text-purple-900 border-purple-300" },
         { id: "rouken", name: "介護老人保健施設（老健）", desc: "超強化型/強化型・在宅復帰支援・集中リハ・所定疾患対応", page: "rouken.html", icon: "fa-staff-snake", bar: "bg-fuchsia-600", badge: "bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300" },
-        { id: "yuuryou_home", name: "有料老人ホーム", desc: "介護付き・住宅型・月額費用帯・看護師配置・生活保護受入", page: "yuuryou_home.html", icon: "fa-hotel", bar: "bg-rose-500", badge: "bg-rose-100 text-rose-900 border-rose-300" },
+        { id: "yuuryou_home", name: "有料老人ホーム", desc: "介護付き・住宅型・サ高住・月額費用帯・生活保護受入", page: "yuuryou_home.html", icon: "fa-hotel", bar: "bg-rose-500", badge: "bg-rose-100 text-rose-900 border-rose-300" },
         { id: "group_home", name: "グループホーム", desc: "ユニット数・空室状況・BPSD対応・医療連携体制・看取り", page: "group_home.html", icon: "fa-people-roof", bar: "bg-emerald-600", badge: "bg-emerald-100 text-emerald-900 border-emerald-300" },
         { id: "care_keihi", name: "ケアハウス・軽費・生活支援", desc: "特定施設/一般型・所得階層別料金・自立〜要介護受入", page: "care_keihi.html", icon: "fa-house-chimney", bar: "bg-amber-500", badge: "bg-amber-100 text-amber-900 border-amber-300" }
       ]
@@ -88,11 +90,13 @@
   const LEGACY_MAP = {
     "home_care": "houmon_kaigo", "訪問介護": "houmon_kaigo",
     "home_nursing": "houmon_kango", "訪問看護": "houmon_kango",
-    "home_rehab": "houmon_rehab", "訪問リハビリ": "houmon_rehab", "訪問入浴": "houmon_rehab",
+    "home_rehab": "houmon_rehab", "訪問リハビリ": "houmon_rehab", "訪問リハビリテーション": "houmon_rehab",
+    "home_bathing": "houmon_nyuyoku", "houmon_nyuyoku": "houmon_nyuyoku", "訪問入浴": "houmon_nyuyoku", "訪問入浴介護": "houmon_nyuyoku",
     "day_service": "tsusho_kaigo", "通所介護": "tsusho_kaigo", "通所介護（デイサービス）※地密含む": "tsusho_kaigo",
     "day_care": "tsusho_rehab", "通所リハビリ": "tsusho_rehab", "通所リハビリ（デイケア）": "tsusho_rehab",
     "shokibo": "shokibo_kantaki", "kan_shokibo": "shokibo_kantaki", "小規模多機能": "shokibo_kantaki", "看護小規模多機能": "shokibo_kantaki",
-    "kyotaku_shien": "kyotaku_shien", "medical_guidance": "kyotaku_shien", "居宅介護支援": "kyotaku_shien", "居宅療養管理指導": "kyotaku_shien",
+    "kyotaku_shien": "kyotaku_shien", "居宅介護支援": "kyotaku_shien", "居宅介護支援事業所": "kyotaku_shien",
+    "medical_guidance": "kyotaku_ryoyo", "kyotaku_ryoyo": "kyotaku_ryoyo", "居宅療養管理指導": "kyotaku_ryoyo", "訪問診療": "kyotaku_ryoyo", "訪問歯科": "kyotaku_ryoyo", "薬局": "kyotaku_ryoyo",
     "tokuyou": "tokuyou", "特別養護老人ホーム": "tokuyou",
     "rouken": "rouken", "老健": "rouken", "介護老人保健施設": "rouken",
     "yuuryou_home": "yuuryou_home", "有料老人ホーム": "yuuryou_home", "住宅型有料老人ホーム": "yuuryou_home", "介護付き有料老人ホーム": "yuuryou_home",
