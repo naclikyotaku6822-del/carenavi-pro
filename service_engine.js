@@ -28,6 +28,13 @@
     return resolved && resolved.major && resolved.major.id === "shisetsu";
   }
 
+  // 「空室状況」ラベルに（※情報更新日時点）を自動付与
+  function formatSchemaLabel(label) {
+    const s = String(label || "");
+    if (!s.includes("空室状況") || s.includes("情報更新日時点")) return s;
+    return s.replace("空室状況", "空室状況（※情報更新日時点）");
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
     const schema = window.PAGE_SCHEMA;
     if (!schema) return;
@@ -749,7 +756,7 @@
     customContainer.innerHTML = (schema.filterGroups || []).map(group => `
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
         <div class="flex items-center justify-between gap-1">
-          <label class="text-xs font-bold text-slate-800">${escapeHtml(group.label)}</label>
+          <label class="text-xs font-bold text-slate-800">${escapeHtml(formatSchemaLabel(group.label))}</label>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="fcount_${escapeHtml(group.key)}" class="hidden px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold"></span>
             <button type="button" id="fclear_${escapeHtml(group.key)}" data-clear-key="${escapeHtml(group.key)}" class="hidden text-[10px] text-rose-600 hover:underline font-bold">解除</button>
@@ -826,10 +833,11 @@
 
     const container = document.getElementById("customFormFieldsContainer");
     container.innerHTML = (schema.formFields || []).map(field => {
+      const displayLabel = formatSchemaLabel(field.label);
       if (field.type === "checkboxes") {
         return `
           <div>
-            <label class="block text-xs font-bold text-slate-800 mb-1.5">${escapeHtml(field.label)}</label>
+            <label class="block text-xs font-bold text-slate-800 mb-1.5">${escapeHtml(displayLabel)}</label>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               ${field.options.map(opt => `
                 <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs cursor-pointer">
@@ -844,7 +852,7 @@
       if (field.type === "select") {
         return `
           <div>
-            <label class="block text-xs font-bold text-slate-800 mb-1">${escapeHtml(field.label)}</label>
+            <label class="block text-xs font-bold text-slate-800 mb-1">${escapeHtml(displayLabel)}</label>
             <select data-custom-input="${escapeHtml(field.key)}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
               <option value="">選択してください</option>
               ${field.options.map(opt => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join("")}
@@ -854,7 +862,7 @@
       }
       return `
         <div>
-          <label class="block text-xs font-bold text-slate-800 mb-1">${escapeHtml(field.label)}</label>
+          <label class="block text-xs font-bold text-slate-800 mb-1">${escapeHtml(displayLabel)}</label>
           <input type="text" data-custom-input="${escapeHtml(field.key)}" placeholder="${escapeHtml(field.placeholder || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
         </div>
       `;
@@ -1100,7 +1108,11 @@
     (schema.formFields || []).forEach(f => {
       const val = customData[f.key];
       if (Array.isArray(val)) val.forEach(v => badges.push(v));
-      else if (val) badges.push(`${f.shortLabel || f.label}: ${val}`);
+      else if (val) {
+        const rawBadgeLabel = f.shortLabel || f.label;
+        const badgeLabel = f.key === "vacancy" ? "空室（※情報更新日時点）" : formatSchemaLabel(rawBadgeLabel);
+        badges.push(`${badgeLabel}: ${val}`);
+      }
     });
 
     const driveBadgeHtml = typeof window.renderDriveTimeBadge === "function"
