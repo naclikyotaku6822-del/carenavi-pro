@@ -38,9 +38,9 @@
       services: [
         { id: "tokuyou", name: "特別養護老人ホーム", desc: "従来型・ユニット型・看取り対応・医療処置受入・待機目安", page: "tokuyou.html", icon: "fa-building", bar: "bg-purple-600", badge: "bg-purple-100 text-purple-900 border-purple-300" },
         { id: "rouken", name: "介護老人保健施設（老健）", desc: "超強化型/強化型・在宅復帰支援・集中リハ・所定疾患対応", page: "rouken.html", icon: "fa-staff-snake", bar: "bg-fuchsia-600", badge: "bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300" },
-        { id: "yuuryou_home", name: "有料老人ホーム", desc: "介護付き・住宅型・サ高住・月額費用帯・生活保護受入", page: "yuuryou_home.html", icon: "fa-hotel", bar: "bg-rose-500", badge: "bg-rose-100 text-rose-900 border-rose-300" },
+        { id: "yuuryou_home", name: "有料老人ホーム", desc: "介護付き・住宅型・サ高住・最低月額費用帯・生活保護受入", page: "yuuryou_home.html", icon: "fa-hotel", bar: "bg-rose-500", badge: "bg-rose-100 text-rose-900 border-rose-300" },
         { id: "group_home", name: "グループホーム", desc: "ユニット数・空室状況・BPSD対応・医療連携体制・看取り", page: "group_home.html", icon: "fa-people-roof", bar: "bg-emerald-600", badge: "bg-emerald-100 text-emerald-900 border-emerald-300" },
-        { id: "care_keihi", name: "ケアハウス・軽費・生活支援", desc: "特定施設/一般型・所得階層別料金・自立〜要介護受入", page: "care_keihi.html", icon: "fa-house-chimney", bar: "bg-amber-500", badge: "bg-amber-100 text-amber-900 border-amber-300" }
+        { id: "care_keihi", name: "ケアハウス・軽費・養護・生活支援", desc: "特定施設/一般型・軽費・養護老人ホーム・所得階層別料金", page: "care_keihi.html", icon: "fa-house-chimney", bar: "bg-amber-500", badge: "bg-amber-100 text-amber-900 border-amber-300" }
       ]
     },
     {
@@ -100,7 +100,7 @@
     "rouken": "rouken", "老健": "rouken", "介護老人保健施設": "rouken",
     "yuuryou_home": "yuuryou_home", "有料老人ホーム": "yuuryou_home", "住宅型有料老人ホーム": "yuuryou_home", "介護付き有料老人ホーム": "yuuryou_home",
     "group_home": "group_home", "グループホーム": "group_home",
-    "care_house": "care_keihi", "keihi_home": "care_keihi", "seikatsu_shien_house": "care_keihi", "ケアハウス": "care_keihi", "軽費老人ホーム": "care_keihi",
+    "care_house": "care_keihi", "keihi_home": "care_keihi", "yougo_home": "care_keihi", "seikatsu_shien_house": "care_keihi", "ケアハウス": "care_keihi", "軽費老人ホーム": "care_keihi", "養護老人ホーム": "care_keihi",
     "transport_support": "isou_taxi", "isou_shien": "isou_taxi", "kaigo_fukushi_taxi": "isou_taxi", "移送支援": "isou_taxi", "介護福祉タクシー": "isou_taxi",
     "meal_delivery": "haishoku", "配食サービス": "haishoku", "配食": "haishoku",
     "shopping_delivery": "kaimono_jihi", "self_pay_proxy": "kaimono_jihi", "買い物支援": "kaimono_jihi", "自費代行サービス": "kaimono_jihi",
