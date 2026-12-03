@@ -15,6 +15,7 @@
   let draftAttachments = [];
   let isAreaManuallyOverridden = false;
   let parsedCsvRows = [];
+  let currentDetailId = null;
 
   const cardSlideIndex = {};
   let lightboxState = {
@@ -48,6 +49,7 @@
     initSidebarFilters(schema);
     initFormFields(schema);
     applyFilters();
+    handleHashRouting();
 
     if (typeof window.initDriveTimeWidget === "function") {
       window.initDriveTimeWidget();
@@ -57,6 +59,24 @@
       await syncFromCloud(false);
     }
   });
+
+  window.addEventListener("hashchange", handleHashRouting);
+
+  function handleHashRouting() {
+    const hash = window.location.hash || "";
+    const match = hash.match(/^#detail=(.+)$/);
+    if (match) {
+      const targetId = decodeURIComponent(match[1]);
+      const exists = allFacilities.some(f => f.id === targetId);
+      if (exists) {
+        renderDetailModal(targetId, false);
+        return;
+      }
+    }
+    if (currentDetailId) {
+      closeDetailModal(false);
+    }
+  }
 
   function getServiceFacilities() {
     const schema = window.PAGE_SCHEMA;
@@ -140,6 +160,11 @@
           }
         }
         applyFilters();
+        if (currentDetailId) {
+          renderDetailModal(currentDetailId, false);
+        } else {
+          handleHashRouting();
+        }
         setSyncBadge("ok", "クラウド同期済");
         if (manual) showToast("最新データを取得しました");
       }
@@ -242,7 +267,6 @@
   }
 
   function getCustomFieldCsvHeader(field) {
-    // 画面の入力項目ラベルをそのまま列名にする（例：利用定員（具体的な人数）、浴室設備、初乗り料金 など）
     return String(field.label || field.shortLabel || field.key || "").trim();
   }
 
@@ -258,7 +282,6 @@
   function parseMultiCheckValue(rawStr, fieldOptions) {
     const text = String(rawStr || "").trim();
     if (!text) return [];
-    // セミコロン・読点・カンマ・改行で分割
     const tokens = text
       .split(/[；;、,\r\n]+/)
       .map(s => s.trim())
@@ -268,7 +291,6 @@
       return tokens;
     }
 
-    // 選択肢マスタに一致するものは正規表記に揃える（部分一致・全半角差も吸収）
     return tokens.map(tok => {
       const exact = fieldOptions.find(opt => opt === tok);
       if (exact) return exact;
@@ -283,10 +305,8 @@
     const resolved = CFG.resolveService(schema.serviceId);
     const list = getServiceFacilities();
     const customFields = Array.isArray(schema.formFields) ? schema.formFields : [];
-
     const isFacility = isFacilityMajorCategory(schema.serviceId);
 
-    // 基本項目（営業・定休日含む全基本入力項目）＋ そのサービス固有の全入力項目
     const baseHeaders = [
       "ID",
       "サービス種別ID",
@@ -311,7 +331,6 @@
 
     const lines = [baseHeaders.map(toCsvCell).join(",")];
 
-    // データが0件でも全項目ヘッダー付きのテンプレートCSVを出力できるようにする
     list.forEach(item => {
       const customData = item.customData || {};
       const customCells = customFields.map(f => formatCustomFieldForCsv(customData, f));
@@ -459,7 +478,6 @@
         return String(rowObj[key]).trim();
       }
     }
-    // 正規化キーでのフォールバック一致
     const rowKeys = Object.keys(rowObj);
     for (const cand of candidates) {
       const normCand = normalizeHeaderKey(cand);
@@ -472,7 +490,6 @@
     return "";
   }
 
-  // サービス固有の formField に対応する列をCSV行から取得（列が存在するかどうかも返す）
   function pickCustomFieldColumn(rowObj, field) {
     const candidates = [
       getCustomFieldCsvHeader(field),
@@ -620,7 +637,6 @@
       const prev = existingIdx !== -1 ? allFacilities[existingIdx] : null;
       const nextCustomData = { ...(prev && prev.customData ? prev.customData : {}) };
 
-      // サービス固有の全入力項目を反映
       customFields.forEach(field => {
         const picked = pickCustomFieldColumn(obj, field);
         if (!picked.present) return;
@@ -878,6 +894,11 @@
             <p class="text-xs text-slate-500 mb-4">絞り込みを解除するか、新規登録ボタンから追加してください。</p>
           </div>
         </main>
+      </div>
+
+      <!-- 事業所詳細ページビュー（全画面モーダル） -->
+      <div id="detailModal" class="hidden fixed inset-0 z-40 overflow-y-auto bg-slate-100">
+        <div id="detailModalBody"></div>
       </div>
 
       <!-- サービス専用 CSV取込・上書き修正モーダル -->
@@ -1166,8 +1187,21 @@
     };
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
+        const lb = document.getElementById("photoLightbox");
+        if (lb && !lb.classList.contains("hidden")) {
+          closePhotoLightbox();
+          return;
+        }
+        const fm = document.getElementById("formModal");
+        if (fm && !fm.classList.contains("hidden")) {
+          fm.classList.add("hidden");
+          return;
+        }
+        if (currentDetailId) {
+          closeDetailModal(true);
+          return;
+        }
         closeMobileFilterDrawer();
-        closePhotoLightbox();
         document.getElementById("serviceCsvModal").classList.add("hidden");
         return;
       }
@@ -1500,6 +1534,24 @@
     return item.attachments.filter(a => a && a.dataUrl);
   }
 
+  function formatTelHref(rawPhone) {
+    const cleaned = String(rawPhone || "").replace(/[^0-9+*#]/g, "");
+    return cleaned ? `tel:${cleaned}` : "";
+  }
+
+  function renderPhoneLink(rawPhone, extraClass = "font-mono text-sm font-bold text-teal-700 hover:underline inline-flex items-center gap-1") {
+    const text = String(rawPhone || "").trim();
+    if (!text) return `<span class="text-slate-400">-</span>`;
+    const href = formatTelHref(text);
+    if (!href) return `<strong class="font-mono text-sm text-teal-700">${escapeHtml(text)}</strong>`;
+    return `
+      <a href="${escapeHtml(href)}" onclick="event.stopPropagation()" title="${escapeHtml(text)} に発信する" class="${extraClass}">
+        <i class="fa-solid fa-phone text-[11px] text-teal-600"></i>
+        <span>${escapeHtml(text)}</span>
+      </a>
+    `;
+  }
+
   function renderPhotoSliderHtml(item, photos) {
     if (!photos.length) return "";
     const curIdx = Math.min(cardSlideIndex[item.id] || 0, photos.length - 1);
@@ -1507,13 +1559,13 @@
     const curPhoto = photos[curIdx];
 
     return `
-      <div class="relative w-full h-48 sm:h-56 bg-slate-900 overflow-hidden group select-none">
+      <div class="relative w-full h-48 sm:h-56 bg-slate-900 overflow-hidden group select-none" onclick="event.stopPropagation()">
         <img id="slideImg_${item.id}" src="${curPhoto.dataUrl}" alt="${escapeHtml(item.name)}"
-          onclick="window.__openPhotoLightbox('${item.id}')"
+          onclick="event.stopPropagation(); window.__openPhotoLightbox('${item.id}')"
           title="クリックして全画面表示"
           class="w-full h-full object-cover cursor-zoom-in transition duration-200 group-hover:scale-[1.02]" />
 
-        <button type="button" onclick="window.__openPhotoLightbox('${item.id}')"
+        <button type="button" onclick="event.stopPropagation(); window.__openPhotoLightbox('${item.id}')"
           class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/60 hover:bg-black/80 text-white text-[11px] font-medium flex items-center gap-1 backdrop-blur-xs">
           <i class="fa-solid fa-expand"></i><span>拡大</span>
         </button>
@@ -1523,17 +1575,17 @@
         </span>
 
         ${photos.length > 1 ? `
-          <button type="button" onclick="window.__slidePhoto('${item.id}', -1)"
+          <button type="button" onclick="event.stopPropagation(); window.__slidePhoto('${item.id}', -1)"
             class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center shadow">
             <i class="fa-solid fa-chevron-left text-xs"></i>
           </button>
-          <button type="button" onclick="window.__slidePhoto('${item.id}', 1)"
+          <button type="button" onclick="event.stopPropagation(); window.__slidePhoto('${item.id}', 1)"
             class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center shadow">
             <i class="fa-solid fa-chevron-right text-xs"></i>
           </button>
           <div id="slideDots_${item.id}" class="absolute bottom-2 inset-x-0 flex items-center justify-center gap-1.5">
             ${photos.map((_, idx) => `
-              <button type="button" onclick="window.__jumpSlidePhoto('${item.id}', ${idx})"
+              <button type="button" onclick="event.stopPropagation(); window.__jumpSlidePhoto('${item.id}', ${idx})"
                 class="w-2 h-2 rounded-full transition ${idx === curIdx ? 'bg-white scale-125' : 'bg-white/45 hover:bg-white/80'}"></button>
             `).join("")}
           </div>
@@ -1555,7 +1607,7 @@
     if (cntEl) cntEl.textContent = `${idx + 1} / ${photos.length}`;
     if (dotsEl) {
       dotsEl.innerHTML = photos.map((_, i) => `
-        <button type="button" onclick="window.__jumpSlidePhoto('${facId}', ${i})"
+        <button type="button" onclick="event.stopPropagation(); window.__jumpSlidePhoto('${facId}', ${i})"
           class="w-2 h-2 rounded-full transition ${i === idx ? 'bg-white scale-125' : 'bg-white/45 hover:bg-white/80'}"></button>
       `).join("");
     }
@@ -1576,14 +1628,17 @@
     updateCardSliderDom(facId);
   };
 
-  window.__openPhotoLightbox = facId => {
+  window.__openPhotoLightbox = (facId, startIndex = null) => {
     const item = allFacilities.find(f => f.id === facId);
     if (!item) return;
     const photos = normalizePhotos(item);
     if (!photos.length) return;
+    const idx = startIndex !== null
+      ? Math.max(0, Math.min(startIndex, photos.length - 1))
+      : Math.min(cardSlideIndex[facId] || 0, photos.length - 1);
     lightboxState = {
       photos,
-      index: Math.min(cardSlideIndex[facId] || 0, photos.length - 1),
+      index: idx,
       title: item.name || "写真表示"
     };
     renderLightbox();
@@ -1657,6 +1712,301 @@
     return "https://" + u;
   }
 
+  function buildGoogleMapsUrl(address, name) {
+    const q = [address, name].filter(Boolean).join(" ").trim();
+    if (!q) return "";
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  }
+
+  // =========================================================================
+  // 事業所詳細ページ（全画面モーダル＋URLハッシュ連動）
+  // =========================================================================
+  window.__openFacDetail = id => {
+    renderDetailModal(id, true);
+  };
+
+  function closeDetailModal(updateHash = true) {
+    currentDetailId = null;
+    const modal = document.getElementById("detailModal");
+    if (modal) modal.classList.add("hidden");
+    document.body.classList.remove("overflow-hidden");
+    if (updateHash && window.location.hash.startsWith("#detail=")) {
+      history.pushState("", document.title, window.location.pathname + window.location.search);
+    }
+  }
+  window.__closeFacDetail = () => closeDetailModal(true);
+
+  function renderDetailModal(facId, updateHash = true) {
+    const item = allFacilities.find(f => f.id === facId);
+    if (!item) return;
+
+    currentDetailId = facId;
+    if (updateHash) {
+      const nextHash = `#detail=${encodeURIComponent(facId)}`;
+      if (window.location.hash !== nextHash) {
+        history.pushState(null, "", nextHash);
+      }
+    }
+
+    const schema = window.PAGE_SCHEMA;
+    const resolved = CFG.resolveService(schema.serviceId);
+    const major = resolved.major;
+    const sub = resolved.sub;
+    const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const customData = item.customData || {};
+    const normArea = normalizeItemArea(item);
+    const photos = normalizePhotos(item);
+    const attachments = normalizeAttachments(item);
+    const hpUrl = sanitizeUrl(item.homepage);
+    const mapUrl = buildGoogleMapsUrl(item.address, item.name);
+    const driveBadgeHtml = typeof window.renderDriveTimeBadge === "function"
+      ? window.renderDriveTimeBadge(item)
+      : "";
+
+    const customRowsHtml = (schema.formFields || []).map(f => {
+      const displayLabel = formatSchemaLabel(f.label);
+      const val = customData[f.key];
+      let contentHtml = `<span class="text-slate-400">未登録</span>`;
+
+      if (Array.isArray(val) && val.length > 0) {
+        contentHtml = `
+          <div class="flex flex-wrap gap-1.5">
+            ${val.map(v => `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200">${escapeHtml(v)}</span>`).join("")}
+          </div>
+        `;
+      } else if (typeof val === "string" && val.trim() !== "") {
+        contentHtml = `<div class="text-sm font-medium text-slate-800 whitespace-pre-line">${escapeHtml(val)}</div>`;
+      }
+
+      return `
+        <div class="py-3 border-b border-slate-100 last:border-b-0 grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-4 items-start">
+          <div class="text-xs font-bold text-slate-600">${escapeHtml(displayLabel)}</div>
+          <div class="sm:col-span-2">${contentHtml}</div>
+        </div>
+      `;
+    }).join("");
+
+    const body = document.getElementById("detailModalBody");
+    body.innerHTML = `
+      <!-- 詳細ページ上部ナビゲーション -->
+      <div class="sticky top-0 z-10 bg-white border-b border-slate-200 shadow-2xs">
+        <div class="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <button type="button" onclick="window.__closeFacDetail()"
+            class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-arrow-left"></i><span>一覧に戻る</span>
+          </button>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="window.__toggleFav('${item.id}')"
+              class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-400'}"></i>
+              <span>${item.favorite ? 'お気に入り済' : 'お気に入り'}</span>
+            </button>
+            <button type="button" onclick="window.__editFac('${item.id}')"
+              class="px-3.5 py-2 rounded-xl ${major.badgeBg} hover:opacity-90 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-2xs">
+              <i class="fa-solid fa-pen-to-square"></i><span>編集する</span>
+            </button>
+            <button type="button" onclick="window.__deleteFac('${item.id}')"
+              class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">
+              削除
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="max-w-5xl mx-auto p-3 sm:p-6 space-y-5 pb-16">
+        <!-- ヘッダーカード -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="h-2 w-full ${sub.bar}"></div>
+          <div class="p-4 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-bold border ${sub.badge}">${escapeHtml(sub.name)}</span>
+              ${normArea ? `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">担当包括: ${escapeHtml(normArea)}</span>` : ""}
+              ${driveBadgeHtml}
+              <span class="text-xs text-slate-400 ml-auto">最終更新: ${escapeHtml(item.updatedAt || "-")}</span>
+            </div>
+
+            <div>
+              <h2 class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">${escapeHtml(item.name)}</h2>
+              <div class="text-xs sm:text-sm text-slate-500 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                ${item.corp ? `<span>運営法人: <strong class="text-slate-700">${escapeHtml(item.corp)}</strong></span>` : ""}
+                ${item.code ? `<span>事業所番号: <strong class="font-mono text-slate-700">${escapeHtml(item.code)}</strong></span>` : ""}
+              </div>
+            </div>
+
+            <!-- クイックアクション（通話・HP・地図） -->
+            <div class="flex flex-wrap gap-2.5 pt-1">
+              ${item.phone ? `
+                <a href="${escapeHtml(formatTelHref(item.phone))}"
+                  class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-2xs">
+                  <i class="fa-solid fa-phone"></i>
+                  <span>電話1: <span class="font-mono">${escapeHtml(item.phone)}</span></span>
+                </a>
+              ` : ""}
+              ${item.phone2 ? `
+                <a href="${escapeHtml(formatTelHref(item.phone2))}"
+                  class="px-4 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 text-xs sm:text-sm font-bold inline-flex items-center gap-2">
+                  <i class="fa-solid fa-mobile-screen-button"></i>
+                  <span>電話2: <span class="font-mono">${escapeHtml(item.phone2)}</span></span>
+                </a>
+              ` : ""}
+              ${hpUrl ? `
+                <a href="${escapeHtml(hpUrl)}" target="_blank" rel="noopener noreferrer"
+                  class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-2xs">
+                  <i class="fa-solid fa-globe"></i>
+                  <span>ホームページを開く</span>
+                  <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+                </a>
+              ` : ""}
+              ${mapUrl ? `
+                <a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer"
+                  class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-bold inline-flex items-center gap-2">
+                  <i class="fa-solid fa-map-location-dot text-rose-500"></i>
+                  <span>Googleマップ</span>
+                </a>
+              ` : ""}
+            </div>
+          </div>
+        </div>
+
+        <!-- 共有メモ（登録がある場合目立たせる） -->
+        ${item.memo ? `
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 space-y-1.5">
+            <div class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-note-sticky text-amber-600"></i>
+              <span>ケアマネ共有メモ（空き状況・特記事項）</span>
+            </div>
+            <div class="text-sm text-slate-800 whitespace-pre-line leading-relaxed">${escapeHtml(item.memo)}</div>
+          </div>
+        ` : ""}
+
+        <!-- 基本連絡先・所在地テーブル -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-6">
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 border-b border-slate-200 pb-2.5 mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-address-card ${major.colorText}"></i>
+            <span>基本情報・連絡先</span>
+          </h3>
+          <div class="divide-y divide-slate-100 text-sm">
+            <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+              <span class="text-xs font-bold text-slate-500">電話番号 1（代表）</span>
+              <span class="sm:col-span-2">${renderPhoneLink(item.phone, "font-mono text-base font-bold text-teal-700 hover:underline inline-flex items-center gap-1.5")}</span>
+            </div>
+            ${item.phone2 ? `
+              <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                <span class="text-xs font-bold text-slate-500">電話番号 2（直通・携帯）</span>
+                <span class="sm:col-span-2">${renderPhoneLink(item.phone2, "font-mono text-base font-bold text-teal-700 hover:underline inline-flex items-center gap-1.5")}</span>
+              </div>
+            ` : ""}
+            <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+              <span class="text-xs font-bold text-slate-500">FAX番号</span>
+              <span class="sm:col-span-2 font-mono text-slate-800">${escapeHtml(item.fax || "-")}</span>
+            </div>
+            <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+              <span class="text-xs font-bold text-slate-500">窓口担当者</span>
+              <span class="sm:col-span-2 text-slate-800">${escapeHtml(item.contact || "未設定")}</span>
+            </div>
+            <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+              <span class="text-xs font-bold text-slate-500">所在地</span>
+              <span class="sm:col-span-2 text-slate-800 flex flex-wrap items-center gap-2">
+                <span>${escapeHtml(item.address || "住所未登録")}</span>
+                ${mapUrl ? `<a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs text-sky-700 hover:underline font-bold">地図で見る <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>` : ""}
+              </span>
+            </div>
+            <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+              <span class="text-xs font-bold text-slate-500">主担当エリア（地域包括）</span>
+              <span class="sm:col-span-2 text-slate-800">${escapeHtml(normArea || "未設定")}</span>
+            </div>
+            ${item.areaText ? `
+              <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                <span class="text-xs font-bold text-slate-500">対応エリア（記述）</span>
+                <span class="sm:col-span-2 text-slate-800">${escapeHtml(item.areaText)}</span>
+              </div>
+            ` : ""}
+            ${hpUrl ? `
+              <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                <span class="text-xs font-bold text-slate-500">ホームページ</span>
+                <span class="sm:col-span-2 break-all">
+                  <a href="${escapeHtml(hpUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-mono text-xs sm:text-sm inline-flex items-center gap-1">
+                    <span>${escapeHtml(item.homepage)}</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+                  </a>
+                </span>
+              </div>
+            ` : ""}
+            ${!hideHoursAndHolidays ? `
+              <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                <span class="text-xs font-bold text-slate-500">営業時間</span>
+                <span class="sm:col-span-2 text-slate-800">${escapeHtml(item.hours || "-")}</span>
+              </div>
+              <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                <span class="text-xs font-bold text-slate-500">定休日</span>
+                <span class="sm:col-span-2 text-slate-800">${escapeHtml(item.holidays || "-")}</span>
+              </div>
+            ` : ""}
+          </div>
+        </div>
+
+        <!-- サービス専用項目詳細 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-6">
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 border-b border-slate-200 pb-2.5 mb-1 flex items-center gap-2">
+            <i class="fa-solid ${sub.icon} ${major.colorText}"></i>
+            <span>${escapeHtml(sub.name)} 詳細条件・設備・料金</span>
+          </h3>
+          <div>${customRowsHtml}</div>
+        </div>
+
+        <!-- 添付資料（PDF・画像）一覧 -->
+        ${attachments.length ? `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-6 space-y-3">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-paperclip text-rose-500"></i>
+              <span>パンフレット・料金表・添付資料（${attachments.length}件）</span>
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${attachments.map((doc, idx) => {
+                const isPdf = (doc.mimeType || "").includes("pdf") || (doc.name || "").toLowerCase().endsWith(".pdf");
+                return `
+                  <button type="button" onclick="window.__openAttachment('${item.id}', ${idx})"
+                    class="p-3 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-400 text-left flex items-center justify-between gap-2 transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <i class="fa-solid ${isPdf ? 'fa-file-pdf text-rose-500' : 'fa-file-image text-sky-600'} text-lg shrink-0"></i>
+                      <span class="text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(doc.name || "添付資料")}</span>
+                    </div>
+                    <span class="text-xs font-bold text-teal-700 shrink-0">開く <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        <!-- 写真ギャラリー -->
+        ${photos.length ? `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-6 space-y-3">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-images text-teal-600"></i>
+              <span>事業所・設備写真ギャラリー（${photos.length}枚・タップで全画面拡大）</span>
+            </h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              ${photos.map((p, idx) => `
+                <button type="button" onclick="window.__openPhotoLightbox('${item.id}', ${idx})"
+                  class="group relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+                  <img src="${p.dataUrl}" alt="${escapeHtml(p.name || '写真')}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
+                  <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-black/65 text-white text-[10px] font-mono">${idx + 1}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+
+    const modal = document.getElementById("detailModal");
+    modal.scrollTop = 0;
+    modal.classList.remove("hidden");
+    document.body.classList.add("overflow-hidden");
+  }
+
   function renderCard(item, schema) {
     const resolved = CFG.resolveService(schema.serviceId);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
@@ -1682,7 +2032,9 @@
     const hpUrl = sanitizeUrl(item.homepage);
 
     return `
-      <article class="bg-white rounded-2xl border border-slate-200 hover:border-teal-400 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden">
+      <article onclick="window.__openFacDetail('${item.id}')" role="button" tabindex="0"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.__openFacDetail('${item.id}');}"
+        class="bg-white rounded-2xl border border-slate-200 hover:border-teal-500 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden cursor-pointer group/card">
         <div>
           <div class="h-1.5 w-full ${resolved.sub.bar}"></div>
           ${renderPhotoSliderHtml(item, photos)}
@@ -1693,14 +2045,15 @@
                 ${normArea ? `<span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded">包括: ${escapeHtml(normArea)}</span>` : ""}
                 ${driveBadgeHtml}
               </div>
-              <button type="button" onclick="window.__toggleFav('${item.id}')" class="text-lg">
-                <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300'}"></i>
+              <button type="button" onclick="event.stopPropagation(); window.__toggleFav('${item.id}')" class="text-lg p-1 -m-1" title="お気に入り切替">
+                <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300 hover:text-amber-400'}"></i>
               </button>
             </div>
             <div class="flex items-start justify-between gap-2 mb-0.5">
-              <h3 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(item.name)}</h3>
+              <h3 class="text-base sm:text-lg font-bold text-slate-900 group-hover/card:text-teal-700 transition">${escapeHtml(item.name)}</h3>
               ${hpUrl ? `
                 <a href="${escapeHtml(hpUrl)}" target="_blank" rel="noopener noreferrer"
+                  onclick="event.stopPropagation()"
                   class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold inline-flex items-center gap-1 shrink-0">
                   <i class="fa-solid fa-globe"></i><span>HP</span>
                 </a>
@@ -1709,8 +2062,8 @@
             <div class="text-xs text-slate-500 mb-3">${escapeHtml(item.corp || "")} ${item.code ? `<span class="font-mono ml-2">${escapeHtml(item.code)}</span>` : ""}</div>
 
             <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 mb-3 text-xs grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-              <div>TEL1: <strong class="font-mono text-sm text-teal-700">${escapeHtml(item.phone)}</strong></div>
-              ${item.phone2 ? `<div>TEL2: <strong class="font-mono text-sm text-teal-700">${escapeHtml(item.phone2)}</strong></div>` : ""}
+              <div>TEL1: ${renderPhoneLink(item.phone)}</div>
+              ${item.phone2 ? `<div>TEL2: ${renderPhoneLink(item.phone2)}</div>` : ""}
               <div>FAX: <strong class="font-mono text-sm text-slate-700">${escapeHtml(item.fax || "-")}</strong></div>
               <div class="text-slate-600">窓口: ${escapeHtml(item.contact || "未設定")}</div>
               <div class="sm:col-span-2 text-slate-600 truncate"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.address || "住所未登録")}</div>
@@ -1725,7 +2078,7 @@
                 ${attachments.map((doc, idx) => {
                   const isPdf = (doc.mimeType || "").includes("pdf") || (doc.name || "").toLowerCase().endsWith(".pdf");
                   return `
-                    <button type="button" onclick="window.__openAttachment('${item.id}', ${idx})"
+                    <button type="button" onclick="event.stopPropagation(); window.__openAttachment('${item.id}', ${idx})"
                       class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 max-w-full">
                       <i class="fa-solid ${isPdf ? 'fa-file-pdf text-rose-500' : 'fa-file-image text-sky-600'}"></i>
                       <span class="truncate max-w-[180px]">${escapeHtml(doc.name || "資料")}</span>
@@ -1741,8 +2094,11 @@
         <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
           <span class="text-[11px] text-slate-400">更新: ${escapeHtml(item.updatedAt || "-")}</span>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="window.__deleteFac('${item.id}')" class="px-2.5 py-1 rounded text-xs text-rose-600 hover:bg-rose-50">削除</button>
-            <button type="button" onclick="window.__editFac('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:border-teal-500">編集する</button>
+            <span class="text-xs font-bold text-teal-700 group-hover/card:underline inline-flex items-center gap-1 mr-1">
+              <span>詳細</span><i class="fa-solid fa-chevron-right text-[10px]"></i>
+            </span>
+            <button type="button" onclick="event.stopPropagation(); window.__deleteFac('${item.id}')" class="px-2.5 py-1 rounded text-xs text-rose-600 hover:bg-rose-50">削除</button>
+            <button type="button" onclick="event.stopPropagation(); window.__editFac('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:border-teal-500">編集する</button>
           </div>
         </div>
       </article>
@@ -1884,6 +2240,9 @@
     cardSlideIndex[record.id] = 0;
     document.getElementById("formModal").classList.add("hidden");
     applyFilters();
+    if (currentDetailId === record.id) {
+      renderDetailModal(record.id, false);
+    }
     await saveToCloud();
     showToast("保存しました");
   }
@@ -1919,12 +2278,18 @@
     if (!f) return;
     f.favorite = !f.favorite;
     applyFilters();
+    if (currentDetailId === id) {
+      renderDetailModal(id, false);
+    }
     await saveToCloud();
   };
   window.__editFac = id => openFormModal(id);
   window.__deleteFac = async id => {
     if (!confirm("この事業所を削除しますか？")) return;
     allFacilities = allFacilities.filter(x => x.id !== id);
+    if (currentDetailId === id) {
+      closeDetailModal(true);
+    }
     applyFilters();
     await saveToCloud();
     showToast("削除しました");
