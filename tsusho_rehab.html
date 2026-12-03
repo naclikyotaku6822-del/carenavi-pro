@@ -12,17 +12,113 @@
     window.PAGE_SCHEMA = {
       serviceId: "tsusho_rehab",
       filterGroups: [
-        { key: "durationType", label: "利用時間区分", mode: "OR", options: ["短時間型（1〜2時間）", "半日型（3〜4時間）", "1日型（6〜7時間以上）"] },
-        { key: "capacityBand", label: "定員規模区分", mode: "OR", options: ["20名以下", "21〜40名", "41名以上"] },
-        { key: "bathType", label: "入浴設備", mode: "OR", options: ["個浴", "一般浴", "リフト浴", "機械浴・特浴", "入浴なし（リハ特化）"] },
-        { key: "staffing", label: "専門職・体制", mode: "AND", options: ["理学療法士(PT)", "作業療法士(OT)", "言語聴覚士(ST)", "看護師常駐", "土曜営業", "短時間個別リハ加算"] }
+        {
+          key: "dayType",
+          label: "デイサービス・利用区分",
+          mode: "OR",
+          options: [
+            "短時間型（1〜2時間）",
+            "半日型（3〜4時間）",
+            "1日型（6〜7時間以上）",
+            "短時間利用の受け入れ",
+            "短時間利用（入浴）"
+          ]
+        },
+        {
+          key: "capacityBand",
+          label: "利用定員",
+          mode: "OR",
+          options: ["18人以下", "19〜30人", "31人以上"]
+        },
+        {
+          key: "bathType",
+          label: "入浴設備",
+          mode: "OR",
+          options: ["個浴", "大浴場", "リフト浴", "機械浴", "特殊浴槽"]
+        },
+        {
+          key: "support",
+          label: "受入・営業条件・専門職",
+          mode: "AND",
+          options: [
+            "理学療法士(PT)",
+            "作業療法士(OT)",
+            "言語聴覚士(ST)",
+            "看護師常駐",
+            "土曜営業",
+            "日曜・祝日営業",
+            "時間延長・早朝預かり",
+            "お泊りデイ",
+            "在宅酸素受入可",
+            "胃ろう・バルーン受入可",
+            "短時間個別リハ加算"
+          ]
+        }
       ],
       formFields: [
-        { key: "durationType", label: "利用時間区分", type: "checkboxes", options: ["短時間型（1〜2時間）", "半日型（3〜4時間）", "1日型（6〜7時間以上）"] },
-        { key: "capacityBand", label: "定員規模区分", type: "select", options: ["20名以下", "21〜40名", "41名以上"] },
-        { key: "bathType", label: "入浴設備", type: "checkboxes", options: ["個浴", "一般浴", "リフト浴", "機械浴・特浴", "入浴なし（リハ特化）"] },
-        { key: "staffing", label: "専門職・体制", type: "checkboxes", options: ["理学療法士(PT)", "作業療法士(OT)", "言語聴覚士(ST)", "看護師常駐", "土曜営業", "短時間個別リハ加算"] },
-        { key: "staffDetail", label: "専門職人数・昼食費・特徴（自由記述）", shortLabel: "体制・食費", type: "text", placeholder: "例：PT3名・OT2名・ST1名・看護師2名 / 昼食代600円" }
+        {
+          key: "dayType",
+          label: "デイサービス・利用区分",
+          type: "checkboxes",
+          options: [
+            "短時間型（1〜2時間）",
+            "半日型（3〜4時間）",
+            "1日型（6〜7時間以上）",
+            "短時間利用の受け入れ",
+            "短時間利用（入浴）"
+          ]
+        },
+        {
+          key: "capacityBand",
+          label: "利用定員（区分）",
+          type: "select",
+          options: ["18人以下", "19〜30人", "31人以上"]
+        },
+        {
+          key: "capacityDetail",
+          label: "利用定員・食事代目安（自由記入）",
+          shortLabel: "定員・食費",
+          type: "text",
+          placeholder: "例：定員40名 / 昼食代 600円"
+        },
+        {
+          key: "bathType",
+          label: "入浴設備（区分）",
+          type: "checkboxes",
+          options: ["個浴", "大浴場", "リフト浴", "機械浴", "特殊浴槽"]
+        },
+        {
+          key: "bathDetail",
+          label: "入浴設備の詳細・特徴（自由記入）",
+          shortLabel: "入浴詳細",
+          type: "text",
+          placeholder: "例：一般大浴場・リフト浴2台（入浴なし短時間枠も可）"
+        },
+        {
+          key: "support",
+          label: "受入・営業条件・専門職",
+          type: "checkboxes",
+          options: [
+            "理学療法士(PT)",
+            "作業療法士(OT)",
+            "言語聴覚士(ST)",
+            "看護師常駐",
+            "土曜営業",
+            "日曜・祝日営業",
+            "時間延長・早朝預かり",
+            "お泊りデイ",
+            "在宅酸素受入可",
+            "胃ろう・バルーン受入可",
+            "短時間個別リハ加算"
+          ]
+        },
+        {
+          key: "staffDetail",
+          label: "専門職人数・特徴（自由記入）",
+          shortLabel: "専門職体制",
+          type: "text",
+          placeholder: "例：PT3名・OT2名・ST1名・看護師2名常駐"
+        }
       ]
     };
   </script>
