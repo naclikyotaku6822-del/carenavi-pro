@@ -4,7 +4,7 @@
 (function () {
   const CFG = window.CARENAVI_CONFIG || window.CARE_NAVI_CONFIG || {};
   const ORIGIN_STORAGE_KEY = "carenavi_client_origin_v1";
-  const CACHE_STORAGE_KEY = "carenavi_drive_cache_v1";
+  const CACHE_STORAGE_KEY = "carenavi_drive_cache_v2";
 
   let originAddress = localStorage.getItem(ORIGIN_STORAGE_KEY) || "";
   let maxMinutesFilter = "all"; // "all" | "15" | "30"
@@ -31,21 +31,36 @@
   function normalizeAddrKey(addr) {
     return String(addr || "")
       .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .replace(/[‐‑‒–—―ー−]/g, "-")
       .replace(/[\s ]/g, "")
       .trim();
   }
 
-  function buildCacheKey(origin, dest) {
-    return `${normalizeAddrKey(origin)}=>${normalizeAddrKey(dest)}`;
+  function buildAddrCacheKey(origin, dest) {
+    return `addr:${normalizeAddrKey(origin)}=>${normalizeAddrKey(dest)}`;
+  }
+
+  function buildIdCacheKey(origin, facId) {
+    return `id:${normalizeAddrKey(origin)}=>${String(facId || "").trim()}`;
+  }
+
+  function getCacheEntry(item) {
+    if (!originAddress || !item) return null;
+    if (item.id) {
+      const byId = driveCache[buildIdCacheKey(originAddress, item.id)];
+      if (byId && typeof byId.minutes === "number") return byId;
+    }
+    if (item.address) {
+      const byAddr = driveCache[buildAddrCacheKey(originAddress, item.address)];
+      if (byAddr && typeof byAddr.minutes === "number") return byAddr;
+    }
+    return null;
   }
 
   // 指定事業所の車移動時間（分）を取得（未計算時は null）
   window.getDriveMinutes = function (item) {
-    if (!originAddress || !item || !item.address) return null;
-    const key = buildCacheKey(originAddress, item.address);
-    const entry = driveCache[key];
-    if (!entry || typeof entry.minutes !== "number") return null;
-    return entry.minutes;
+    const entry = getCacheEntry(item);
+    return entry ? entry.minutes : null;
   };
 
   // 絞り込み判定（15分以内 / 30分以内）
@@ -58,12 +73,10 @@
     return mins <= limit;
   };
 
-  // カード内の移動時間バッジHTML
+  // カード内の「車で約〇分」バッジHTML
   window.renderDriveTimeBadge = function (item) {
-    if (!originAddress || !item || !item.address) return "";
-    const key = buildCacheKey(originAddress, item.address);
-    const entry = driveCache[key];
-    if (!entry || typeof entry.minutes !== "number") return "";
+    const entry = getCacheEntry(item);
+    if (!entry) return "";
 
     const mins = entry.minutes;
     const distText = entry.distanceText ? ` / ${escapeHtml(entry.distanceText)}` : "";
@@ -77,7 +90,7 @@
     }
 
     return `<span class="px-2 py-0.5 rounded text-[11px] font-bold border ${colorClass} inline-flex items-center gap-1" title="利用者宅からの車移動目安">
-      <i class="fa-solid fa-car text-[10px]"></i><span>約${mins}分${distText}</span>
+      <i class="fa-solid fa-car text-[10px]"></i><span>車で約${mins}分${distText}</span>
     </span>`;
   };
 
@@ -105,11 +118,7 @@
       return;
     }
 
-    const uncached = withAddr.filter(item => {
-      const key = buildCacheKey(originAddress, item.address);
-      return !driveCache[key] || typeof driveCache[key].minutes !== "number";
-    });
-
+    const uncached = withAddr.filter(item => getCacheEntry(item) === null);
     infoEl.innerHTML = `現在の絞り込み該当: <strong>${targets.length}</strong> 件（うち未計算: <strong class="text-teal-700">${uncached.length}</strong> 件）`;
   };
 
@@ -238,7 +247,47 @@
     window.updateDriveTargetPreview();
   };
 
-  // 絞り込み該当事業所のうち未計算の住所のみをバッチ送信して計算
+  // GASレスポンスの多様な形式から分数を抽出するヘルパー
+  function extractMinutesFromResult(r) {
+    if (r == null) return null;
+    if (typeof r === "number" && !isNaN(r)) return Math.round(r);
+    if (typeof r === "string") {
+      const m = r.match(/([0-9]+)\s*分/);
+      if (m) return parseInt(m[1], 10);
+      const n = Number(r);
+      if (!isNaN(n)) return Math.round(n);
+    }
+    if (typeof r === "object") {
+      const numKeys = ["minutes", "durationMinutes", "durationMin", "driveMinutes", "driveTime", "min", "time"];
+      for (const k of numKeys) {
+        if (typeof r[k] === "number" && !isNaN(r[k])) return Math.round(r[k]);
+        if (typeof r[k] === "string" && r[k].trim() !== "" && !isNaN(Number(r[k]))) {
+          return Math.round(Number(r[k]));
+        }
+      }
+      const secKeys = ["durationSeconds", "duration_seconds", "seconds", "value"];
+      for (const k of secKeys) {
+        if (typeof r[k] === "number" && !isNaN(r[k])) return Math.round(r[k] / 60);
+      }
+      const textKeys = ["durationText", "duration_text", "text", "duration"];
+      for (const k of textKeys) {
+        if (typeof r[k] === "string") {
+          const hm = r[k].match(/([0-9]+)\s*時間\s*([0-9]+)\s*分/);
+          if (hm) return parseInt(hm[1], 10) * 60 + parseInt(hm[2], 10);
+          const m = r[k].match(/([0-9]+)\s*分/);
+          if (m) return parseInt(m[1], 10);
+        }
+      }
+    }
+    return null;
+  }
+
+  function extractDistanceFromResult(r) {
+    if (!r || typeof r !== "object") return "";
+    return r.distanceText || r.distance_text || (typeof r.distance === "string" ? r.distance : "") || "";
+  }
+
+  // 絞り込み該当事業所のうち未計算のみを計算
   async function calculateDriveTimesForFiltered() {
     if (isCalculating) return;
     const gasUrl = CFG.GAS_API_URL || window.GAS_URL;
@@ -255,21 +304,11 @@
       return;
     }
 
-    // 重複住所をまとめつつ、未計算の住所だけを抽出
-    const uncachedAddrSet = new Set();
-    withAddr.forEach(item => {
-      const dest = String(item.address).trim();
-      const key = buildCacheKey(originAddress, dest);
-      if (!driveCache[key] || typeof driveCache[key].minutes !== "number") {
-        uncachedAddrSet.add(dest);
-      }
-    });
-
-    const uncachedDestinations = Array.from(uncachedAddrSet);
+    const uncachedItems = withAddr.filter(item => getCacheEntry(item) === null);
     const progressBox = document.getElementById("driveCalcProgressBox");
     const calcBtn = document.getElementById("calcDriveTimeBtn");
 
-    if (uncachedDestinations.length === 0) {
+    if (uncachedItems.length === 0) {
       if (progressBox) {
         progressBox.textContent = `絞り込み該当 ${withAddr.length} 件はすべて計算済みです。`;
         progressBox.classList.remove("hidden");
@@ -282,17 +321,25 @@
     if (calcBtn) calcBtn.disabled = true;
     if (progressBox) {
       progressBox.classList.remove("hidden");
-      progressBox.textContent = `絞り込み該当の未計算 ${uncachedDestinations.length} 件を計算中...`;
+      progressBox.textContent = `絞り込み該当の未計算 ${uncachedItems.length} 件を計算中...`;
     }
 
     const BATCH_SIZE = 15;
     let processed = 0;
+    let savedSuccessCount = 0;
 
     try {
-      for (let i = 0; i < uncachedDestinations.length; i += BATCH_SIZE) {
-        const batch = uncachedDestinations.slice(i, i + BATCH_SIZE);
+      for (let i = 0; i < uncachedItems.length; i += BATCH_SIZE) {
+        const batchItems = uncachedItems.slice(i, i + BATCH_SIZE);
+        const batchDestinations = batchItems.map(it => String(it.address).trim());
+        const batchPayloadItems = batchItems.map(it => ({
+          id: it.id,
+          name: it.name,
+          address: String(it.address).trim()
+        }));
+
         if (progressBox) {
-          progressBox.textContent = `計算中... (${processed} / ${uncachedDestinations.length} 件完了)`;
+          progressBox.textContent = `計算中... (${processed} / ${uncachedItems.length} 件完了)`;
         }
 
         const res = await fetch(gasUrl, {
@@ -301,55 +348,86 @@
           body: JSON.stringify({
             action: "calcDriveTime",
             origin: originAddress,
-            destinations: batch
+            destinations: batchDestinations,
+            addresses: batchDestinations,
+            items: batchPayloadItems
           })
         });
 
         const data = await res.json();
-        const results = data.results || data.data || [];
+        console.log("[drive_time] GAS response:", data);
 
-        if (Array.isArray(results)) {
-          results.forEach((r, idx) => {
-            const destAddr = r.destination || batch[idx];
-            if (!destAddr) return;
-            const mins = typeof r.minutes === "number"
-              ? r.minutes
-              : (typeof r.durationSeconds === "number" ? Math.round(r.durationSeconds / 60) : null);
+        // レスポンス配列またはマップを柔軟に解析
+        const rawList = Array.isArray(data)
+          ? data
+          : (Array.isArray(data.results) ? data.results
+            : (Array.isArray(data.items) ? data.items
+              : (Array.isArray(data.data) ? data.data : null)));
 
-            if (mins !== null && !isNaN(mins)) {
-              const key = buildCacheKey(originAddress, destAddr);
-              driveCache[key] = {
-                minutes: mins,
-                distanceText: r.distanceText || "",
-                updatedAt: Date.now()
-              };
+        if (rawList) {
+          rawList.forEach((r, idx) => {
+            const fallbackItem = batchItems[idx];
+            const mins = extractMinutesFromResult(r);
+            if (mins === null) return;
+
+            const distText = extractDistanceFromResult(r);
+            const entry = { minutes: mins, distanceText: distText, updatedAt: Date.now() };
+
+            const rId = (r && typeof r === "object" && r.id) ? r.id : (fallbackItem && fallbackItem.id);
+            const rAddr = (r && typeof r === "object" && (r.destination || r.address))
+              ? (r.destination || r.address)
+              : (fallbackItem && fallbackItem.address);
+
+            if (rId) {
+              driveCache[buildIdCacheKey(originAddress, rId)] = entry;
             }
-          });
-        } else if (results && typeof results === "object") {
-          Object.keys(results).forEach(destAddr => {
-            const r = results[destAddr];
-            const mins = typeof r === "number" ? r : (r && typeof r.minutes === "number" ? r.minutes : null);
-            if (mins !== null && !isNaN(mins)) {
-              const key = buildCacheKey(originAddress, destAddr);
-              driveCache[key] = {
-                minutes: mins,
-                distanceText: (r && r.distanceText) || "",
-                updatedAt: Date.now()
-              };
+            if (rAddr) {
+              driveCache[buildAddrCacheKey(originAddress, rAddr)] = entry;
             }
+            savedSuccessCount++;
           });
+        } else {
+          // オブジェクト（辞書）形式で返ってきた場合（IDキー または 住所キー）
+          const mapObj = (data && typeof data.results === "object" && data.results !== null)
+            ? data.results
+            : ((data && typeof data.data === "object" && data.data !== null) ? data.data : data);
+
+          if (mapObj && typeof mapObj === "object") {
+            batchItems.forEach(item => {
+              const rawVal = mapObj[item.id] !== undefined
+                ? mapObj[item.id]
+                : (mapObj[item.address] !== undefined ? mapObj[item.address] : undefined);
+              const mins = extractMinutesFromResult(rawVal);
+              if (mins !== null) {
+                const entry = {
+                  minutes: mins,
+                  distanceText: extractDistanceFromResult(rawVal),
+                  updatedAt: Date.now()
+                };
+                if (item.id) driveCache[buildIdCacheKey(originAddress, item.id)] = entry;
+                if (item.address) driveCache[buildAddrCacheKey(originAddress, item.address)] = entry;
+                savedSuccessCount++;
+              }
+            });
+          }
         }
 
-        processed += batch.length;
+        processed += batchItems.length;
         saveDriveCache();
+        window.updateDriveTargetPreview();
         if (typeof window.applyFilters === "function") window.applyFilters();
       }
 
       if (progressBox) {
-        progressBox.textContent = `計算完了（絞り込み該当 ${withAddr.length} 件の移動時間を反映しました）`;
+        if (savedSuccessCount > 0) {
+          progressBox.textContent = `計算完了（${savedSuccessCount} 件の移動時間を反映しました）`;
+        } else {
+          progressBox.textContent = `GASから移動時間データを取得できませんでした（住所表記やGAS側の応答形式をご確認ください）`;
+        }
       }
+
       const sortSel = document.getElementById("sortSelect");
-      if (sortSel && sortSel.value !== "driveTime") {
+      if (savedSuccessCount > 0 && sortSel && sortSel.value !== "driveTime") {
         sortSel.value = "driveTime";
         if (typeof window.applyFilters === "function") window.applyFilters();
       }
