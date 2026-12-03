@@ -1,339 +1,608 @@
 <!DOCTYPE html>
-<html lang="ja" class="font-normal">
+<html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>ケアナビ Pro | 介護サービス・支援資源 総合トップ</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 長崎市 介護・福祉サービス検索データベース</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script src="config.js"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: { sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'], mono: ['"Inter"', 'monospace'] }
-        }
-      }
-    }
-  </script>
-  <style>
-    html.font-normal { font-size: 15px; }
-    html.font-large { font-size: 17.5px; }
-    @media (max-width: 640px) { input[type="text"], select { font-size: 16px !important; } }
-  </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
-
-  <!-- ヘッダー -->
+<body class="bg-slate-100 text-slate-800 antialiased">
   <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-slate-800 to-teal-700 text-white flex items-center justify-center shadow-xs shrink-0">
-          <i class="fa-solid fa-compass text-base sm:text-lg"></i>
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs shrink-0">
+          <i class="fa-solid fa-compass text-lg"></i>
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="font-bold text-slate-900 text-base sm:text-lg tracking-tight truncate">ケアナビ Pro</h1>
-            <span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700 border border-slate-300 shrink-0">トップページ</span>
-          </div>
-          <p class="hidden sm:block text-xs text-slate-500">大分類を選択 → サービス種別を選択して専用画面へ</p>
+          <h1 class="font-bold text-slate-900 text-base sm:text-xl truncate">ケアナビ Pro <span class="text-xs font-normal text-slate-500 ml-1">長崎市</span></h1>
+          <p class="hidden sm:block text-xs text-slate-500 truncate">居宅系・施設系・その他支援・福祉用具・住宅改修事例データベース</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
-        <button type="button" onclick="syncFromCloud(true)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-600 flex items-center gap-1.5 transition">
+        <button type="button" id="syncBtn" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 flex items-center gap-1.5">
           <i id="syncStatusIcon" class="fa-solid fa-cloud text-slate-400"></i>
-          <span id="syncStatusText" class="hidden md:inline">確認中...</span>
+          <span id="syncStatusText" class="hidden sm:inline">確認中...</span>
         </button>
-        <div class="hidden sm:flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
-          <button type="button" onclick="setFontSize('normal')" class="px-2 py-1 text-xs font-semibold rounded-md bg-white text-slate-800 shadow-xs">標準</button>
-          <button type="button" onclick="setFontSize('large')" class="px-2 py-1 text-xs font-semibold rounded-md text-slate-600">大</button>
-        </div>
+        <button type="button" id="openCsvModalBtn" class="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs">
+          <i class="fa-solid fa-file-csv"></i>
+          <span>CSV取込・更新</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 space-y-8">
-
-    <!-- STEP 1: 5つの大分類ボタン -->
-    <section>
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded bg-slate-800 text-white text-xs font-mono">STEP 1</span>
-          <span>大分類を選択してください</span>
-        </h2>
-        <span class="text-xs text-slate-500">全データ合計: <strong id="grandTotalCount" class="font-mono text-slate-900 text-sm">0</strong> 件</span>
-      </div>
-
-      <div id="majorCategoryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4"></div>
-    </section>
-
-    <!-- STEP 2: 選択された大分類のサービス種別ブロック -->
-    <section id="subCategorySection" class="bg-white rounded-2xl border-2 border-teal-500/70 p-4 sm:p-6 shadow-sm transition-all">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-200">
-        <div class="flex items-center gap-2.5">
-          <span id="step2Badge" class="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-xs font-bold">STEP 2</span>
-          <div>
-            <h3 id="selectedMajorTitle" class="text-lg sm:text-xl font-bold text-slate-900">居宅系サービスの種別を選択</h3>
-            <p id="selectedMajorSubtitle" class="text-xs text-slate-500">選択したサービス種別専用の検索・登録画面へ移動します</p>
-          </div>
-        </div>
-        <span class="text-xs text-slate-500">サービス種別をクリックして事業所一覧を表示 <i class="fa-solid fa-arrow-turn-down ml-1"></i></span>
-      </div>
-
-      <div id="subCategoryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
-    </section>
-
-    <!-- 全サービス種別 クイック横断検索 -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-            <i class="fa-solid fa-magnifying-glass text-teal-600"></i>
-            <span>全サービス横断クイック検索</span>
-          </h2>
-          <p class="text-xs text-slate-500">事業所名や電話番号が分かっている場合はここから直接検索できます</p>
-        </div>
-        <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer text-xs font-bold text-slate-800">
-          <input type="checkbox" id="crossFavOnly" onchange="renderCrossSearch()" class="rounded text-amber-500 w-4 h-4">
-          <i class="fa-solid fa-star text-amber-500"></i><span>お気に入りのみ</span>
+  <main class="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- 横断フリーワード検索バー -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
+      <div class="flex items-center justify-between">
+        <label for="globalSearchInput" class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+          <i class="fa-solid fa-magnifying-glass text-teal-600"></i>
+          <span>全サービス横断検索</span>
         </label>
+        <span class="text-xs text-slate-500">登録総数: <strong id="totalAllCount" class="font-mono text-teal-700">0</strong> 件</span>
       </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
-        <div class="md:col-span-4">
-          <select id="crossMajorFilter" onchange="renderCrossSearch()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-700">
-            <option value="">すべての大分類</option>
-            <option value="kyotaku">1. 居宅系サービス</option>
-            <option value="shisetsu">2. 施設系サービス</option>
-            <option value="sonota">3. その他支援</option>
-            <option value="fukushi_yougu">4. 福祉用具</option>
-            <option value="jirei">5. 住宅改修事例集</option>
-          </select>
-        </div>
-        <div class="md:col-span-8 relative">
-          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-          <input type="text" id="crossKeyword" oninput="renderCrossSearch()" placeholder="事業所名・電話番号・エリア・医療処置・メモで検索..."
-            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
-        </div>
+      <div class="relative">
+        <input type="text" id="globalSearchInput" placeholder="事業所名・電話番号・住所・地域包括名・メモで全サービスから一括検索..."
+          class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-teal-500" />
+        <button type="button" id="clearGlobalSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700 font-bold">クリア</button>
       </div>
-
-      <div class="text-xs text-slate-500">該当件数: <strong id="crossResultCount" class="font-mono text-base text-teal-700">0</strong> 件</div>
-      <div id="crossResultList" class="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden"></div>
+      <div id="globalSearchResults" class="hidden pt-2 border-t border-slate-100 space-y-2 max-h-96 overflow-y-auto"></div>
     </section>
 
+    <!-- 5大分類カード一覧 -->
+    <div id="categoriesContainer" class="space-y-6"></div>
   </main>
 
+  <!-- CSV取込・上書き更新モーダル -->
+  <div id="csvModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-file-csv text-teal-600"></i>
+          <span>CSVデータ取り込み（既存データは上書き修正）</span>
+        </h2>
+        <button type="button" id="closeCsvModalBtn" class="p-1.5 text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-sm">
+        <div class="bg-teal-50 border border-teal-200 rounded-xl p-3.5 text-xs text-teal-900 space-y-1">
+          <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i>上書き修正モードで動作します</p>
+          <p>以前取り込んだ事業所（<strong>事業所番号</strong>、または<strong>事業所名</strong>が一致するデータ）は新規追加されず、CSVの最新内容で<strong>上書き修正</strong>されます。登録済みの写真・添付資料・お気に入りはそのまま保持されます。</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">1. 取り込み先のサービス種別を選択 <span class="text-rose-500">*</span></label>
+          <select id="csvTargetService" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">2. CSVファイルを選択（UTF-8 / Shift-JIS 自動判別） <span class="text-rose-500">*</span></label>
+          <input type="file" id="csvFileInput" accept=".csv,text/csv"
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-teal-600 file:text-white file:font-bold" />
+          <p class="text-[11px] text-slate-500 mt-1.5">
+            対応列名の例：<code>事業所名</code>, <code>運営法人名</code>, <code>事業所番号</code>, <code>電話番号</code>, <code>電話番号2</code>, <code>FAX</code>, <code>窓口担当者</code>, <code>所在地</code>（または<code>住所</code>）, <code>主担当エリア</code>（空欄時は住所から地域包括を自動判定）, <code>対応エリア</code>, <code>ホームページ</code>, <code>営業時間</code>, <code>定休日</code>, <code>メモ</code>
+          </p>
+        </div>
+
+        <div id="csvPreviewBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1"></div>
+
+        <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
+          <button type="button" id="cancelCsvModalBtn" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">キャンセル</button>
+          <button type="button" id="executeCsvImportBtn" disabled
+            class="px-5 py-2 rounded-lg bg-teal-600 disabled:bg-slate-300 text-white text-sm font-bold">
+            取り込み・上書き修正を実行
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script src="config.js"></script>
   <script>
-    const CFG = window.CARENAVI_CONFIG;
-    let facilities = [];
-    let cases = [];
-    let activeMajorId = "kyotaku";
+    (function () {
+      const CFG = window.CARENAVI_CONFIG;
+      let allFacilities = [];
+      let parsedCsvRows = [];
 
-    document.addEventListener("DOMContentLoaded", async () => {
-      loadLocalCache();
-      renderMajorCards();
-      selectMajorCategory("kyotaku", false);
-      renderCrossSearch();
-      setFontSize(localStorage.getItem(CFG.FONT_SIZE_KEY) || "normal");
+      document.addEventListener("DOMContentLoaded", async () => {
+        loadLocalCache();
+        initCsvServiceSelect();
+        renderCategories();
+        bindEvents();
 
-      if (CFG.GAS_API_URL) await syncFromCloud(false);
-    });
-
-    function loadLocalCache() {
-      try {
-        const f2 = localStorage.getItem(CFG.STORAGE_KEY);
-        const f1 = localStorage.getItem(CFG.LEGACY_STORAGE_KEY);
-        const merged = [];
-        if (f2) merged.push(...JSON.parse(f2));
-        if (f1) JSON.parse(f1).forEach(x => { if (!merged.some(m => m.id === x.id)) merged.push(x); });
-        facilities = merged;
-      } catch (e) { facilities = []; }
-      try {
-        const c = localStorage.getItem(CFG.CASES_STORAGE_KEY);
-        if (c) cases = JSON.parse(c);
-      } catch (e) { cases = []; }
-    }
-
-    async function syncFromCloud(manual = false) {
-      const icon = document.getElementById("syncStatusIcon");
-      const label = document.getElementById("syncStatusText");
-      icon.className = "fa-solid fa-arrows-rotate fa-spin text-teal-600";
-      label.textContent = "同期中...";
-      try {
-        const res = await fetch(`${CFG.GAS_API_URL}?t=${Date.now()}`, { cache: "no-store" });
-        const data = await res.json();
-        if (data.status === "ok" || data.status === "success") {
-          if (Array.isArray(data.facilities)) {
-            facilities = data.facilities;
-            localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify(facilities));
-          }
-          if (Array.isArray(data.cases)) {
-            cases = data.cases;
-            localStorage.setItem(CFG.CASES_STORAGE_KEY, JSON.stringify(cases));
-          }
-          renderMajorCards();
-          selectMajorCategory(activeMajorId, false);
-          renderCrossSearch();
-          icon.className = "fa-solid fa-cloud-check text-emerald-600";
-          label.textContent = "クラウド同期済";
+        if (CFG.GAS_API_URL) {
+          await syncFromCloud(false);
         }
-      } catch (e) {
-        icon.className = "fa-solid fa-cloud-exclamation text-rose-500";
-        label.textContent = "オフライン";
-      }
-    }
-
-    function countByMajorAndSub() {
-      const majorCounts = { kyotaku: 0, shisetsu: 0, sonota: 0, fukushi_yougu: 0, jirei: cases.length };
-      const subCounts = { jutaku_kaishu_jirei: cases.length };
-      facilities.forEach(f => {
-        const resolved = CFG.resolveService(f.serviceType);
-        majorCounts[resolved.major.id] = (majorCounts[resolved.major.id] || 0) + 1;
-        subCounts[resolved.sub.id] = (subCounts[resolved.sub.id] || 0) + 1;
       });
-      document.getElementById("grandTotalCount").textContent = facilities.length + cases.length;
-      return { majorCounts, subCounts };
-    }
 
-    function renderMajorCards() {
-      const { majorCounts } = countByMajorAndSub();
-      const grid = document.getElementById("majorCategoryGrid");
-      grid.innerHTML = CFG.MAJOR_CATEGORIES.map((m, idx) => {
-        const isSelected = m.id === activeMajorId;
-        return `
-          <button type="button" onclick="selectMajorCategory('${m.id}', true)"
-            class="text-left rounded-2xl p-4 sm:p-5 transition-all flex flex-col justify-between border-2 ${isSelected ? `${m.colorBorder} ${m.colorBg} shadow-md scale-[1.01]` : 'border-slate-200 bg-white hover:border-slate-400 shadow-2xs'}">
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <div class="w-11 h-11 rounded-xl ${isSelected ? `${m.badgeBg} text-white` : `${m.colorBg} ${m.colorText}`} flex items-center justify-center text-xl">
-                  <i class="fa-solid ${m.icon}"></i>
+      function loadLocalCache() {
+        try {
+          const f2 = localStorage.getItem(CFG.STORAGE_KEY);
+          const f1 = localStorage.getItem(CFG.LEGACY_STORAGE_KEY);
+          const merged = [];
+          if (f2) merged.push(...JSON.parse(f2));
+          if (f1) JSON.parse(f1).forEach(x => { if (!merged.some(m => m.id === x.id)) merged.push(x); });
+          allFacilities = merged;
+        } catch (e) {
+          allFacilities = [];
+        }
+      }
+
+      async function syncFromCloud(manual = false) {
+        setSyncBadge("loading", "同期中...");
+        try {
+          const res = await fetch(`${CFG.GAS_API_URL}?t=${Date.now()}`, { cache: "no-store" });
+          const data = await res.json();
+          if (data.status === "ok" || data.status === "success") {
+            if (Array.isArray(data.facilities)) {
+              allFacilities = data.facilities;
+              try {
+                localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify(allFacilities));
+              } catch (e) {}
+            }
+            renderCategories();
+            setSyncBadge("ok", "クラウド同期済");
+            if (manual) showToast("最新データを取得しました");
+          }
+        } catch (e) {
+          setSyncBadge("error", "オフライン");
+        }
+      }
+
+      async function saveToCloud() {
+        try {
+          localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify(allFacilities));
+        } catch (e) {}
+        if (!CFG.GAS_API_URL) return;
+        setSyncBadge("loading", "保存中...");
+        try {
+          await fetch(CFG.GAS_API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ facilities: allFacilities })
+          });
+          setSyncBadge("ok", "クラウド保存済");
+        } catch (e) {
+          setSyncBadge("error", "保存エラー");
+        }
+      }
+
+      function setSyncBadge(state, text) {
+        const icon = document.getElementById("syncStatusIcon");
+        const label = document.getElementById("syncStatusText");
+        if (label) label.textContent = text;
+        if (!icon) return;
+        if (state === "loading") icon.className = "fa-solid fa-arrows-rotate fa-spin text-teal-600";
+        else if (state === "ok") icon.className = "fa-solid fa-cloud-check text-emerald-600";
+        else icon.className = "fa-solid fa-cloud-exclamation text-rose-500";
+      }
+
+      function renderCategories() {
+        document.getElementById("totalAllCount").textContent = allFacilities.length;
+        const container = document.getElementById("categoriesContainer");
+
+        container.innerHTML = CFG.MAJOR_CATEGORIES.map(major => {
+          const cardsHtml = major.services.map(sub => {
+            const count = sub.id === "jutaku_kaishu_jirei"
+              ? getCaseCount()
+              : allFacilities.filter(f => CFG.resolveService(f.serviceType).sub.id === sub.id).length;
+
+            return `
+              <a href="${sub.page}" class="group bg-white rounded-xl border border-slate-200 hover:border-teal-400 p-4 shadow-2xs hover:shadow-md transition flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <div class="w-9 h-9 rounded-lg ${sub.badge} flex items-center justify-center">
+                      <i class="fa-solid ${sub.icon}"></i>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-mono font-bold">${count}件</span>
+                  </div>
+                  <h3 class="font-bold text-slate-900 text-sm sm:text-base group-hover:text-teal-700 transition mb-1">${escapeHtml(sub.name)}</h3>
+                  <p class="text-xs text-slate-500 line-clamp-2">${escapeHtml(sub.desc)}</p>
                 </div>
-                <div class="text-right">
-                  <span class="text-2xl font-bold font-mono text-slate-900">${majorCounts[m.id] || 0}</span>
-                  <span class="text-xs text-slate-500">件</span>
+                <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-end text-xs font-bold ${major.colorText}">
+                  <span>一覧・登録を開く</span>
+                  <i class="fa-solid fa-chevron-right text-[10px] ml-1"></i>
+                </div>
+              </a>
+            `;
+          }).join("");
+
+          return `
+            <section class="space-y-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg ${major.badgeBg} text-white flex items-center justify-center">
+                  <i class="fa-solid ${major.icon} text-sm"></i>
+                </div>
+                <div>
+                  <h2 class="font-bold text-slate-900 text-base sm:text-lg">${escapeHtml(major.title)}</h2>
+                  <p class="text-xs text-slate-500">${escapeHtml(major.subtitle)}</p>
                 </div>
               </div>
-              <div class="text-xs font-bold text-slate-400 mb-0.5">0${idx + 1}</div>
-              <div class="text-base sm:text-lg font-bold text-slate-900 mb-1">${escapeHtml(m.title)}</div>
-              <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(m.subtitle)}</p>
-            </div>
-            <div class="mt-3 pt-2.5 border-t border-slate-200/70 flex items-center justify-between text-xs font-bold ${m.colorText}">
-              <span>${isSelected ? '▼ 下に種別を表示中' : 'サービス種別を選ぶ'}</span>
-              <i class="fa-solid ${isSelected ? 'fa-chevron-down' : 'fa-arrow-right'}"></i>
-            </div>
-          </button>
-        `;
-      }).join("");
-    }
-
-    function selectMajorCategory(majorId, doScroll = true) {
-      activeMajorId = majorId;
-      renderMajorCards();
-      const { subCounts } = countByMajorAndSub();
-      const major = CFG.MAJOR_CATEGORIES.find(m => m.id === majorId) || CFG.MAJOR_CATEGORIES[0];
-
-      const sec = document.getElementById("subCategorySection");
-      sec.className = `bg-white rounded-2xl border-2 ${major.colorBorder} p-4 sm:p-6 shadow-sm transition-all`;
-      document.getElementById("step2Badge").className = `px-2.5 py-1 rounded-lg ${major.badgeBg} text-white text-xs font-bold`;
-      document.getElementById("selectedMajorTitle").textContent = `${major.title} のサービス種別を選択`;
-      document.getElementById("selectedMajorSubtitle").textContent = `${major.subtitle}（クリックすると専用画面へ移動します）`;
-
-      document.getElementById("subCategoryGrid").innerHTML = major.services.map(sub => `
-        <a href="${sub.page}"
-          class="group rounded-xl border border-slate-200 hover:${major.colorBorder} bg-slate-50/60 hover:bg-white p-4 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-2.5">
-              <span class="px-2.5 py-1 rounded-lg text-xs font-bold border ${sub.badge} flex items-center gap-1.5">
-                <i class="fa-solid ${sub.icon}"></i>
-                <span>${escapeHtml(sub.name)}</span>
-              </span>
-              <span class="font-mono font-bold text-base text-slate-800">${subCounts[sub.id] || 0}<span class="text-xs font-normal text-slate-500 ml-0.5">件</span></span>
-            </div>
-            <p class="text-xs text-slate-600 leading-relaxed mb-3">${escapeHtml(sub.desc)}</p>
-          </div>
-          <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs font-bold ${major.colorText} group-hover:translate-x-0.5 transition-transform">
-            <span>事業所一覧・絞り込みを開く</span>
-            <i class="fa-solid fa-arrow-right"></i>
-          </div>
-        </a>
-      `).join("");
-
-      if (doScroll) {
-        sec.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                ${cardsHtml}
+              </div>
+            </section>
+          `;
+        }).join("");
       }
-    }
 
-    function renderCrossSearch() {
-      const majorVal = document.getElementById("crossMajorFilter").value;
-      const favOnly = document.getElementById("crossFavOnly").checked;
-      const kw = document.getElementById("crossKeyword").value.trim().toLowerCase();
+      function getCaseCount() {
+        try {
+          const raw = localStorage.getItem(CFG.CASES_STORAGE_KEY);
+          return raw ? JSON.parse(raw).length : 0;
+        } catch (e) {
+          return 0;
+        }
+      }
 
-      const items = [
-        ...facilities.map(f => {
-          const r = CFG.resolveService(f.serviceType);
-          const areas = Array.isArray(f.areas) ? f.areas : (f.area ? [f.area] : []);
-          return {
-            majorId: r.major.id,
-            majorTitle: r.major.title,
-            subName: r.sub.name,
-            subBadge: r.sub.badge,
-            page: r.sub.page,
-            title: f.name,
-            phone: f.phone || "",
-            area: areas[0] || "",
-            memo: f.memo || "",
-            favorite: Boolean(f.favorite),
-            blob: [f.name, f.corp, f.phone, f.address, areas.join(" "), f.memo, r.major.title, r.sub.name].join(" ").toLowerCase()
+      function initCsvServiceSelect() {
+        const select = document.getElementById("csvTargetService");
+        const options = [];
+        CFG.MAJOR_CATEGORIES.forEach(major => {
+          if (major.id === "jirei") return;
+          major.services.forEach(sub => {
+            options.push(`<option value="${escapeHtml(sub.id)}">[${escapeHtml(major.title)}] ${escapeHtml(sub.name)}</option>`);
+          });
+        });
+        select.innerHTML = options.join("");
+      }
+
+      // 照合用の文字列正規化（全角英数→半角、空白除去、小文字化）
+      function normalizeMatchKey(str) {
+        return String(str || "")
+          .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+          .replace(/[\s ・\-－‐―]/g, "")
+          .toLowerCase()
+          .trim();
+      }
+
+      // 既存データの中から同一事業所（事業所番号一致 → 事業所名一致）を検索
+      function findExistingFacilityIndex(serviceId, code, name) {
+        const normCode = normalizeMatchKey(code);
+        const normName = normalizeMatchKey(name);
+
+        if (normCode) {
+          const byCode = allFacilities.findIndex(f => {
+            const sameService = CFG.resolveService(f.serviceType).sub.id === serviceId;
+            return sameService && normalizeMatchKey(f.code) === normCode;
+          });
+          if (byCode !== -1) return byCode;
+        }
+
+        if (normName) {
+          const byName = allFacilities.findIndex(f => {
+            const sameService = CFG.resolveService(f.serviceType).sub.id === serviceId;
+            return sameService && normalizeMatchKey(f.name) === normName;
+          });
+          if (byName !== -1) return byName;
+        }
+
+        return -1;
+      }
+
+      // RFC4180準拠CSVパーサー
+      function parseCsvText(text) {
+        const rows = [];
+        let curRow = [];
+        let curVal = "";
+        let inQuotes = false;
+        const src = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+        for (let i = 0; i < src.length; i++) {
+          const ch = src[i];
+          const next = src[i + 1];
+          if (inQuotes) {
+            if (ch === '"' && next === '"') {
+              curVal += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              curVal += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ",") {
+              curRow.push(curVal.trim());
+              curVal = "";
+            } else if (ch === "\n") {
+              curRow.push(curVal.trim());
+              if (curRow.some(cell => cell !== "")) rows.push(curRow);
+              curRow = [];
+              curVal = "";
+            } else {
+              curVal += ch;
+            }
+          }
+        }
+        curRow.push(curVal.trim());
+        if (curRow.some(cell => cell !== "")) rows.push(curRow);
+        return rows;
+      }
+
+      // 文字コード自動判定（UTF-8 / Shift-JIS）でCSV読み込み
+      function readCsvFileAutoEncoding(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = e => {
+            const buf = e.target.result;
+            let text = new TextDecoder("utf-8").decode(buf);
+            if (text.includes("\uFFFD")) {
+              text = new TextDecoder("shift-jis").decode(buf);
+            }
+            resolve(text);
           };
-        }),
-        ...cases.map(c => ({
-          majorId: "jirei",
-          majorTitle: "住宅改修事例集",
-          subName: c.category || "事例",
-          subBadge: "bg-emerald-100 text-emerald-800 border-emerald-200",
-          page: "jirei.html",
-          title: c.title,
-          phone: "",
-          area: c.place || "",
-          memo: c.solution || "",
-          favorite: Boolean(c.favorite),
-          blob: [c.title, c.category, c.place, c.issue, c.solution, c.vendor].join(" ").toLowerCase()
-        }))
-      ].filter(x => {
-        if (favOnly && !x.favorite) return false;
-        if (majorVal && x.majorId !== majorVal) return false;
-        if (kw && !kw.split(/\s+/).every(k => x.blob.includes(k))) return false;
-        return true;
-      });
+          reader.onerror = reject;
+          reader.readAsArrayBuffer(file);
+        });
+      }
 
-      document.getElementById("crossResultCount").textContent = items.length;
-      document.getElementById("crossResultList").innerHTML = items.slice(0, 30).map(x => `
-        <a href="${x.page}" class="p-3.5 bg-white hover:bg-slate-50 flex items-center justify-between gap-3 transition">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-1.5 mb-1">
-              ${x.favorite ? '<i class="fa-solid fa-star text-amber-400 text-xs"></i>' : ''}
-              <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700">${escapeHtml(x.majorTitle)}</span>
-              <span class="px-2 py-0.5 rounded text-[11px] font-bold border ${x.subBadge}">${escapeHtml(x.subName)}</span>
-              ${x.area ? `<span class="text-[11px] text-slate-500">${escapeHtml(x.area)}</span>` : ''}
-            </div>
-            <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(x.title)}</div>
-            ${x.phone ? `<div class="text-xs font-mono text-teal-700 font-semibold mt-0.5">TEL: ${escapeHtml(x.phone)}</div>` : ''}
+      function pickColumn(rowObj, candidates) {
+        for (const key of candidates) {
+          if (rowObj[key] !== undefined && rowObj[key] !== "") {
+            return String(rowObj[key]).trim();
+          }
+        }
+        return "";
+      }
+
+      async function handleCsvFileChange(e) {
+        const file = e.target.files && e.target.files[0];
+        const previewBox = document.getElementById("csvPreviewBox");
+        const execBtn = document.getElementById("executeCsvImportBtn");
+        parsedCsvRows = [];
+
+        if (!file) {
+          previewBox.classList.add("hidden");
+          execBtn.disabled = true;
+          return;
+        }
+
+        try {
+          const text = await readCsvFileAutoEncoding(file);
+          const matrix = parseCsvText(text);
+          if (matrix.length < 2) {
+            showToast("CSVにデータ行がありません");
+            execBtn.disabled = true;
+            return;
+          }
+
+          const headers = matrix[0].map(h => h.replace(/\s+/g, ""));
+          const records = [];
+          for (let r = 1; r < matrix.length; r++) {
+            const obj = {};
+            headers.forEach((h, idx) => {
+              obj[h] = matrix[r][idx] || "";
+            });
+            const name = pickColumn(obj, ["事業所名", "名称", "施設名", "法人・事業所名", "name"]);
+            if (!name) continue;
+            records.push(obj);
+          }
+
+          parsedCsvRows = records;
+          updateCsvPreviewSummary();
+        } catch (err) {
+          console.error(err);
+          showToast("CSVファイルの読み込みに失敗しました");
+          execBtn.disabled = true;
+        }
+      }
+
+      function updateCsvPreviewSummary() {
+        const previewBox = document.getElementById("csvPreviewBox");
+        const execBtn = document.getElementById("executeCsvImportBtn");
+        const serviceId = document.getElementById("csvTargetService").value;
+
+        if (!parsedCsvRows.length) {
+          previewBox.classList.add("hidden");
+          execBtn.disabled = true;
+          return;
+        }
+
+        let updateCount = 0;
+        let insertCount = 0;
+        parsedCsvRows.forEach(obj => {
+          const name = pickColumn(obj, ["事業所名", "名称", "施設名", "法人・事業所名", "name"]);
+          const code = pickColumn(obj, ["事業所番号", "介護保険事業所番号", "指定番号", "code"]);
+          if (findExistingFacilityIndex(serviceId, code, name) !== -1) updateCount++;
+          else insertCount++;
+        });
+
+        previewBox.innerHTML = `
+          <div class="font-bold text-slate-800">読み込み対象: ${parsedCsvRows.length} 件</div>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">既存データの上書き修正: ${updateCount} 件</span>
+            <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-bold">新規追加: ${insertCount} 件</span>
           </div>
-          <span class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 shrink-0">専用画面へ →</span>
-        </a>
-      `).join("") || `<div class="p-6 text-center text-xs text-slate-400">一致するデータがありません</div>`;
-    }
+        `;
+        previewBox.classList.remove("hidden");
+        execBtn.disabled = false;
+      }
 
-    function setFontSize(size) {
-      document.documentElement.className = size === "large" ? "font-large" : "font-normal";
-      localStorage.setItem(CFG.FONT_SIZE_KEY, size);
-    }
+      async function executeCsvImport() {
+        if (!parsedCsvRows.length) return;
+        const serviceId = document.getElementById("csvTargetService").value;
+        const resolved = CFG.resolveService(serviceId);
+        const isFacility = resolved && resolved.major && resolved.major.id === "shisetsu";
+        const today = new Date().toISOString().split("T")[0];
 
-    function escapeHtml(s) {
-      return s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
+        let updatedCount = 0;
+        let insertedCount = 0;
+
+        parsedCsvRows.forEach((obj, idx) => {
+          const name = pickColumn(obj, ["事業所名", "名称", "施設名", "法人・事業所名", "name"]);
+          if (!name) return;
+
+          const corp = pickColumn(obj, ["運営法人名", "法人名", "運営法人", "corp"]);
+          const code = pickColumn(obj, ["事業所番号", "介護保険事業所番号", "指定番号", "code"]);
+          const phone = pickColumn(obj, ["電話番号", "電話番号1", "TEL", "TEL1", "電話", "phone"]);
+          const phone2 = pickColumn(obj, ["電話番号2", "直通電話", "携帯", "TEL2", "phone2"]);
+          const fax = pickColumn(obj, ["FAX", "FAX番号", "ファックス", "fax"]);
+          const contact = pickColumn(obj, ["窓口担当者", "担当者", "窓口", "contact"]);
+          const address = pickColumn(obj, ["所在地", "住所", "所在地（住所）", "address"]);
+          const rawArea = pickColumn(obj, ["主担当エリア", "地域包括", "担当包括", "エリア", "area"]);
+          const areaText = pickColumn(obj, ["対応エリア", "サービス提供地域", "実施地域", "areaText"]);
+          const homepage = pickColumn(obj, ["ホームページ", "ホームページアドレス", "URL", "HP", "homepage"]);
+          const hours = isFacility ? "" : pickColumn(obj, ["営業時間", "営業日・時間", "hours"]);
+          const holidays = isFacility ? "" : pickColumn(obj, ["定休日", "休業日", "holidays"]);
+          const memo = pickColumn(obj, ["メモ", "備考", "特記事項", "共有メモ", "memo"]);
+
+          let mainArea = CFG.normalizeAreaName(rawArea);
+          if (!mainArea && address && typeof CFG.detectHoukatsuByAddress === "function") {
+            mainArea = CFG.detectHoukatsuByAddress(address) || "他";
+          }
+
+          const existingIdx = findExistingFacilityIndex(serviceId, code, name);
+
+          if (existingIdx !== -1) {
+            // 以前読み込んだ・登録済みのデータを上書き修正（写真・添付資料・お気に入り・IDは保持）
+            const prev = allFacilities[existingIdx];
+            allFacilities[existingIdx] = {
+              ...prev,
+              serviceType: serviceId,
+              name,
+              corp: corp || prev.corp || "",
+              code: code || prev.code || "",
+              phone: phone || prev.phone || "",
+              phone2: phone2 || prev.phone2 || "",
+              fax: fax || prev.fax || "",
+              contact: contact || prev.contact || "",
+              address: address || prev.address || "",
+              area: mainArea || prev.area || "",
+              areas: (mainArea || prev.area) ? [mainArea || prev.area] : [],
+              areaText: areaText || prev.areaText || "",
+              homepage: homepage || prev.homepage || "",
+              hours: isFacility ? "" : (hours || prev.hours || ""),
+              holidays: isFacility ? "" : (holidays || prev.holidays || ""),
+              memo: memo || prev.memo || "",
+              updatedAt: today
+            };
+            updatedCount++;
+          } else {
+            // 新規追加
+            allFacilities.unshift({
+              id: `fac_${Date.now()}_${idx}`,
+              serviceType: serviceId,
+              name,
+              corp,
+              code,
+              phone,
+              phone2,
+              fax,
+              contact,
+              address,
+              area: mainArea,
+              areas: mainArea ? [mainArea] : [],
+              areaText,
+              homepage,
+              hours,
+              holidays,
+              memo,
+              photos: [],
+              attachments: [],
+              customData: {},
+              favorite: false,
+              updatedAt: today
+            });
+            insertedCount++;
+          }
+        });
+
+        document.getElementById("csvModal").classList.add("hidden");
+        document.getElementById("csvFileInput").value = "";
+        document.getElementById("csvPreviewBox").classList.add("hidden");
+        parsedCsvRows = [];
+
+        renderCategories();
+        await saveToCloud();
+        showToast(`CSV取込完了（修正: ${updatedCount}件 / 新規: ${insertedCount}件）`);
+      }
+
+      function bindEvents() {
+        document.getElementById("syncBtn").onclick = () => syncFromCloud(true);
+        document.getElementById("openCsvModalBtn").onclick = () => {
+          document.getElementById("csvModal").classList.remove("hidden");
+        };
+        document.getElementById("closeCsvModalBtn").onclick = () => {
+          document.getElementById("csvModal").classList.add("hidden");
+        };
+        document.getElementById("cancelCsvModalBtn").onclick = () => {
+          document.getElementById("csvModal").classList.add("hidden");
+        };
+        document.getElementById("csvFileInput").onchange = handleCsvFileChange;
+        document.getElementById("csvTargetService").onchange = updateCsvPreviewSummary;
+        document.getElementById("executeCsvImportBtn").onclick = executeCsvImport;
+
+        // 全サービス横断検索
+        const searchInput = document.getElementById("globalSearchInput");
+        const clearBtn = document.getElementById("clearGlobalSearchBtn");
+        const resultsBox = document.getElementById("globalSearchResults");
+
+        searchInput.oninput = () => {
+          const kw = searchInput.value.trim().toLowerCase();
+          clearBtn.classList.toggle("hidden", !kw);
+          if (!kw) {
+            resultsBox.classList.add("hidden");
+            resultsBox.innerHTML = "";
+            return;
+          }
+
+          const hits = allFacilities.filter(item => {
+            const blob = [item.name, item.corp, item.code, item.phone, item.phone2, item.fax, item.address, item.area, item.areaText, item.memo].join(" ").toLowerCase();
+            return kw.split(/\s+/).every(k => blob.includes(k));
+          }).slice(0, 30);
+
+          resultsBox.classList.remove("hidden");
+          if (!hits.length) {
+            resultsBox.innerHTML = `<div class="text-xs text-slate-500 py-3 text-center">該当する事業所が見つかりません</div>`;
+            return;
+          }
+
+          resultsBox.innerHTML = hits.map(item => {
+            const resolved = CFG.resolveService(item.serviceType);
+            return `
+              <a href="${resolved.sub.page}" class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 transition">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 mb-0.5">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${resolved.sub.badge}">${escapeHtml(resolved.sub.name)}</span>
+                    ${item.area ? `<span class="text-[11px] text-slate-500">包括: ${escapeHtml(CFG.normalizeAreaName(item.area))}</span>` : ""}
+                  </div>
+                  <div class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(item.name)}</div>
+                  <div class="text-[11px] text-slate-500 truncate">${escapeHtml(item.address || "")} / TEL: ${escapeHtml(item.phone || "-")}</div>
+                </div>
+                <i class="fa-solid fa-chevron-right text-slate-400 text-xs shrink-0"></i>
+              </a>
+            `;
+          }).join("");
+        };
+
+        clearBtn.onclick = () => {
+          searchInput.value = "";
+          clearBtn.classList.add("hidden");
+          resultsBox.classList.add("hidden");
+          resultsBox.innerHTML = "";
+        };
+      }
+
+      function showToast(msg) {
+        const el = document.createElement("div");
+        el.className = "bg-teal-800 text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium";
+        el.textContent = msg;
+        document.getElementById("toastContainer").appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+      }
+
+      function escapeHtml(s) {
+        return s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+    })();
   </script>
 </body>
 </html>
