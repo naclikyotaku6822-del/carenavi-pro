@@ -3,28 +3,201 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | ケアハウス・軽費・生活支援ハウス 専用検索・管理</title>
+  <title>ケアハウス・軽費・養護・生活支援 | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
   <script>
     window.PAGE_SCHEMA = {
       serviceId: "care_keihi",
       filterGroups: [
-        { key: "facilityKind", label: "施設種別", mode: "OR", options: ["ケアハウス（一般型）", "ケアハウス（特定施設・介護付き）", "軽費老人ホーム（A型・B型）", "生活支援ハウス", "養護老人ホーム"] },
-        { key: "acceptCondition", label: "対象者・入居条件", mode: "AND", options: ["自立（要介護認定なし）入居可", "要支援1・2入居可", "要介護1〜5入居可", "低所得・生活保護相談可", "外部ヘルパー・デイ利用可", "現在空室あり"] }
+        {
+          key: "facilityType",
+          label: "施設類型",
+          mode: "OR",
+          options: [
+            "ケアハウス（一般型）",
+            "ケアハウス（特定施設・介護付き）",
+            "軽費老人ホーム（A型・B型）",
+            "養護老人ホーム",
+            "生活支援ハウス"
+          ]
+        },
+        {
+          key: "vacancy",
+          label: "空室状況",
+          mode: "OR",
+          options: ["即入居可（空室あり）", "近日空室予定", "要相談・待機登録可"]
+        },
+        {
+          key: "costBand",
+          label: "最低月額費用帯",
+          mode: "OR",
+          options: ["7万円未満（所得階層軽減含む）", "7万〜9万円台", "10万〜13万円台", "14万〜17万円台", "18万円以上"]
+        },
+        {
+          key: "contractConditions",
+          label: "生活・契約条件",
+          mode: "AND",
+          options: [
+            "生活保護受入可",
+            "身元保証人なし相談可",
+            "金銭管理可",
+            "飲酒可",
+            "喫煙可",
+            "夫婦部屋あり",
+            "看取り対応可",
+            "外部デイ・ヘルパー併用可"
+          ]
+        },
+        {
+          key: "roomFacilities",
+          label: "居室内設備",
+          mode: "AND",
+          options: ["トイレ", "洗面", "浴室", "台所"]
+        },
+        {
+          key: "medical",
+          label: "医療処置・状態受入",
+          mode: "AND",
+          options: ["胃ろう・経管栄養", "在宅酸素", "インスリン", "透析通院", "認知症・BPSD対応"]
+        }
       ],
       formFields: [
-        { key: "facilityKind", label: "施設種別", type: "select", options: ["ケアハウス（一般型）", "ケアハウス（特定施設・介護付き）", "軽費老人ホーム（A型・B型）", "生活支援ハウス", "養護老人ホーム"] },
-        { key: "acceptCondition", label: "対象者・入居条件", type: "checkboxes", options: ["自立（要介護認定なし）入居可", "要支援1・2入居可", "要介護1〜5入居可", "低所得・生活保護相談可", "外部ヘルパー・デイ利用可", "現在空室あり"] },
-        { key: "costDetail", label: "所得階層別の月額料金目安", shortLabel: "料金目安", type: "text", placeholder: "例：収入階層により月額 6.5万円〜11万円" }
+        // 1. 施設類型（養護老人ホーム含む）
+        {
+          key: "facilityType",
+          label: "施設類型",
+          type: "checkboxes",
+          options: [
+            "ケアハウス（一般型）",
+            "ケアハウス（特定施設・介護付き）",
+            "軽費老人ホーム（A型・B型）",
+            "養護老人ホーム",
+            "生活支援ハウス"
+          ]
+        },
+        {
+          key: "facilityTypeNote",
+          label: "施設類型 記述欄（措置入所条件・併設事業所・対象年齢など）",
+          shortLabel: "類型補足",
+          type: "text",
+          placeholder: "例：市町村の措置入所（養護老人ホーム）、60歳以上対象・夫婦入居可"
+        },
+
+        // 2. 空室状況
+        {
+          key: "vacancy",
+          label: "空室状況",
+          shortLabel: "空室",
+          type: "select",
+          options: ["即入居可（空室あり）", "近日空室予定", "要相談・待機登録可", "満室"]
+        },
+        {
+          key: "vacancyNote",
+          label: "空室状況 記述欄（空室数・待機人数・入居時期目安など）",
+          shortLabel: "空室補足",
+          type: "text",
+          placeholder: "例：単身室1室空きあり、見学・面談随時受付"
+        },
+
+        // 3. 入居一時金・月額料金・最低月額費用帯
+        {
+          key: "initialFee",
+          label: "入居一時金（敷金・初期費用）",
+          shortLabel: "入居一時金",
+          type: "text",
+          placeholder: "例：0円（または保証金10万円・退去時精算）"
+        },
+        {
+          key: "monthlyFee",
+          label: "月額料金（事務費・生活費・管理費等の内訳）",
+          shortLabel: "月額料金",
+          type: "text",
+          placeholder: "例：合計 7.5万〜12.8万円（前年度収入に応じた事務費階層別＋生活費＋管理費）"
+        },
+        {
+          key: "costBand",
+          label: "最低月額費用帯（絞り込み用）",
+          shortLabel: "最低月額帯",
+          type: "select",
+          options: ["7万円未満（所得階層軽減含む）", "7万〜9万円台", "10万〜13万円台", "14万〜17万円台", "18万円以上"]
+        },
+        {
+          key: "feeNote",
+          label: "費用・料金 記述欄（所得階層区分・冬期暖房費・光熱水費など）",
+          shortLabel: "費用補足",
+          type: "text",
+          placeholder: "例：養護老人ホームは本人収入に応じた費用徴収基準額、電気代は個別メーター実費"
+        },
+
+        // 4. 生活・契約条件（定員・金銭管理可・飲酒可・喫煙可含む）
+        {
+          key: "capacity",
+          label: "定員",
+          shortLabel: "定員",
+          type: "text",
+          placeholder: "例：定員50名（単身室46室・夫婦室2室）"
+        },
+        {
+          key: "contractConditions",
+          label: "生活・契約条件",
+          type: "checkboxes",
+          options: [
+            "生活保護受入可",
+            "身元保証人なし相談可",
+            "金銭管理可",
+            "飲酒可",
+            "喫煙可",
+            "夫婦部屋あり",
+            "看取り対応可",
+            "外部デイ・ヘルパー併用可"
+          ]
+        },
+        {
+          key: "contractNote",
+          label: "生活・契約条件 記述欄（金銭管理方法・飲酒喫煙ルール・外出外泊要件など）",
+          shortLabel: "生活・契約補足",
+          type: "text",
+          placeholder: "例：小口現金預かり可、喫煙は1階屋外喫煙所のみ、門限20時（届出で外泊可）"
+        },
+
+        // 5. 居室内設備（トイレ・洗面・浴室・台所）
+        {
+          key: "roomFacilities",
+          label: "居室内設備",
+          type: "checkboxes",
+          options: ["トイレ", "洗面", "浴室", "台所"]
+        },
+        {
+          key: "roomFacilitiesNote",
+          label: "居室内設備 記述欄（ミニキッチン・IH・エアコン・共用浴室など）",
+          shortLabel: "居室設備補足",
+          type: "text",
+          placeholder: "例：トイレ・洗面・IHミニキッチン・エアコン・ナースコール完備（入浴は共用大浴場）"
+        },
+
+        // 6. 医療処置・状態受入
+        {
+          key: "medical",
+          label: "医療処置・状態受入",
+          type: "checkboxes",
+          options: ["胃ろう・経管栄養", "在宅酸素", "インスリン", "透析通院", "認知症・BPSD対応"]
+        },
+        {
+          key: "medicalNote",
+          label: "医療処置・状態受入 記述欄（看護職員配置・協力医療機関・介護度上昇時の対応など）",
+          shortLabel: "医療補足",
+          type: "text",
+          placeholder: "例：日中看護師配置、常時医療処置が必要になった場合は特養・特定施設へ住み替え相談"
+        }
       ]
     };
   </script>
-  <script src="service_engine.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
 </body>
 </html>
