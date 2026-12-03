@@ -3,28 +3,91 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | 福祉用具貸与・販売事業所 専用検索・管理</title>
+  <title>福祉用具貸与・販売事業所 | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
   <script>
     window.PAGE_SCHEMA = {
       serviceId: "fukushi_yougu_jigyosho",
       filterGroups: [
-        { key: "equipScope", label: "取扱業務・専門性", mode: "AND", options: ["福祉用具貸与", "特定福祉用具販売", "住宅改修工事（自社・提携施工）", "自動排泄処理装置・認知症徘徊感知機器", "スロープ・段差解消機（工事不要）"] },
-        { key: "speedSupport", label: "スピード・フォロー体制", mode: "AND", options: ["当日・翌日緊急納品対応可", "退院前カンファレンス同行可", "土日祝の故障・緊急交換対応", "自費ベッド・車椅子レンタルあり"] }
+        {
+          key: "business",
+          label: "取扱業務・専門性",
+          mode: "AND",
+          options: [
+            "福祉用具貸与",
+            "特定福祉用具販売（入浴・排泄）",
+            "住宅改修（手すり・段差解消）兼業",
+            "医療機器・吸引器・パルスオキシメータ取扱",
+            "おむつ・介護用品宅配対応"
+          ]
+        },
+        {
+          key: "selfPayItems",
+          label: "自費利用対応（レンタル・販売）",
+          mode: "AND",
+          options: ["車いす", "特殊寝台", "他"]
+        }
       ],
       formFields: [
-        { key: "equipScope", label: "取扱業務・専門性", type: "checkboxes", options: ["福祉用具貸与", "特定福祉用具販売", "住宅改修工事（自社・提携施工）", "自動排泄処理装置・認知症徘徊感知機器", "スロープ・段差解消機（工事不要）"] },
-        { key: "speedSupport", label: "スピード・フォロー体制", type: "checkboxes", options: ["当日・翌日緊急納品対応可", "退院前カンファレンス同行可", "土日祝の故障・緊急交換対応", "自費ベッド・車椅子レンタルあり"] },
-        { key: "staffDetail", label: "担当相談員・主要取扱メーカー", shortLabel: "相談員・メーカー", type: "text", placeholder: "例：担当：〇〇（直通携帯：090-...）/ パラマウント・モルテン・マツ六" }
+        // 1. 取扱業務・専門性
+        {
+          key: "business",
+          label: "取扱業務・専門性",
+          type: "checkboxes",
+          options: [
+            "福祉用具貸与",
+            "特定福祉用具販売（入浴・排泄）",
+            "住宅改修（手すり・段差解消）兼業",
+            "医療機器・吸引器・パルスオキシメータ取扱",
+            "おむつ・介護用品宅配対応"
+          ]
+        },
+        {
+          key: "businessNote",
+          label: "取扱業務・専門性 記述欄（得意分野・相談員資格・住宅改修実績など）",
+          shortLabel: "業務補足",
+          type: "text",
+          placeholder: "例：福祉住環境コーディネーター2級在籍、退院前カンファレンス同行・当日納品相談可"
+        },
+
+        // 2. 自費利用時の入力項目（車いす・特殊寝台・他）
+        {
+          key: "selfPayItems",
+          label: "自費利用対応品目（絞り込み用）",
+          shortLabel: "自費対応",
+          type: "checkboxes",
+          options: ["車いす", "特殊寝台", "他"]
+        },
+        {
+          key: "selfPayWheelchair",
+          label: "自費利用（車いす）料金・内容",
+          shortLabel: "自費・車いす",
+          type: "text",
+          placeholder: "例：自走用・介助用 月額1,500円〜（短期1週間単位の貸出可、搬入出費別途）"
+        },
+        {
+          key: "selfPayBed",
+          label: "自費利用（特殊寝台）料金・内容",
+          shortLabel: "自費・特殊寝台",
+          type: "text",
+          placeholder: "例：2モーター・3モーター一式 月額3,000円〜（要支援・介護1向け自費ベッドセットあり）"
+        },
+        {
+          key: "selfPayOther",
+          label: "自費利用（他）品目・料金・条件",
+          shortLabel: "自費・他",
+          type: "text",
+          placeholder: "例：歩行器 月額1,000円〜、スロープ 月額1,500円〜、おむつ配達対応"
+        }
       ]
     };
   </script>
-  <script src="service_engine.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
 </body>
 </html>
