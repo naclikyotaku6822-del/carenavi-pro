@@ -66,7 +66,43 @@
     });
   }
 
+  // 主担当エリア・お気に入り・専用条件・フリーワードで絞り込まれた事業所一覧（移動時間計算の対象抽出用）
+  function getFilteredTargetFacilities() {
+    const schema = window.PAGE_SCHEMA;
+    const baseList = getServiceFacilities();
+    const kw = filterState.keyword.trim().toLowerCase();
+
+    return baseList.filter(item => {
+      if (filterState.favoriteOnly && !item.favorite) return false;
+
+      const normArea = normalizeItemArea(item);
+      if (filterState.mainAreas.length > 0 && !filterState.mainAreas.includes(normArea)) {
+        return false;
+      }
+
+      const customData = item.customData || {};
+      for (const group of (schema.filterGroups || [])) {
+        const selected = filterState.customFilters[group.key] || [];
+        if (selected.length === 0) continue;
+        const itemVals = Array.isArray(customData[group.key]) ? customData[group.key] : (customData[group.key] ? [customData[group.key]] : []);
+        const fallbackVals = [...itemVals, ...(item.medicalCares || []), ...(item.additions || [])];
+        if (group.mode === "AND") {
+          if (!selected.every(v => fallbackVals.includes(v))) return false;
+        } else {
+          if (!selected.some(v => fallbackVals.includes(v))) return false;
+        }
+      }
+
+      if (kw) {
+        const blob = [item.name, item.corp, item.phone, item.phone2, item.fax, item.address, normArea, item.areaText, item.homepage, item.contact, item.memo, JSON.stringify(customData)].join(" ").toLowerCase();
+        if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
+      }
+      return true;
+    });
+  }
+
   window.getCategoryFacilities = getServiceFacilities;
+  window.getFilteredTargetFacilities = getFilteredTargetFacilities;
   window.getAllFacilities = () => allFacilities;
   window.applyFilters = applyFilters;
 
@@ -474,7 +510,6 @@
       const existingIdx = findExistingFacilityIndex(serviceId, rawId, code, name);
 
       if (existingIdx !== -1) {
-        // 既存データを上書き修正（既存ID・写真・添付資料・お気に入り・固有項目はそのまま保持）
         const prev = allFacilities[existingIdx];
         allFacilities[existingIdx] = {
           ...prev,
@@ -499,7 +534,6 @@
         };
         updatedCount++;
       } else {
-        // 新規追加（IDが空白の場合は自動付与）
         allFacilities.unshift({
           id: rawId || generateAutoId(idx),
           serviceType: serviceId,
@@ -635,6 +669,15 @@
               <input type="text" id="searchInput" placeholder="事業所名・電話番号・特徴・メモを検索..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
             </div>
 
+            <!-- 主担当エリア（地域包括）絞り込み -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+              <label class="text-xs font-bold text-slate-800 flex items-center justify-between">
+                <span class="flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot ${major.colorText}"></i><span>主担当エリア（地域包括）</span></span>
+                <span class="text-[10px] text-slate-400">複数選択可</span>
+              </label>
+              <div id="mainAreaFilters" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+
             <div id="driveTimePanelSlot"></div>
 
             <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
@@ -645,15 +688,6 @@
             </div>
 
             <div id="customFiltersContainer" class="space-y-4"></div>
-
-            <!-- 主担当エリア（地域包括）絞り込み -->
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-              <label class="text-xs font-bold text-slate-800 flex items-center justify-between">
-                <span class="flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot ${major.colorText}"></i><span>主担当エリア（地域包括）</span></span>
-                <span class="text-[10px] text-slate-400">複数選択可</span>
-              </label>
-              <div id="mainAreaFilters" class="grid grid-cols-2 gap-1.5"></div>
-            </div>
           </div>
 
           <!-- スマホ専用ドロワーフッター -->
@@ -1280,35 +1314,14 @@
   function applyFilters() {
     const schema = window.PAGE_SCHEMA;
     const baseList = getServiceFacilities();
-    const kw = filterState.keyword.trim().toLowerCase();
+    const targetCandidates = getFilteredTargetFacilities();
 
-    const filtered = baseList.filter(item => {
-      if (filterState.favoriteOnly && !item.favorite) return false;
+    if (typeof window.updateDriveTargetPreview === "function") {
+      window.updateDriveTargetPreview();
+    }
 
-      const normArea = normalizeItemArea(item);
-      if (filterState.mainAreas.length > 0 && !filterState.mainAreas.includes(normArea)) {
-        return false;
-      }
-
-      const customData = item.customData || {};
-      for (const group of (schema.filterGroups || [])) {
-        const selected = filterState.customFilters[group.key] || [];
-        if (selected.length === 0) continue;
-        const itemVals = Array.isArray(customData[group.key]) ? customData[group.key] : (customData[group.key] ? [customData[group.key]] : []);
-        const fallbackVals = [...itemVals, ...(item.medicalCares || []), ...(item.additions || [])];
-        if (group.mode === "AND") {
-          if (!selected.every(v => fallbackVals.includes(v))) return false;
-        } else {
-          if (!selected.some(v => fallbackVals.includes(v))) return false;
-        }
-      }
-
+    const filtered = targetCandidates.filter(item => {
       if (typeof window.matchDriveTimeFilter === "function" && !window.matchDriveTimeFilter(item)) return false;
-
-      if (kw) {
-        const blob = [item.name, item.corp, item.phone, item.phone2, item.fax, item.address, normArea, item.areaText, item.homepage, item.contact, item.memo, JSON.stringify(customData)].join(" ").toLowerCase();
-        if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
-      }
       return true;
     });
 
