@@ -221,7 +221,7 @@
   }
 
   // =========================================================================
-  // サービス専用 CSV エクスポート＆上書き修正インポート
+  // サービス専用 CSV エクスポート＆上書き修正インポート（全入力項目対応）
   // =========================================================================
   function toCsvCell(val) {
     const s = val == null ? "" : String(val);
@@ -231,18 +231,63 @@
     return s;
   }
 
+  function normalizeHeaderKey(str) {
+    return String(str || "")
+      .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .replace(/（[^）]*）/g, "")
+      .replace(/\([^)]*\)/g, "")
+      .replace(/[\s ・\-－‐―:：]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function getCustomFieldCsvHeader(field) {
+    // 画面の入力項目ラベルをそのまま列名にする（例：利用定員（具体的な人数）、浴室設備、初乗り料金 など）
+    return String(field.label || field.shortLabel || field.key || "").trim();
+  }
+
+  function formatCustomFieldForCsv(customData, field) {
+    const val = customData ? customData[field.key] : undefined;
+    if (Array.isArray(val)) {
+      return val.filter(v => v != null && String(v).trim() !== "").join("；");
+    }
+    if (val == null) return "";
+    return String(val);
+  }
+
+  function parseMultiCheckValue(rawStr, fieldOptions) {
+    const text = String(rawStr || "").trim();
+    if (!text) return [];
+    // セミコロン・読点・カンマ・改行で分割
+    const tokens = text
+      .split(/[；;、,\r\n]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    if (!Array.isArray(fieldOptions) || fieldOptions.length === 0) {
+      return tokens;
+    }
+
+    // 選択肢マスタに一致するものは正規表記に揃える（部分一致・全半角差も吸収）
+    return tokens.map(tok => {
+      const exact = fieldOptions.find(opt => opt === tok);
+      if (exact) return exact;
+      const normTok = normalizeHeaderKey(tok);
+      const fuzzy = fieldOptions.find(opt => normalizeHeaderKey(opt) === normTok);
+      return fuzzy || tok;
+    });
+  }
+
   function exportCurrentServiceCsv() {
     const schema = window.PAGE_SCHEMA;
     const resolved = CFG.resolveService(schema.serviceId);
     const list = getServiceFacilities();
-
-    if (!list.length) {
-      showToast(`「${resolved.sub.name}」に出力する事業所データがありません`);
-      return;
-    }
+    const customFields = Array.isArray(schema.formFields) ? schema.formFields : [];
 
     const isFacility = isFacilityMajorCategory(schema.serviceId);
-    const headers = [
+
+    // 基本項目（営業・定休日含む全基本入力項目）＋ そのサービス固有の全入力項目
+    const baseHeaders = [
       "ID",
       "サービス種別ID",
       "サービス種別名",
@@ -257,14 +302,20 @@
       "主担当エリア",
       "対応エリア",
       "ホームページ",
-      "営業時間",
-      "定休日",
+      ...(isFacility ? [] : ["営業時間", "定休日"]),
+      ...customFields.map(f => getCustomFieldCsvHeader(f)),
+      "お気に入り",
       "メモ",
       "更新日"
     ];
 
-    const lines = [headers.map(toCsvCell).join(",")];
+    const lines = [baseHeaders.map(toCsvCell).join(",")];
+
+    // データが0件でも全項目ヘッダー付きのテンプレートCSVを出力できるようにする
     list.forEach(item => {
+      const customData = item.customData || {};
+      const customCells = customFields.map(f => formatCustomFieldForCsv(customData, f));
+
       const row = [
         item.id || "",
         resolved.sub.id,
@@ -280,8 +331,9 @@
         normalizeItemArea(item) || "",
         item.areaText || "",
         item.homepage || "",
-        isFacility ? "" : (item.hours || ""),
-        isFacility ? "" : (item.holidays || ""),
+        ...(isFacility ? [] : [item.hours || "", item.holidays || ""]),
+        ...customCells,
+        item.favorite ? "1" : "",
         item.memo || "",
         item.updatedAt || ""
       ];
@@ -295,13 +347,17 @@
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const a = document.createElement("a");
     a.href = url;
-    a.download = `ケアナビPro_${resolved.sub.name}_${dateStr}.csv`;
+    a.download = `ケアナビPro_${resolved.sub.name}_全項目_${dateStr}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
 
-    showToast(`「${resolved.sub.name}」${list.length}件のCSVを出力しました`);
+    if (list.length > 0) {
+      showToast(`「${resolved.sub.name}」${list.length}件の全項目CSVを出力しました`);
+    } else {
+      showToast(`「${resolved.sub.name}」の全項目テンプレートCSVを出力しました`);
+    }
   }
 
   function normalizeMatchKey(str) {
@@ -399,11 +455,49 @@
 
   function pickColumn(rowObj, candidates) {
     for (const key of candidates) {
-      if (rowObj[key] !== undefined && rowObj[key] !== "") {
+      if (rowObj[key] !== undefined && String(rowObj[key]).trim() !== "") {
         return String(rowObj[key]).trim();
       }
     }
+    // 正規化キーでのフォールバック一致
+    const rowKeys = Object.keys(rowObj);
+    for (const cand of candidates) {
+      const normCand = normalizeHeaderKey(cand);
+      if (!normCand) continue;
+      const hit = rowKeys.find(rk => normalizeHeaderKey(rk) === normCand);
+      if (hit && String(rowObj[hit]).trim() !== "") {
+        return String(rowObj[hit]).trim();
+      }
+    }
     return "";
+  }
+
+  // サービス固有の formField に対応する列をCSV行から取得（列が存在するかどうかも返す）
+  function pickCustomFieldColumn(rowObj, field) {
+    const candidates = [
+      getCustomFieldCsvHeader(field),
+      field.label,
+      field.shortLabel,
+      field.key
+    ].filter(Boolean);
+
+    for (const cand of candidates) {
+      if (Object.prototype.hasOwnProperty.call(rowObj, cand)) {
+        return { present: true, value: String(rowObj[cand] ?? "").trim() };
+      }
+    }
+
+    const rowKeys = Object.keys(rowObj);
+    for (const cand of candidates) {
+      const normCand = normalizeHeaderKey(cand);
+      if (!normCand) continue;
+      const hit = rowKeys.find(rk => normalizeHeaderKey(rk) === normCand);
+      if (hit) {
+        return { present: true, value: String(rowObj[hit] ?? "").trim() };
+      }
+    }
+
+    return { present: false, value: "" };
   }
 
   async function handleServiceCsvFileChange(e) {
@@ -411,6 +505,7 @@
     const previewBox = document.getElementById("serviceCsvPreviewBox");
     const execBtn = document.getElementById("executeServiceCsvImportBtn");
     const serviceId = window.PAGE_SCHEMA.serviceId;
+    const customFields = Array.isArray(window.PAGE_SCHEMA.formFields) ? window.PAGE_SCHEMA.formFields : [];
     parsedCsvRows = [];
 
     if (!file) {
@@ -458,12 +553,23 @@
         else insertCount++;
       });
 
+      const sampleRow = parsedCsvRows[0];
+      const matchedCustomLabels = customFields
+        .filter(f => pickCustomFieldColumn(sampleRow, f).present)
+        .map(f => f.shortLabel || f.label);
+
       previewBox.innerHTML = `
         <div class="font-bold text-slate-800">読み込み対象: ${parsedCsvRows.length} 件</div>
         <div class="flex flex-wrap gap-2 pt-1">
           <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">既存データの上書き修正: ${updateCount} 件</span>
           <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-bold">新規追加（ID自動付与）: ${insertCount} 件</span>
         </div>
+        ${matchedCustomLabels.length ? `
+          <div class="pt-1.5 text-[11px] text-slate-600">
+            <span class="font-bold text-teal-800">認識された専用項目列（${matchedCustomLabels.length}項目）:</span>
+            ${escapeHtml(matchedCustomLabels.join(" / "))}
+          </div>
+        ` : ""}
       `;
       previewBox.classList.remove("hidden");
       execBtn.disabled = false;
@@ -476,7 +582,9 @@
 
   async function executeServiceCsvImport() {
     if (!parsedCsvRows.length) return;
-    const serviceId = window.PAGE_SCHEMA.serviceId;
+    const schema = window.PAGE_SCHEMA;
+    const serviceId = schema.serviceId;
+    const customFields = Array.isArray(schema.formFields) ? schema.formFields : [];
     const isFacility = isFacilityMajorCategory(serviceId);
     const today = new Date().toISOString().split("T")[0];
 
@@ -490,7 +598,7 @@
 
       const corp = pickColumn(obj, ["運営法人名", "法人名", "運営法人", "corp"]);
       const code = pickColumn(obj, ["事業所番号", "介護保険事業所番号", "指定番号", "code"]);
-      const phone = pickColumn(obj, ["電話番号1", "電話番号", "TEL", "TEL1", "電話", "phone"]);
+      const phone = pickColumn(obj, ["電話番号1", "電話番号", "TEL", "TEL1", "電話", "連絡先", "phone"]);
       const phone2 = pickColumn(obj, ["電話番号2", "直通電話", "携帯", "TEL2", "phone2"]);
       const fax = pickColumn(obj, ["FAX番号", "FAX", "ファックス", "fax"]);
       const contact = pickColumn(obj, ["窓口担当者", "担当者", "窓口", "contact"]);
@@ -498,9 +606,10 @@
       const rawArea = pickColumn(obj, ["主担当エリア", "地域包括", "担当包括", "エリア", "area"]);
       const areaText = pickColumn(obj, ["対応エリア", "サービス提供地域", "実施地域", "areaText"]);
       const homepage = pickColumn(obj, ["ホームページ", "ホームページアドレス", "URL", "HP", "homepage"]);
-      const hours = isFacility ? "" : pickColumn(obj, ["営業時間", "営業日・時間", "hours"]);
-      const holidays = isFacility ? "" : pickColumn(obj, ["定休日", "休業日", "holidays"]);
+      const hours = isFacility ? "" : pickColumn(obj, ["営業時間", "営業日・時間", "対応時間帯", "hours"]);
+      const holidays = isFacility ? "" : pickColumn(obj, ["定休日", "休業日", "休日", "holidays"]);
       const memo = pickColumn(obj, ["メモ", "備考", "特記事項", "共有メモ", "memo"]);
+      const favRaw = pickColumn(obj, ["お気に入り", "favorite", "fav"]);
 
       let mainArea = CFG.normalizeAreaName(rawArea);
       if (!mainArea && address && typeof CFG.detectHoukatsuByAddress === "function") {
@@ -508,9 +617,32 @@
       }
 
       const existingIdx = findExistingFacilityIndex(serviceId, rawId, code, name);
+      const prev = existingIdx !== -1 ? allFacilities[existingIdx] : null;
+      const nextCustomData = { ...(prev && prev.customData ? prev.customData : {}) };
+
+      // サービス固有の全入力項目を反映
+      customFields.forEach(field => {
+        const picked = pickCustomFieldColumn(obj, field);
+        if (!picked.present) return;
+
+        if (field.type === "checkboxes") {
+          if (picked.value !== "") {
+            nextCustomData[field.key] = parseMultiCheckValue(picked.value, field.options);
+          } else if (!prev) {
+            nextCustomData[field.key] = [];
+          }
+        } else {
+          if (picked.value !== "") {
+            nextCustomData[field.key] = picked.value;
+          } else if (!prev) {
+            nextCustomData[field.key] = "";
+          }
+        }
+      });
+
+      const parsedFav = favRaw === "1" || favRaw === "true" || favRaw === "TRUE" || favRaw === "★" || favRaw === "○" || favRaw === "有";
 
       if (existingIdx !== -1) {
-        const prev = allFacilities[existingIdx];
         allFacilities[existingIdx] = {
           ...prev,
           id: prev.id || rawId || generateAutoId(idx),
@@ -530,6 +662,8 @@
           hours: isFacility ? "" : (hours !== "" ? hours : (prev.hours || "")),
           holidays: isFacility ? "" : (holidays !== "" ? holidays : (prev.holidays || "")),
           memo: memo !== "" ? memo : (prev.memo || ""),
+          favorite: favRaw !== "" ? parsedFav : Boolean(prev.favorite),
+          customData: nextCustomData,
           updatedAt: today
         };
         updatedCount++;
@@ -554,8 +688,8 @@
           memo,
           photos: [],
           attachments: [],
-          customData: {},
-          favorite: false,
+          customData: nextCustomData,
+          favorite: favRaw !== "" ? parsedFav : false,
           updatedAt: today
         });
         insertedCount++;
@@ -569,7 +703,7 @@
 
     applyFilters();
     await saveToCloud();
-    showToast(`CSV取込完了（修正: ${updatedCount}件 / 新規: ${insertedCount}件）`);
+    showToast(`全項目CSV取込完了（修正: ${updatedCount}件 / 新規: ${insertedCount}件）`);
   }
 
   function renderPageShell(schema) {
@@ -608,11 +742,11 @@
               <i id="syncStatusIcon" class="fa-solid fa-cloud text-slate-400"></i>
               <span id="syncStatusText" class="hidden xl:inline">確認中...</span>
             </button>
-            <button type="button" id="serviceCsvExportBtn" class="px-2.5 py-1.5 sm:py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1" title="${escapeHtml(sub.name)}のCSV出力">
+            <button type="button" id="serviceCsvExportBtn" class="px-2.5 py-1.5 sm:py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1" title="${escapeHtml(sub.name)}の全項目CSV出力">
               <i class="fa-solid fa-file-export text-teal-600"></i>
               <span class="hidden sm:inline">CSV出力</span>
             </button>
-            <button type="button" id="openServiceCsvModalBtn" class="px-2.5 py-1.5 sm:py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1" title="${escapeHtml(sub.name)}のCSV取込・上書き修正">
+            <button type="button" id="openServiceCsvModalBtn" class="px-2.5 py-1.5 sm:py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1" title="${escapeHtml(sub.name)}の全項目CSV取込・上書き修正">
               <i class="fa-solid fa-file-import text-teal-600"></i>
               <span class="hidden sm:inline">CSV取込</span>
             </button>
@@ -752,7 +886,7 @@
           <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
             <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
               <i class="fa-solid fa-file-import text-teal-600"></i>
-              <span>${escapeHtml(sub.name)} CSV取込・上書き修正</span>
+              <span>${escapeHtml(sub.name)} 全項目CSV取込・上書き修正</span>
             </h2>
             <button type="button" id="closeServiceCsvModalBtn" class="p-1.5 text-slate-400 hover:text-slate-700">
               <i class="fa-solid fa-xmark text-lg"></i>
@@ -760,8 +894,10 @@
           </div>
           <div class="p-5 space-y-4 text-sm">
             <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 text-xs text-teal-900 space-y-1">
-              <p class="font-bold">「${escapeHtml(sub.name)}」のデータとして取り込みます</p>
-              <p>新規追加行は <strong>ID欄を空白</strong> のままで自動付与されます。<strong>ID・事業所番号・事業所名</strong>が一致する既存データは自動で<strong>上書き修正</strong>されます。</p>
+              <p class="font-bold">「${escapeHtml(sub.name)}」の全入力項目（基本項目＋専用項目）を取り込みます</p>
+              <p>・「<strong>CSV出力</strong>」で書き出した全項目CSVをExcel等で編集してそのまま再取込できます。</p>
+              <p>・複数チェック項目は「<strong>；</strong>（セミコロン）」区切りで複数登録できます（例：<code>個浴；機械浴</code>）。</p>
+              <p>・新規行は <strong>ID欄を空白</strong> のままで自動付与、<strong>ID・事業所番号・事業所名</strong>の一致行は上書き修正されます。</p>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">CSVファイルを選択（UTF-8 / Shift-JIS 自動判別）</label>
