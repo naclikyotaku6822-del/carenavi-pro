@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>介護医療院 | ケアナビ Pro 長崎市</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "kaigo_iryoin",
+      filterGroups: [
+        {
+          key: "facilityTypeAndRoom",
+          label: "施設類型・居室タイプ",
+          mode: "OR",
+          options: [
+            "Ⅰ型介護医療院（重度・合併症対応）",
+            "Ⅱ型介護医療院（比較的安定した療養）",
+            "病院併設型",
+            "診療所併設型",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室（4人以下・パーティション等）"
+          ]
+        },
+        {
+          key: "medicalSupport",
+          label: "対応可能な医療処置・管理",
+          mode: "AND",
+          options: [
+            "気管切開・人工呼吸器管理",
+            "中心静脈栄養（IVH）・点滴管理",
+            "たん吸引（24時間対応）",
+            "胃ろう・経鼻経管栄養",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル・腎ろう",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）高度処置",
+            "人工透析（院内実施・送迎連携）"
+          ]
+        },
+        {
+          key: "careSystem",
+          label: "看取り・リハビリ・受入体制",
+          mode: "AND",
+          options: [
+            "看取り・ターミナルケア対応",
+            "認知症・BPSD対応可",
+            "個別リハビリ（PT/OT/ST）実施",
+            "短期入所療養介護（医療型ショート）併設",
+            "生活保護受入可"
+          ]
+        }
+      ],
+      formFields: [
+        {
+          key: "facilityTypeAndRoom",
+          label: "施設類型・居室タイプ",
+          type: "checkboxes",
+          options: [
+            "Ⅰ型介護医療院（重度・合併症対応）",
+            "Ⅱ型介護医療院（比較的安定した療養）",
+            "病院併設型",
+            "診療所併設型",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室（4人以下・パーティション等）"
+          ]
+        },
+        {
+          key: "medicalSupport",
+          label: "対応可能な医療処置・管理",
+          type: "checkboxes",
+          options: [
+            "気管切開・人工呼吸器管理",
+            "中心静脈栄養（IVH）・点滴管理",
+            "たん吸引（24時間対応）",
+            "胃ろう・経鼻経管栄養",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル・腎ろう",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）高度処置",
+            "人工透析（院内実施・送迎連携）"
+          ]
+        },
+        {
+          key: "careSystem",
+          label: "看取り・リハビリ・受入体制",
+          type: "checkboxes",
+          options: [
+            "看取り・ターミナルケア対応",
+            "認知症・BPSD対応可",
+            "個別リハビリ（PT/OT/ST）実施",
+            "短期入所療養介護（医療型ショート）併設",
+            "生活保護受入可"
+          ]
+        },
+        {
+          key: "vacancy",
+          label: "空室状況",
+          shortLabel: "空室状況",
+          type: "text",
+          placeholder: "例：多床室2床空きあり・個室待機1名（要診療情報提供書・看護サマリー）"
+        },
+        {
+          key: "monthlyCost",
+          label: "月額費用目安（居住費・食費・日常生活費等）",
+          shortLabel: "月額目安",
+          type: "text",
+          placeholder: "例：多床室 約8〜10万円 / 個室 約13〜16万円（負担限度額認定対応）"
+        },
+        {
+          key: "admissionNote",
+          label: "入所相談・事前判定の流れ・補足",
+          shortLabel: "入所相談",
+          type: "text",
+          placeholder: "例：地域連携室へ電話後、診療情報提供書・ADL表をFAX送付し判定会議"
+        }
+      ]
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
+</body>
+</html>
