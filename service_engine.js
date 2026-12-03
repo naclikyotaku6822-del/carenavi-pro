@@ -23,13 +23,16 @@
     title: ""
   };
 
-  // 施設系サービスかどうかを判定（特養・老健・有料・GH・ケアハウス等）
+  function generateAutoId(idx = 0) {
+    const rand = Math.random().toString(36).slice(2, 6);
+    return `fac_${Date.now()}_${idx}_${rand}`;
+  }
+
   function isFacilityMajorCategory(serviceId) {
     const resolved = CFG.resolveService(serviceId);
     return resolved && resolved.major && resolved.major.id === "shisetsu";
   }
 
-  // 「空室状況」ラベルに（※情報更新日時点）を自動付与
   function formatSchemaLabel(label) {
     const s = String(label || "");
     if (!s.includes("空室状況") || s.includes("情報更新日時点")) return s;
@@ -139,7 +142,6 @@
     else icon.className = "fa-solid fa-cloud-exclamation text-rose-500";
   }
 
-  // モバイル用絞り込みドロワー開閉
   function openMobileFilterDrawer() {
     const backdrop = document.getElementById("mobileFilterBackdrop");
     const sidebar = document.getElementById("filterSidebar");
@@ -424,7 +426,7 @@
         <div class="font-bold text-slate-800">読み込み対象: ${parsedCsvRows.length} 件</div>
         <div class="flex flex-wrap gap-2 pt-1">
           <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">既存データの上書き修正: ${updateCount} 件</span>
-          <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-bold">新規追加: ${insertCount} 件</span>
+          <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-bold">新規追加（ID自動付与）: ${insertCount} 件</span>
         </div>
       `;
       previewBox.classList.remove("hidden");
@@ -472,9 +474,11 @@
       const existingIdx = findExistingFacilityIndex(serviceId, rawId, code, name);
 
       if (existingIdx !== -1) {
+        // 既存データを上書き修正（既存ID・写真・添付資料・お気に入り・固有項目はそのまま保持）
         const prev = allFacilities[existingIdx];
         allFacilities[existingIdx] = {
           ...prev,
+          id: prev.id || rawId || generateAutoId(idx),
           serviceType: serviceId,
           name,
           corp: corp !== "" ? corp : (prev.corp || ""),
@@ -495,8 +499,9 @@
         };
         updatedCount++;
       } else {
+        // 新規追加（IDが空白の場合は自動付与）
         allFacilities.unshift({
-          id: rawId || `fac_${Date.now()}_${idx}`,
+          id: rawId || generateAutoId(idx),
           serviceType: serviceId,
           name,
           corp,
@@ -595,7 +600,7 @@
       <div id="mobileFilterBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-2xs lg:hidden"></div>
 
       <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row min-h-[calc(100vh-6rem)]">
-        <!-- 絞り込みパネル（PCでは左固定サイドバー / スマホではスライドドロワー） -->
+        <!-- 絞り込みパネル -->
         <aside id="filterSidebar"
           class="fixed inset-y-0 left-0 z-50 w-[88vw] max-w-sm bg-white border-r border-slate-200 flex flex-col transform -translate-x-full transition-transform duration-200 ease-out shadow-2xl
                  lg:static lg:inset-auto lg:z-auto lg:w-80 xl:w-[350px] lg:max-w-none lg:translate-x-0 lg:shadow-none lg:block shrink-0">
@@ -651,7 +656,7 @@
             </div>
           </div>
 
-          <!-- スマホ専用ドロワーフッター（適用ボタン） -->
+          <!-- スマホ専用ドロワーフッター -->
           <div class="lg:hidden p-3 border-t border-slate-200 bg-white shrink-0">
             <button type="button" id="applyMobileFilterBtn" class="w-full py-2.5 rounded-xl ${major.badgeBg} text-white text-sm font-bold shadow-xs flex items-center justify-center gap-1.5">
               <i class="fa-solid fa-check"></i>
@@ -660,7 +665,7 @@
           </div>
         </aside>
 
-        <!-- メインコンテンツ（スマホでも最初から上部に事業所一覧を表示） -->
+        <!-- メインコンテンツ -->
         <main class="flex-1 p-3 sm:p-6 min-w-0">
           <!-- スマホ用 絞り込み呼び出し＆クイック検索バー -->
           <div class="lg:hidden bg-white rounded-xl border border-slate-200 p-2.5 mb-3 shadow-2xs space-y-2">
@@ -722,7 +727,7 @@
           <div class="p-5 space-y-4 text-sm">
             <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 text-xs text-teal-900 space-y-1">
               <p class="font-bold">「${escapeHtml(sub.name)}」のデータとして取り込みます</p>
-              <p>CSV出力したファイルをExcelで修正・行追加して読み込むと、<strong>ID・事業所番号・事業所名</strong>が一致する既存データは自動で<strong>上書き修正</strong>されます（写真・添付資料・お気に入り・固有チェック項目は保持されます）。</p>
+              <p>新規追加行は <strong>ID欄を空白</strong> のままで自動付与されます。<strong>ID・事業所番号・事業所名</strong>が一致する既存データは自動で<strong>上書き修正</strong>されます。</p>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">CSVファイルを選択（UTF-8 / Shift-JIS 自動判別）</label>
@@ -889,7 +894,6 @@
     document.getElementById("closeFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
     document.getElementById("cancelFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
 
-    // サービス専用CSV出力・取込制御
     document.getElementById("serviceCsvExportBtn").onclick = exportCurrentServiceCsv;
     document.getElementById("openServiceCsvModalBtn").onclick = () => {
       document.getElementById("serviceCsvModal").classList.remove("hidden");
@@ -903,14 +907,12 @@
     document.getElementById("serviceCsvFileInput").onchange = handleServiceCsvFileChange;
     document.getElementById("executeServiceCsvImportBtn").onclick = executeServiceCsvImport;
 
-    // スマホ絞り込みドロワー制御
     document.getElementById("openMobileFilterBtn").onclick = openMobileFilterDrawer;
     document.getElementById("closeMobileFilterBtn").onclick = closeMobileFilterDrawer;
     document.getElementById("applyMobileFilterBtn").onclick = closeMobileFilterDrawer;
     document.getElementById("mobileFilterBackdrop").onclick = closeMobileFilterDrawer;
     document.getElementById("mobileResetFilterBtn").onclick = resetAllFilters;
 
-    // 検索入力（PC側とスマホ上部クイック検索を双方向同期）
     const searchInput = document.getElementById("searchInput");
     const mobileQuickSearchInput = document.getElementById("mobileQuickSearchInput");
     searchInput.oninput = e => {
@@ -924,7 +926,6 @@
       applyFilters();
     };
 
-    // お気に入りトグル（PC側とスマホ上部クイックボタンを双方向同期）
     const favToggle = document.getElementById("favoriteOnlyToggle");
     const mobileQuickFavBtn = document.getElementById("mobileQuickFavBtn");
     function syncFavUI() {
@@ -958,7 +959,6 @@
     document.getElementById("resetFilterBtn").onclick = resetAllFilters;
     document.getElementById("facilityForm").onsubmit = saveFacility;
 
-    // 住所入力時の地域包括自動判定＆手動リスト変更のハンドラ
     const addrInput = document.getElementById("formAddress");
     const areaSelect = document.getElementById("formArea");
     const autoBadge = document.getElementById("autoAreaBadge");
@@ -1206,7 +1206,6 @@
       };
     });
 
-    // 主担当エリア（地域包括20圏域＋長与・時津＋他）チップ初期化
     const areaBox = document.getElementById("mainAreaFilters");
     areaBox.innerHTML = CFG.AREAS.map(a => `
       <button type="button" aria-pressed="false" data-area="${escapeHtml(a)}"
@@ -1680,7 +1679,6 @@
     const addrVal = document.getElementById("formAddress").value.trim();
     let mainArea = document.getElementById("formArea").value;
 
-    // 未選択のまま保存された場合は住所から自動判定を試みる（該当なしは「他」）
     if (!mainArea && addrVal && typeof CFG.detectHoukatsuByAddress === "function") {
       mainArea = CFG.detectHoukatsuByAddress(addrVal) || "他";
     }
@@ -1700,7 +1698,7 @@
     });
 
     const record = {
-      id: id || "fac_" + Date.now(),
+      id: id || generateAutoId(0),
       serviceType: schema.serviceId,
       name: document.getElementById("formName").value.trim(),
       corp: document.getElementById("formCorp").value.trim(),
