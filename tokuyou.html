@@ -3,31 +3,151 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | 特別養護老人ホーム 専用検索・管理</title>
+  <title>特別養護老人ホーム（特養） | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
   <script>
     window.PAGE_SCHEMA = {
       serviceId: "tokuyou",
       filterGroups: [
-        { key: "roomType", label: "居室・施設タイプ", mode: "OR", options: ["ユニット型個室", "従来型個室", "多床室", "地域密着型（29床以下）", "ショートステイ併設"] },
-        { key: "medicalCares", label: "受入可能な医療処置（AND検索）", mode: "AND", options: ["看取り・ターミナル対応", "胃ろう・経管栄養", "在宅酸素療法", "インスリン注射", "たん吸引（夜間対応可）", "尿道カテーテル", "ストーマ", "褥瘡処置"] },
-        { key: "vacancy", label: "空床・待機目安", mode: "OR", options: ["即入所・早期入所相談可", "短期待機（1〜3ヶ月）", "要申込・待機あり", "ショートステイ空床あり"] }
+        {
+          key: "facilityTypeAndRoom",
+          label: "施設類型・居室タイプ",
+          mode: "OR",
+          options: [
+            "広域型特別養護老人ホーム",
+            "地域密着型特別養護老人ホーム（29床以下）",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室"
+          ]
+        },
+        {
+          key: "bathEquipment",
+          label: "浴室設備",
+          mode: "OR",
+          options: [
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
+          ]
+        },
+        {
+          key: "medicalSupport",
+          label: "対応可能な医療処置",
+          mode: "AND",
+          options: [
+            "胃ろう・経管栄養",
+            "たん吸引（日中・夜間対応）",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）処置",
+            "人工透析通院対応"
+          ]
+        },
+        {
+          key: "careSystem",
+          label: "看取り・受入体制",
+          mode: "AND",
+          options: [
+            "看取り介護対応（施設内看取り実績あり）",
+            "要介護1・2の特例入所相談可",
+            "認知症・BPSD対応可",
+            "ショートステイ併設",
+            "生活保護受入可"
+          ]
+        }
       ],
       formFields: [
-        { key: "roomType", label: "居室・施設タイプ", type: "checkboxes", options: ["ユニット型個室", "従来型個室", "多床室", "地域密着型（29床以下）", "ショートステイ併設"] },
-        { key: "medicalCares", label: "受入可能な医療処置", type: "checkboxes", options: ["看取り・ターミナル対応", "胃ろう・経管栄養", "在宅酸素療法", "インスリン注射", "たん吸引（夜間対応可）", "尿道カテーテル", "ストーマ", "褥瘡処置"] },
-        { key: "vacancy", label: "空床・待機目安", type: "select", options: ["即入所・早期入所相談可", "短期待機（1〜3ヶ月）", "要申込・待機あり", "ショートステイ空床あり"] },
-        { key: "costInfo", label: "居住費・食費・月額目安", shortLabel: "費用目安", type: "text", placeholder: "例：第4段階 月額約13〜15万円（第1〜3段階 減免対象）" },
-        { key: "docUrl", label: "パンフレット・申込書URL（Google Drive等）", shortLabel: "資料URL", type: "text", placeholder: "https://drive.google.com/..." }
+        {
+          key: "facilityTypeAndRoom",
+          label: "施設類型・居室タイプ",
+          type: "checkboxes",
+          options: [
+            "広域型特別養護老人ホーム",
+            "地域密着型特別養護老人ホーム（29床以下）",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室"
+          ]
+        },
+        {
+          key: "roomCountDetail",
+          label: "定員・部屋数内訳",
+          shortLabel: "部屋数",
+          type: "text",
+          placeholder: "例：定員80名（ユニット型個室60室・従来型個室10室・多床室10床）"
+        },
+        {
+          key: "bathEquipment",
+          label: "浴室設備",
+          type: "checkboxes",
+          options: [
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
+          ]
+        },
+        {
+          key: "bathNote",
+          label: "浴室設備・入浴対応 備考",
+          shortLabel: "浴室備考",
+          type: "text",
+          placeholder: "例：各ユニットに個浴＋1階に寝台型特殊浴槽2台、週2回以上入浴"
+        },
+        {
+          key: "medicalSupport",
+          label: "対応可能な医療処置",
+          type: "checkboxes",
+          options: [
+            "胃ろう・経管栄養",
+            "たん吸引（日中・夜間対応）",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）処置",
+            "人工透析通院対応"
+          ]
+        },
+        {
+          key: "careSystem",
+          label: "看取り・受入体制",
+          type: "checkboxes",
+          options: [
+            "看取り介護対応（施設内看取り実績あり）",
+            "要介護1・2の特例入所相談可",
+            "認知症・BPSD対応可",
+            "ショートステイ併設",
+            "生活保護受入可"
+          ]
+        },
+        {
+          key: "vacancy",
+          label: "空室状況・待機人数目安",
+          shortLabel: "空室状況",
+          type: "text",
+          placeholder: "例：多床室1床空きあり / ユニット個室は待機約10名（緊急度優先）"
+        },
+        {
+          key: "monthlyCost",
+          label: "月額費用目安（居住費・食費・日常生活費）",
+          shortLabel: "月額目安",
+          type: "text",
+          placeholder: "例：第4段階 ユニット個室 約13〜15万円 / 第2段階 約6〜7万円"
+        }
       ]
     };
   </script>
-  <script src="service_engine.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
 </body>
 </html>
