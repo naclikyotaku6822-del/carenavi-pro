@@ -74,8 +74,8 @@
 
       <div class="p-5 space-y-4 text-sm">
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1">
-          <p class="font-bold text-slate-900"><i class="fa-solid fa-table text-teal-600 mr-1"></i>Excelで編集してそのまま再取り込みできます</p>
-          <p>出力されたCSVファイルにはシステム管理用の <strong>ID列</strong> と <strong>サービス種別列</strong> が含まれます。Excelで内容を修正・行追加したあと「CSV取込・更新」から読み込むと、同じIDの事業所が自動で上書き修正されます。</p>
+          <p class="font-bold text-slate-900"><i class="fa-solid fa-table text-teal-600 mr-1"></i>Excelで編集・新規追加してそのまま再取り込みできます</p>
+          <p>既存行はそのまま修正し、新しく行を追加する場合は <strong>ID欄を空白</strong> のまま入力してください（取り込み時に自動付与されます）。</p>
         </div>
 
         <div>
@@ -102,7 +102,7 @@
       <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
         <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-file-import text-teal-600"></i>
-          <span>CSVデータ取り込み（既存データは上書き修正）</span>
+          <span>CSVデータ取り込み（ID空白は自動付与・既存は修正）</span>
         </h2>
         <button type="button" id="closeCsvModalBtn" class="p-1.5 text-slate-400 hover:text-slate-700">
           <i class="fa-solid fa-xmark text-lg"></i>
@@ -111,14 +111,14 @@
 
       <div class="p-5 space-y-4 text-sm">
         <div class="bg-teal-50 border border-teal-200 rounded-xl p-3.5 text-xs text-teal-900 space-y-1">
-          <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i>上書き修正モードで動作します</p>
-          <p>エクスポートしたCSVを修正して再取り込みした場合、<strong>ID・事業所番号・事業所名</strong>のいずれかが一致する既存データは新規追加されず<strong>上書き修正</strong>されます。登録済みの写真・添付資料・お気に入り・固有チェック項目はそのまま保持されます。</p>
+          <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i>IDが空白でも自動で採番・照合します</p>
+          <p><strong>ID・事業所番号・事業所名</strong>のいずれかが一致する既存データは<strong>上書き修正</strong>され、一致しない新規データ（ID欄が空白の行）には<strong>新しいIDが自動付与</strong>されます。</p>
         </div>
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">1. 取り込み先のサービス種別を選択 <span class="text-rose-500">*</span></label>
           <select id="csvTargetService" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
-          <p class="text-[11px] text-slate-500 mt-1">※エクスポートしたCSVに「サービス種別ID」列が含まれている場合は、各行のサービス種別が優先されます。</p>
+          <p class="text-[11px] text-slate-500 mt-1">※CSVに「サービス種別ID」列がある場合は、各行のサービス種別が優先されます。</p>
         </div>
 
         <div>
@@ -159,6 +159,11 @@
           await syncFromCloud(false);
         }
       });
+
+      function generateAutoId(idx = 0) {
+        const rand = Math.random().toString(36).slice(2, 6);
+        return `fac_${Date.now()}_${idx}_${rand}`;
+      }
 
       function loadLocalCache() {
         try {
@@ -306,7 +311,6 @@
         infoEl.textContent = `出力対象件数: ${list.length} 件`;
       }
 
-      // CSVセルエスケープ
       function toCsvCell(val) {
         const s = val == null ? "" : String(val);
         if (/[",\r\n]/.test(s)) {
@@ -315,7 +319,6 @@
         return s;
       }
 
-      // CSVエクスポート実行（BOM付きUTF-8でExcel文字化け防止）
       function executeCsvExport() {
         const target = document.getElementById("exportTargetService").value;
         const list = target === "ALL"
@@ -393,7 +396,6 @@
         showToast(`${list.length}件のCSVを出力しました`);
       }
 
-      // 照合用の文字列正規化（全角英数→半角、空白除去、小文字化）
       function normalizeMatchKey(str) {
         return String(str || "")
           .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
@@ -402,7 +404,6 @@
           .trim();
       }
 
-      // 既存データの中から同一事業所（ID一致 → 事業所番号一致 → 事業所名一致）を検索
       function findExistingFacilityIndex(serviceId, rawId, code, name) {
         const cleanId = String(rawId || "").trim();
         if (cleanId) {
@@ -432,7 +433,6 @@
         return -1;
       }
 
-      // RFC4180準拠CSVパーサー
       function parseCsvText(text) {
         const rows = [];
         let curRow = [];
@@ -473,7 +473,6 @@
         return rows;
       }
 
-      // 文字コード自動判定（UTF-8 / Shift-JIS）でCSV読み込み
       function readCsvFileAutoEncoding(file) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -574,7 +573,7 @@
           <div class="font-bold text-slate-800">読み込み対象: ${parsedCsvRows.length} 件</div>
           <div class="flex flex-wrap gap-3 pt-1">
             <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">既存データの上書き修正: ${updateCount} 件</span>
-            <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-bold">新規追加: ${insertCount} 件</span>
+            <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-bold">新規追加（ID自動付与）: ${insertCount} 件</span>
           </div>
         `;
         previewBox.classList.remove("hidden");
@@ -620,10 +619,11 @@
           const existingIdx = findExistingFacilityIndex(serviceId, rawId, code, name);
 
           if (existingIdx !== -1) {
-            // 既存データを上書き修正（写真・添付資料・お気に入り・固有項目・IDは保持）
+            // 既存データを上書き修正（既存ID・写真・添付資料・お気に入り・固有項目はそのまま保持）
             const prev = allFacilities[existingIdx];
             allFacilities[existingIdx] = {
               ...prev,
+              id: prev.id || rawId || generateAutoId(idx),
               serviceType: serviceId,
               name,
               corp: corp !== "" ? corp : (prev.corp || ""),
@@ -644,9 +644,9 @@
             };
             updatedCount++;
           } else {
-            // 新規追加
+            // 新規追加（IDが空白の場合は自動付与）
             allFacilities.unshift({
-              id: rawId || `fac_${Date.now()}_${idx}`,
+              id: rawId || generateAutoId(idx),
               serviceType: serviceId,
               name,
               corp,
@@ -687,7 +687,6 @@
       function bindEvents() {
         document.getElementById("syncBtn").onclick = () => syncFromCloud(true);
 
-        // エクスポートモーダル制御
         document.getElementById("openExportModalBtn").onclick = () => {
           updateExportCountInfo();
           document.getElementById("exportModal").classList.remove("hidden");
@@ -701,7 +700,6 @@
         document.getElementById("exportTargetService").onchange = updateExportCountInfo;
         document.getElementById("executeCsvExportBtn").onclick = executeCsvExport;
 
-        // インポートモーダル制御
         document.getElementById("openCsvModalBtn").onclick = () => {
           document.getElementById("csvModal").classList.remove("hidden");
         };
@@ -715,7 +713,6 @@
         document.getElementById("csvTargetService").onchange = updateCsvPreviewSummary;
         document.getElementById("executeCsvImportBtn").onclick = executeCsvImport;
 
-        // 全サービス横断検索
         const searchInput = document.getElementById("globalSearchInput");
         const clearBtn = document.getElementById("clearGlobalSearchBtn");
         const resultsBox = document.getElementById("globalSearchResults");
