@@ -3,128 +3,184 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | 通所リハビリ（デイケア） 専用検索・管理</title>
+  <title>通所リハビリ（デイケア） | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
   <script>
     window.PAGE_SCHEMA = {
       serviceId: "tsusho_rehab",
       filterGroups: [
         {
-          key: "dayType",
-          label: "デイサービス・利用区分",
+          key: "serviceStyle",
+          label: "提供形態・運営母体",
           mode: "OR",
           options: [
-            "短時間型（1〜2時間）",
-            "半日型（3〜4時間）",
-            "1日型（6〜7時間以上）",
-            "短時間利用の受け入れ",
-            "短時間利用（入浴）"
+            "1〜2時間（短時間・リハ特化型）",
+            "3〜4時間（半日型）",
+            "6〜7時間以上（1日型・入浴食事あり）",
+            "病院・診療所併設",
+            "介護老人保健施設（老健）併設"
           ]
         },
         {
-          key: "capacityBand",
-          label: "利用定員",
+          key: "capacityRange",
+          label: "利用定員（規模目安）",
           mode: "OR",
-          options: ["18人以下", "19〜30人", "31人以上"]
+          options: [
+            "20名以下",
+            "21〜40名",
+            "41名以上"
+          ]
         },
         {
-          key: "bathType",
-          label: "入浴設備",
+          key: "bathEquipment",
+          label: "浴室設備",
           mode: "OR",
-          options: ["個浴", "大浴場", "リフト浴", "機械浴", "特殊浴槽"]
+          options: [
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
+          ]
         },
         {
-          key: "support",
-          label: "受入・営業条件・専門職",
+          key: "rehabStaffAndProgram",
+          label: "専門職配置・リハビリ加算",
           mode: "AND",
           options: [
-            "理学療法士(PT)",
-            "作業療法士(OT)",
-            "言語聴覚士(ST)",
-            "看護師常駐",
-            "土曜営業",
-            "日曜・祝日営業",
-            "時間延長・早朝預かり",
-            "お泊りデイ",
-            "在宅酸素受入可",
-            "胃ろう・バルーン受入可",
-            "短時間個別リハ加算"
+            "理学療法士（PT）配置",
+            "作業療法士（OT）配置",
+            "言語聴覚士（ST）配置",
+            "看護師配置",
+            "短期集中個別リハビリ実施",
+            "認知症短期集中リハビリ実施",
+            "リハビリテーションマネジメント加算",
+            "入浴介助加算あり",
+            "土日祝営業"
+          ]
+        },
+        {
+          key: "medicalSupport",
+          label: "対応可能な医療処置",
+          mode: "AND",
+          options: [
+            "胃ろう・経管栄養",
+            "たん吸引",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）処置"
           ]
         }
       ],
       formFields: [
         {
-          key: "dayType",
-          label: "デイサービス・利用区分",
+          key: "serviceStyle",
+          label: "提供形態・運営母体",
           type: "checkboxes",
           options: [
-            "短時間型（1〜2時間）",
-            "半日型（3〜4時間）",
-            "1日型（6〜7時間以上）",
-            "短時間利用の受け入れ",
-            "短時間利用（入浴）"
+            "1〜2時間（短時間・リハ特化型）",
+            "3〜4時間（半日型）",
+            "6〜7時間以上（1日型・入浴食事あり）",
+            "病院・診療所併設",
+            "介護老人保健施設（老健）併設"
           ]
         },
         {
-          key: "capacityBand",
-          label: "利用定員（区分）",
-          type: "select",
-          options: ["18人以下", "19〜30人", "31人以上"]
+          key: "capacityRange",
+          label: "利用定員区分（絞り込み用）",
+          type: "checkboxes",
+          options: [
+            "20名以下",
+            "21〜40名",
+            "41名以上"
+          ]
         },
         {
           key: "capacityDetail",
-          label: "利用定員・食事代目安（自由記入）",
-          shortLabel: "定員・食費",
+          label: "利用定員（具体的な人数）",
+          shortLabel: "利用定員",
           type: "text",
-          placeholder: "例：定員40名 / 昼食代 600円"
+          placeholder: "例：1日40名（短時間枠 午前10名・午後10名）"
         },
         {
-          key: "bathType",
-          label: "入浴設備（区分）",
-          type: "checkboxes",
-          options: ["個浴", "大浴場", "リフト浴", "機械浴", "特殊浴槽"]
-        },
-        {
-          key: "bathDetail",
-          label: "入浴設備の詳細・特徴（自由記入）",
-          shortLabel: "入浴詳細",
+          key: "mealFee",
+          label: "食事代（1食あたり・おやつ代等）",
+          shortLabel: "食事代",
           type: "text",
-          placeholder: "例：一般大浴場・リフト浴2台（入浴なし短時間枠も可）"
+          placeholder: "例：昼食680円（嚥下調整食・治療食対応可 / 短時間利用は食事なし）"
         },
         {
-          key: "support",
-          label: "受入・営業条件・専門職",
+          key: "bathEquipment",
+          label: "浴室設備",
           type: "checkboxes",
           options: [
-            "理学療法士(PT)",
-            "作業療法士(OT)",
-            "言語聴覚士(ST)",
-            "看護師常駐",
-            "土曜営業",
-            "日曜・祝日営業",
-            "時間延長・早朝預かり",
-            "お泊りデイ",
-            "在宅酸素受入可",
-            "胃ろう・バルーン受入可",
-            "短時間個別リハ加算"
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
           ]
         },
         {
-          key: "staffDetail",
-          label: "専門職人数・特徴（自由記入）",
-          shortLabel: "専門職体制",
+          key: "bathNote",
+          label: "浴室設備・入浴対応 備考",
+          shortLabel: "浴室備考",
           type: "text",
-          placeholder: "例：PT3名・OT2名・ST1名・看護師2名常駐"
+          placeholder: "例：リフト浴・寝台浴完備、リハビリスタッフによる自宅浴室想定の動作練習可"
+        },
+        {
+          key: "rehabStaffAndProgram",
+          label: "専門職配置・リハビリ加算",
+          type: "checkboxes",
+          options: [
+            "理学療法士（PT）配置",
+            "作業療法士（OT）配置",
+            "言語聴覚士（ST）配置",
+            "看護師配置",
+            "短期集中個別リハビリ実施",
+            "認知症短期集中リハビリ実施",
+            "リハビリテーションマネジメント加算",
+            "入浴介助加算あり",
+            "土日祝営業"
+          ]
+        },
+        {
+          key: "medicalSupport",
+          label: "対応可能な医療処置",
+          type: "checkboxes",
+          options: [
+            "胃ろう・経管栄養",
+            "たん吸引",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）処置"
+          ]
+        },
+        {
+          key: "staffingNote",
+          label: "専門職・職員体制（補足）",
+          shortLabel: "職員体制",
+          type: "text",
+          placeholder: "例：PT3名・OT2名・ST1名（火・木勤務）、看護師常勤2名"
+        },
+        {
+          key: "vacancyNote",
+          label: "曜日別の空き状況目安",
+          shortLabel: "空き状況",
+          type: "text",
+          placeholder: "例：火・水・金の午後枠は空きあり"
         }
       ]
     };
   </script>
-  <script src="service_engine.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
 </body>
 </html>
