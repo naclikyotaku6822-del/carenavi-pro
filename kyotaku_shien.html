@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | 居宅介護支援・居宅療養管理指導 専用検索・管理</title>
+  <title>ケアナビ Pro | 居宅介護支援事業所 専用検索・管理</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script src="config.js"></script>
@@ -12,15 +12,15 @@
     window.PAGE_SCHEMA = {
       serviceId: "kyotaku_shien",
       filterGroups: [
-        { key: "officeCategory", label: "事業所・機関区分", mode: "OR", options: ["居宅介護支援事業所", "訪問診療・往診クリニック", "訪問歯科", "在宅対応薬局", "管理栄養士・歯科衛生士指導"] },
-        { key: "kyotakuGrade", label: "特定事業所加算・体制", mode: "OR", options: ["特定事業所加算Ⅰ", "特定事業所加算Ⅱ", "特定事業所加算Ⅲ", "特定事業所加算A", "24時間連絡体制", "ターミナルケア実績豊富"] },
-        { key: "acceptStatus", label: "新規受入状況", mode: "OR", options: ["新規受入可能", "要相談（困難ケース可）", "現在満床・待機"] }
+        { key: "kyotakuGrade", label: "特定事業所加算・体制", mode: "OR", options: ["特定事業所加算Ⅰ", "特定事業所加算Ⅱ", "特定事業所加算Ⅲ", "特定事業所加算A", "主任ケアマネ在籍", "24時間連絡体制", "医療機関併設"] },
+        { key: "acceptStatus", label: "新規ケース受入状況", mode: "OR", options: ["新規受入可能", "困難ケース・看取り相談可", "現在満床・待機"] },
+        { key: "specialty", label: "得意領域・実績", mode: "AND", options: ["ターミナル・医療依存度高", "認知症・独居支援", "精神疾患・生活保護支援", "障害福祉サービス併用（共生・相談支援連携）"] }
       ],
       formFields: [
-        { key: "officeCategory", label: "事業所・機関区分", type: "select", options: ["居宅介護支援事業所", "訪問診療・往診クリニック", "訪問歯科", "在宅対応薬局", "管理栄養士・歯科衛生士指導"] },
-        { key: "kyotakuGrade", label: "特定事業所加算・体制", type: "checkboxes", options: ["特定事業所加算Ⅰ", "特定事業所加算Ⅱ", "特定事業所加算Ⅲ", "特定事業所加算A", "24時間連絡体制", "ターミナルケア実績豊富"] },
-        { key: "acceptStatus", label: "新規受入状況", type: "select", options: ["新規受入可能", "要相談（困難ケース可）", "現在満床・待機"] },
-        { key: "cmCount", label: "ケアマネ人数・専門科目・対応薬局特徴", shortLabel: "体制・特徴", type: "text", placeholder: "例：主任ケアマネ3名・計6名在籍 / 麻薬・無菌調剤対応可" }
+        { key: "kyotakuGrade", label: "特定事業所加算・体制", type: "checkboxes", options: ["特定事業所加算Ⅰ", "特定事業所加算Ⅱ", "特定事業所加算Ⅲ", "特定事業所加算A", "主任ケアマネ在籍", "24時間連絡体制", "医療機関併設"] },
+        { key: "acceptStatus", label: "新規ケース受入状況", type: "select", options: ["新規受入可能", "困難ケース・看取り相談可", "現在満床・待機"] },
+        { key: "specialty", label: "得意領域・実績", type: "checkboxes", options: ["ターミナル・医療依存度高", "認知症・独居支援", "精神疾患・生活保護支援", "障害福祉サービス併用（共生・相談支援連携）"] },
+        { key: "cmCount", label: "ケアマネ在籍人数・担当可能件数目安", shortLabel: "職員体制", type: "text", placeholder: "例：主任ケアマネ2名・計5名在籍（女性4名・男性1名）" }
       ]
     };
   </script>
