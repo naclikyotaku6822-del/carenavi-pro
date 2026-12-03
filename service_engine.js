@@ -154,6 +154,7 @@
             <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
               <i class="fa-solid fa-filter ${major.colorText}"></i>
               <span>${escapeHtml(sub.name)} 専用絞り込み</span>
+              <span class="text-[10px] font-normal text-slate-400">（複数選択可）</span>
             </div>
             <button type="button" id="resetFilterBtn" class="text-xs text-slate-500 hover:text-rose-600 font-medium">条件クリア</button>
           </div>
@@ -175,11 +176,11 @@
 
           <div id="customFiltersContainer" class="space-y-4"></div>
 
-          <!-- 主担当エリア絞り込み（OR検索） -->
+          <!-- 主担当エリア絞り込み（複数選択可・OR検索） -->
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
             <label class="text-xs font-bold text-slate-800 flex items-center justify-between">
               <span class="flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot ${major.colorText}"></i><span>主担当エリア</span></span>
-              <span class="text-[10px] text-slate-400">いずれか一致</span>
+              <span class="text-[10px] text-slate-400">複数選択可（いずれか一致）</span>
             </label>
             <div id="mainAreaFilters" class="grid grid-cols-2 gap-1.5"></div>
           </div>
@@ -296,19 +297,49 @@
     document.getElementById("facilityForm").onsubmit = saveFacility;
   }
 
+  function updateCustomChipUI(groupKey) {
+    const selectedList = filterState.customFilters[groupKey] || [];
+    const countBadge = document.getElementById(`fcount_${groupKey}`);
+    const clearLink = document.getElementById(`fclear_${groupKey}`);
+    if (countBadge) {
+      countBadge.textContent = selectedList.length > 0 ? `${selectedList.length}件選択中` : "";
+      countBadge.classList.toggle("hidden", selectedList.length === 0);
+    }
+    if (clearLink) {
+      clearLink.classList.toggle("hidden", selectedList.length === 0);
+    }
+    document.querySelectorAll(`.custom-chip[data-fkey="${CSS.escape(groupKey)}"]`).forEach(btn => {
+      const sel = selectedList.includes(btn.dataset.fval);
+      btn.setAttribute("aria-pressed", sel ? "true" : "false");
+      btn.classList.toggle("bg-teal-600", sel);
+      btn.classList.toggle("text-white", sel);
+      btn.classList.toggle("border-teal-600", sel);
+      btn.classList.toggle("shadow-2xs", sel);
+      btn.classList.toggle("bg-white", !sel);
+      btn.classList.toggle("text-slate-700", !sel);
+      const checkIcon = btn.querySelector(".chip-check");
+      if (checkIcon) checkIcon.classList.toggle("hidden", !sel);
+    });
+  }
+
   function initSidebarFilters(schema) {
     const customContainer = document.getElementById("customFiltersContainer");
     customContainer.innerHTML = (schema.filterGroups || []).map(group => `
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-        <label class="text-xs font-bold text-slate-800 flex items-center justify-between">
-          <span>${escapeHtml(group.label)}</span>
-          <span class="text-[10px] text-slate-400">${group.mode === 'AND' ? 'すべて一致' : 'いずれか一致'}</span>
-        </label>
+        <div class="flex items-center justify-between gap-1">
+          <label class="text-xs font-bold text-slate-800">${escapeHtml(group.label)}</label>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="fcount_${escapeHtml(group.key)}" class="hidden px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold"></span>
+            <button type="button" id="fclear_${escapeHtml(group.key)}" data-clear-key="${escapeHtml(group.key)}" class="hidden text-[10px] text-rose-600 hover:underline font-bold">解除</button>
+            <span class="text-[10px] text-slate-400">${group.mode === 'AND' ? '複数・すべて一致' : '複数・いずれか一致'}</span>
+          </div>
+        </div>
         <div class="flex flex-wrap gap-1.5">
           ${group.options.map(opt => `
-            <button type="button" data-fkey="${escapeHtml(group.key)}" data-fval="${escapeHtml(opt)}"
-              class="custom-chip px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-teal-50 transition">
-              ${escapeHtml(opt)}
+            <button type="button" aria-pressed="false" data-fkey="${escapeHtml(group.key)}" data-fval="${escapeHtml(opt)}"
+              class="custom-chip px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-teal-50 transition inline-flex items-center gap-1">
+              <i class="chip-check hidden fa-solid fa-check text-[10px]"></i>
+              <span>${escapeHtml(opt)}</span>
             </button>
           `).join("")}
         </div>
@@ -321,23 +352,29 @@
         const v = btn.dataset.fval;
         if (!filterState.customFilters[k]) filterState.customFilters[k] = [];
         const idx = filterState.customFilters[k].indexOf(v);
-        const sel = idx === -1;
-        if (sel) filterState.customFilters[k].push(v); else filterState.customFilters[k].splice(idx, 1);
-        btn.classList.toggle("bg-teal-600", sel);
-        btn.classList.toggle("text-white", sel);
-        btn.classList.toggle("border-teal-600", sel);
-        btn.classList.toggle("bg-white", !sel);
-        btn.classList.toggle("text-slate-700", !sel);
+        if (idx === -1) filterState.customFilters[k].push(v);
+        else filterState.customFilters[k].splice(idx, 1);
+        updateCustomChipUI(k);
         applyFilters();
       };
     });
 
-    // 主担当エリアチップ初期化
+    customContainer.querySelectorAll("[data-clear-key]").forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.clearKey;
+        filterState.customFilters[k] = [];
+        updateCustomChipUI(k);
+        applyFilters();
+      };
+    });
+
+    // 主担当エリアチップ初期化（複数選択可）
     const areaBox = document.getElementById("mainAreaFilters");
     areaBox.innerHTML = CFG.AREAS.slice(0, 19).map(a => `
-      <button type="button" data-area="${escapeHtml(a)}"
-        class="main-area-chip px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 truncate">
-        ${escapeHtml(a)}
+      <button type="button" aria-pressed="false" data-area="${escapeHtml(a)}"
+        class="main-area-chip px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 truncate inline-flex items-center justify-center gap-1">
+        <i class="area-check hidden fa-solid fa-check text-[10px]"></i>
+        <span class="truncate">${escapeHtml(a)}</span>
       </button>
     `).join("");
 
@@ -347,11 +384,14 @@
         const idx = filterState.mainAreas.indexOf(a);
         const sel = idx === -1;
         if (sel) filterState.mainAreas.push(a); else filterState.mainAreas.splice(idx, 1);
+        btn.setAttribute("aria-pressed", sel ? "true" : "false");
         btn.classList.toggle("bg-teal-600", sel);
         btn.classList.toggle("text-white", sel);
         btn.classList.toggle("border-teal-600", sel);
         btn.classList.toggle("bg-white", !sel);
         btn.classList.toggle("text-slate-700", !sel);
+        const chk = btn.querySelector(".area-check");
+        if (chk) chk.classList.toggle("hidden", !sel);
         applyFilters();
       };
     });
@@ -405,7 +445,7 @@
     const filtered = baseList.filter(item => {
       if (filterState.favoriteOnly && !item.favorite) return false;
 
-      // 主担当エリア絞り込み（OR検索）
+      // 主担当エリア絞り込み（複数選択可・OR検索）
       if (filterState.mainAreas.length > 0 && !filterState.mainAreas.includes(item.area)) {
         return false;
       }
@@ -541,7 +581,7 @@
       const customData = item.customData || {};
       (schema.formFields || []).forEach(field => {
         if (field.type === "checkboxes") {
-          const vals = Array.isArray(customData[field.key]) ? customData[field.key] : [];
+          const vals = Array.isArray(customData[field.key]) ? customData[field.key] : (customData[field.key] ? [customData[field.key]] : []);
           document.querySelectorAll(`input[data-custom-field="${field.key}"]`).forEach(c => c.checked = vals.includes(c.value));
         } else {
           const el = document.querySelector(`[data-custom-input="${field.key}"]`);
@@ -613,9 +653,13 @@
     filterState = { keyword: "", favoriteOnly: false, mainAreas: [], customFilters: {} };
     document.getElementById("searchInput").value = "";
     document.getElementById("favoriteOnlyToggle").checked = false;
-    document.querySelectorAll(".custom-chip, .main-area-chip").forEach(b => {
+    (window.PAGE_SCHEMA.filterGroups || []).forEach(g => updateCustomChipUI(g.key));
+    document.querySelectorAll(".main-area-chip").forEach(b => {
+      b.setAttribute("aria-pressed", "false");
       b.classList.remove("bg-teal-600", "text-white", "border-teal-600");
       b.classList.add("bg-white", "text-slate-700");
+      const chk = b.querySelector(".area-check");
+      if (chk) chk.classList.add("hidden");
     });
     if (typeof window.resetDriveTimeFilter === "function") window.resetDriveTimeFilter();
     applyFilters();
