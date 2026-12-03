@@ -22,6 +22,12 @@
     title: ""
   };
 
+  // 施設系サービスかどうかを判定（特養・老健・有料・GH・ケアハウス等）
+  function isFacilityMajorCategory(serviceId) {
+    const resolved = CFG.resolveService(serviceId);
+    return resolved && resolved.major && resolved.major.id === "shisetsu";
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
     const schema = window.PAGE_SCHEMA;
     if (!schema) return;
@@ -129,6 +135,7 @@
     const resolved = CFG.resolveService(schema.serviceId);
     const major = resolved.major;
     const sub = resolved.sub;
+    const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
 
     const siblingTabs = major.services.map(s => {
       const active = s.id === sub.id;
@@ -276,17 +283,19 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">所在地（住所 ※入力すると主担当エリアの地域包括を自動判定します）</label>
                 <input type="text" id="formAddress" placeholder="例：長崎市〇〇町1-2-3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
               </div>
-              <div>
+              <div class="${hideHoursAndHolidays ? 'sm:col-span-2' : ''}">
                 <div class="flex items-center justify-between mb-1">
                   <label class="block text-xs font-bold text-slate-700">主担当エリア（地域包括）</label>
                   <span id="autoAreaBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">住所から自動判定</span>
                 </div>
                 <select id="formArea" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
               </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">営業時間</label>
-                <input type="text" id="formHours" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-              </div>
+              ${hideHoursAndHolidays ? "" : `
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">営業時間</label>
+                  <input type="text" id="formHours" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+                </div>
+              `}
               <div class="sm:col-span-2">
                 <label class="block text-xs font-bold text-slate-700 mb-1">対応エリア（記述）</label>
                 <input type="text" id="formAreaText" placeholder="例：長崎市全域（外海・琴海除く）、長与町・時津町" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
@@ -295,10 +304,12 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">ホームページアドレス（URL）</label>
                 <input type="url" id="formHomepage" placeholder="https://example.jp/" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono" />
               </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">定休日</label>
-                <input type="text" id="formHolidays" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-              </div>
+              ${hideHoursAndHolidays ? "" : `
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">定休日</label>
+                  <input type="text" id="formHolidays" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+                </div>
+              `}
             </div>
 
             <div id="customFormFieldsContainer" class="space-y-4 pt-2 border-t border-slate-200"></div>
@@ -927,6 +938,7 @@
 
   function renderCard(item, schema) {
     const resolved = CFG.resolveService(schema.serviceId);
+    const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const customData = item.customData || {};
     const badges = [];
     (schema.formFields || []).forEach(f => {
@@ -978,7 +990,7 @@
               <div class="text-slate-600">窓口: ${escapeHtml(item.contact || "未設定")}</div>
               <div class="sm:col-span-2 text-slate-600 truncate"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.address || "住所未登録")}</div>
               ${item.areaText ? `<div class="sm:col-span-2 text-slate-600">対応エリア: ${escapeHtml(item.areaText)}</div>` : ""}
-              ${item.hours ? `<div class="sm:col-span-2 text-slate-600">営業: ${escapeHtml(item.hours)}</div>` : ""}
+              ${!hideHoursAndHolidays && item.hours ? `<div class="sm:col-span-2 text-slate-600">営業: ${escapeHtml(item.hours)}</div>` : ""}
             </div>
 
             ${badges.length ? `<div class="flex flex-wrap gap-1 mb-3">${badges.map(b => `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-teal-50 text-teal-800 border border-teal-200">${escapeHtml(b)}</span>`).join("")}</div>` : ""}
@@ -1023,6 +1035,9 @@
     const autoBadge = document.getElementById("autoAreaBadge");
     if (autoBadge) autoBadge.classList.add("hidden");
 
+    const hoursEl = document.getElementById("formHours");
+    const holidaysEl = document.getElementById("formHolidays");
+
     if (editId) {
       const item = allFacilities.find(f => f.id === editId);
       if (!item) return;
@@ -1053,8 +1068,8 @@
 
       document.getElementById("formAreaText").value = item.areaText || (Array.isArray(item.areas) && item.areas.length > 1 ? item.areas.join("、") : "");
       document.getElementById("formHomepage").value = item.homepage || "";
-      document.getElementById("formHours").value = item.hours || "";
-      document.getElementById("formHolidays").value = item.holidays || "";
+      if (hoursEl) hoursEl.value = item.hours || "";
+      if (holidaysEl) holidaysEl.value = item.holidays || "";
       document.getElementById("formMemo").value = item.memo || "";
 
       draftPhotos = normalizePhotos(item).map(p => ({ ...p }));
@@ -1083,6 +1098,7 @@
   async function saveFacility(e) {
     e.preventDefault();
     const schema = window.PAGE_SCHEMA;
+    const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const id = document.getElementById("formId").value;
     const addrVal = document.getElementById("formAddress").value.trim();
     let mainArea = document.getElementById("formArea").value;
@@ -1093,6 +1109,8 @@
     }
 
     const areaText = document.getElementById("formAreaText").value.trim();
+    const hoursEl = document.getElementById("formHours");
+    const holidaysEl = document.getElementById("formHolidays");
 
     const customData = {};
     (schema.formFields || []).forEach(field => {
@@ -1119,8 +1137,8 @@
       areaText: areaText,
       homepage: document.getElementById("formHomepage").value.trim(),
       address: addrVal,
-      hours: document.getElementById("formHours").value.trim(),
-      holidays: document.getElementById("formHolidays").value.trim(),
+      hours: hideHoursAndHolidays ? "" : (hoursEl ? hoursEl.value.trim() : ""),
+      holidays: hideHoursAndHolidays ? "" : (holidaysEl ? holidaysEl.value.trim() : ""),
       memo: document.getElementById("formMemo").value.trim(),
       photos: draftPhotos,
       attachments: draftAttachments,
