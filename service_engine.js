@@ -14,6 +14,7 @@
   let draftPhotos = [];
   let draftAttachments = [];
   let isAreaManuallyOverridden = false;
+  let parsedCsvRows = [];
 
   const cardSlideIndex = {};
   let lightboxState = {
@@ -181,6 +182,357 @@
     }
   }
 
+  // =========================================================================
+  // サービス専用 CSV エクスポート＆上書き修正インポート
+  // =========================================================================
+  function toCsvCell(val) {
+    const s = val == null ? "" : String(val);
+    if (/[",\r\n]/.test(s)) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  }
+
+  function exportCurrentServiceCsv() {
+    const schema = window.PAGE_SCHEMA;
+    const resolved = CFG.resolveService(schema.serviceId);
+    const list = getServiceFacilities();
+
+    if (!list.length) {
+      showToast(`「${resolved.sub.name}」に出力する事業所データがありません`);
+      return;
+    }
+
+    const isFacility = isFacilityMajorCategory(schema.serviceId);
+    const headers = [
+      "ID",
+      "サービス種別ID",
+      "サービス種別名",
+      "事業所名",
+      "運営法人名",
+      "事業所番号",
+      "電話番号1",
+      "電話番号2",
+      "FAX番号",
+      "窓口担当者",
+      "所在地",
+      "主担当エリア",
+      "対応エリア",
+      "ホームページ",
+      "営業時間",
+      "定休日",
+      "メモ",
+      "更新日"
+    ];
+
+    const lines = [headers.map(toCsvCell).join(",")];
+    list.forEach(item => {
+      const row = [
+        item.id || "",
+        resolved.sub.id,
+        resolved.sub.name,
+        item.name || "",
+        item.corp || "",
+        item.code || "",
+        item.phone || "",
+        item.phone2 || "",
+        item.fax || "",
+        item.contact || "",
+        item.address || "",
+        normalizeItemArea(item) || "",
+        item.areaText || "",
+        item.homepage || "",
+        isFacility ? "" : (item.hours || ""),
+        isFacility ? "" : (item.holidays || ""),
+        item.memo || "",
+        item.updatedAt || ""
+      ];
+      lines.push(row.map(toCsvCell).join(","));
+    });
+
+    const csvString = "\uFEFF" + lines.join("\r\n");
+    const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ケアナビPro_${resolved.sub.name}_${dateStr}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    showToast(`「${resolved.sub.name}」${list.length}件のCSVを出力しました`);
+  }
+
+  function normalizeMatchKey(str) {
+    return String(str || "")
+      .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .replace(/[\s ・\-－‐―]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function findExistingFacilityIndex(serviceId, rawId, code, name) {
+    const cleanId = String(rawId || "").trim();
+    if (cleanId) {
+      const byId = allFacilities.findIndex(f => String(f.id || "").trim() === cleanId);
+      if (byId !== -1) return byId;
+    }
+
+    const normCode = normalizeMatchKey(code);
+    const normName = normalizeMatchKey(name);
+
+    if (normCode) {
+      const byCode = allFacilities.findIndex(f => {
+        const sameService = CFG.resolveService(f.serviceType).sub.id === serviceId;
+        return sameService && normalizeMatchKey(f.code) === normCode;
+      });
+      if (byCode !== -1) return byCode;
+    }
+
+    if (normName) {
+      const byName = allFacilities.findIndex(f => {
+        const sameService = CFG.resolveService(f.serviceType).sub.id === serviceId;
+        return sameService && normalizeMatchKey(f.name) === normName;
+      });
+      if (byName !== -1) return byName;
+    }
+
+    return -1;
+  }
+
+  function parseCsvText(text) {
+    const rows = [];
+    let curRow = [];
+    let curVal = "";
+    let inQuotes = false;
+    const src = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      const next = src[i + 1];
+      if (inQuotes) {
+        if (ch === '"' && next === '"') {
+          curVal += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          curVal += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ",") {
+          curRow.push(curVal.trim());
+          curVal = "";
+        } else if (ch === "\n") {
+          curRow.push(curVal.trim());
+          if (curRow.some(cell => cell !== "")) rows.push(curRow);
+          curRow = [];
+          curVal = "";
+        } else {
+          curVal += ch;
+        }
+      }
+    }
+    curRow.push(curVal.trim());
+    if (curRow.some(cell => cell !== "")) rows.push(curRow);
+    return rows;
+  }
+
+  function readCsvFileAutoEncoding(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const buf = e.target.result;
+        let text = new TextDecoder("utf-8").decode(buf);
+        if (text.includes("\uFFFD")) {
+          text = new TextDecoder("shift-jis").decode(buf);
+        }
+        resolve(text);
+      };
+      reader.onerror = reject;
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function pickColumn(rowObj, candidates) {
+    for (const key of candidates) {
+      if (rowObj[key] !== undefined && rowObj[key] !== "") {
+        return String(rowObj[key]).trim();
+      }
+    }
+    return "";
+  }
+
+  async function handleServiceCsvFileChange(e) {
+    const file = e.target.files && e.target.files[0];
+    const previewBox = document.getElementById("serviceCsvPreviewBox");
+    const execBtn = document.getElementById("executeServiceCsvImportBtn");
+    const serviceId = window.PAGE_SCHEMA.serviceId;
+    parsedCsvRows = [];
+
+    if (!file) {
+      previewBox.classList.add("hidden");
+      execBtn.disabled = true;
+      return;
+    }
+
+    try {
+      const text = await readCsvFileAutoEncoding(file);
+      const matrix = parseCsvText(text);
+      if (matrix.length < 2) {
+        showToast("CSVにデータ行がありません");
+        execBtn.disabled = true;
+        return;
+      }
+
+      const headers = matrix[0].map(h => h.replace(/\s+/g, ""));
+      const records = [];
+      for (let r = 1; r < matrix.length; r++) {
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = matrix[r][idx] || "";
+        });
+        const name = pickColumn(obj, ["事業所名", "名称", "施設名", "法人・事業所名", "name"]);
+        if (!name) continue;
+        records.push(obj);
+      }
+
+      parsedCsvRows = records;
+      if (!parsedCsvRows.length) {
+        previewBox.classList.add("hidden");
+        execBtn.disabled = true;
+        showToast("有効な事業所行が見つかりません");
+        return;
+      }
+
+      let updateCount = 0;
+      let insertCount = 0;
+      parsedCsvRows.forEach(obj => {
+        const rawId = pickColumn(obj, ["ID", "id"]);
+        const name = pickColumn(obj, ["事業所名", "名称", "施設名", "法人・事業所名", "name"]);
+        const code = pickColumn(obj, ["事業所番号", "介護保険事業所番号", "指定番号", "code"]);
+        if (findExistingFacilityIndex(serviceId, rawId, code, name) !== -1) updateCount++;
+        else insertCount++;
+      });
+
+      previewBox.innerHTML = `
+        <div class="font-bold text-slate-800">読み込み対象: ${parsedCsvRows.length} 件</div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">既存データの上書き修正: ${updateCount} 件</span>
+          <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-bold">新規追加: ${insertCount} 件</span>
+        </div>
+      `;
+      previewBox.classList.remove("hidden");
+      execBtn.disabled = false;
+    } catch (err) {
+      console.error(err);
+      showToast("CSVファイルの読み込みに失敗しました");
+      execBtn.disabled = true;
+    }
+  }
+
+  async function executeServiceCsvImport() {
+    if (!parsedCsvRows.length) return;
+    const serviceId = window.PAGE_SCHEMA.serviceId;
+    const isFacility = isFacilityMajorCategory(serviceId);
+    const today = new Date().toISOString().split("T")[0];
+
+    let updatedCount = 0;
+    let insertedCount = 0;
+
+    parsedCsvRows.forEach((obj, idx) => {
+      const rawId = pickColumn(obj, ["ID", "id"]);
+      const name = pickColumn(obj, ["事業所名", "名称", "施設名", "法人・事業所名", "name"]);
+      if (!name) return;
+
+      const corp = pickColumn(obj, ["運営法人名", "法人名", "運営法人", "corp"]);
+      const code = pickColumn(obj, ["事業所番号", "介護保険事業所番号", "指定番号", "code"]);
+      const phone = pickColumn(obj, ["電話番号1", "電話番号", "TEL", "TEL1", "電話", "phone"]);
+      const phone2 = pickColumn(obj, ["電話番号2", "直通電話", "携帯", "TEL2", "phone2"]);
+      const fax = pickColumn(obj, ["FAX番号", "FAX", "ファックス", "fax"]);
+      const contact = pickColumn(obj, ["窓口担当者", "担当者", "窓口", "contact"]);
+      const address = pickColumn(obj, ["所在地", "住所", "所在地（住所）", "address"]);
+      const rawArea = pickColumn(obj, ["主担当エリア", "地域包括", "担当包括", "エリア", "area"]);
+      const areaText = pickColumn(obj, ["対応エリア", "サービス提供地域", "実施地域", "areaText"]);
+      const homepage = pickColumn(obj, ["ホームページ", "ホームページアドレス", "URL", "HP", "homepage"]);
+      const hours = isFacility ? "" : pickColumn(obj, ["営業時間", "営業日・時間", "hours"]);
+      const holidays = isFacility ? "" : pickColumn(obj, ["定休日", "休業日", "holidays"]);
+      const memo = pickColumn(obj, ["メモ", "備考", "特記事項", "共有メモ", "memo"]);
+
+      let mainArea = CFG.normalizeAreaName(rawArea);
+      if (!mainArea && address && typeof CFG.detectHoukatsuByAddress === "function") {
+        mainArea = CFG.detectHoukatsuByAddress(address) || "他";
+      }
+
+      const existingIdx = findExistingFacilityIndex(serviceId, rawId, code, name);
+
+      if (existingIdx !== -1) {
+        const prev = allFacilities[existingIdx];
+        allFacilities[existingIdx] = {
+          ...prev,
+          serviceType: serviceId,
+          name,
+          corp: corp !== "" ? corp : (prev.corp || ""),
+          code: code !== "" ? code : (prev.code || ""),
+          phone: phone !== "" ? phone : (prev.phone || ""),
+          phone2: phone2 !== "" ? phone2 : (prev.phone2 || ""),
+          fax: fax !== "" ? fax : (prev.fax || ""),
+          contact: contact !== "" ? contact : (prev.contact || ""),
+          address: address !== "" ? address : (prev.address || ""),
+          area: mainArea || prev.area || "",
+          areas: (mainArea || prev.area) ? [mainArea || prev.area] : [],
+          areaText: areaText !== "" ? areaText : (prev.areaText || ""),
+          homepage: homepage !== "" ? homepage : (prev.homepage || ""),
+          hours: isFacility ? "" : (hours !== "" ? hours : (prev.hours || "")),
+          holidays: isFacility ? "" : (holidays !== "" ? holidays : (prev.holidays || "")),
+          memo: memo !== "" ? memo : (prev.memo || ""),
+          updatedAt: today
+        };
+        updatedCount++;
+      } else {
+        allFacilities.unshift({
+          id: rawId || `fac_${Date.now()}_${idx}`,
+          serviceType: serviceId,
+          name,
+          corp,
+          code,
+          phone,
+          phone2,
+          fax,
+          contact,
+          address,
+          area: mainArea,
+          areas: mainArea ? [mainArea] : [],
+          areaText,
+          homepage,
+          hours,
+          holidays,
+          memo,
+          photos: [],
+          attachments: [],
+          customData: {},
+          favorite: false,
+          updatedAt: today
+        });
+        insertedCount++;
+      }
+    });
+
+    document.getElementById("serviceCsvModal").classList.add("hidden");
+    document.getElementById("serviceCsvFileInput").value = "";
+    document.getElementById("serviceCsvPreviewBox").classList.add("hidden");
+    parsedCsvRows = [];
+
+    applyFilters();
+    await saveToCloud();
+    showToast(`CSV取込完了（修正: ${updatedCount}件 / 新規: ${insertedCount}件）`);
+  }
+
   function renderPageShell(schema) {
     const resolved = CFG.resolveService(schema.serviceId);
     const major = resolved.major;
@@ -213,12 +565,20 @@
           </div>
 
           <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button type="button" id="syncBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-1.5">
+            <button type="button" id="syncBtn" class="px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-1.5" title="クラウド同期">
               <i id="syncStatusIcon" class="fa-solid fa-cloud text-slate-400"></i>
-              <span id="syncStatusText" class="hidden md:inline">確認中...</span>
+              <span id="syncStatusText" class="hidden xl:inline">確認中...</span>
+            </button>
+            <button type="button" id="serviceCsvExportBtn" class="px-2.5 py-1.5 sm:py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1" title="${escapeHtml(sub.name)}のCSV出力">
+              <i class="fa-solid fa-file-export text-teal-600"></i>
+              <span class="hidden sm:inline">CSV出力</span>
+            </button>
+            <button type="button" id="openServiceCsvModalBtn" class="px-2.5 py-1.5 sm:py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1" title="${escapeHtml(sub.name)}のCSV取込・上書き修正">
+              <i class="fa-solid fa-file-import text-teal-600"></i>
+              <span class="hidden sm:inline">CSV取込</span>
             </button>
             <button type="button" id="openNewBtn" class="px-3 sm:px-3.5 py-2 rounded-lg ${major.badgeBg} hover:opacity-90 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs">
-              <i class="fa-solid fa-plus"></i><span class="hidden sm:inline">${escapeHtml(sub.name)}を新規登録</span><span class="sm:hidden">新規登録</span>
+              <i class="fa-solid fa-plus"></i><span class="hidden md:inline">${escapeHtml(sub.name)}を新規登録</span><span class="md:hidden">新規登録</span>
             </button>
           </div>
         </div>
@@ -345,6 +705,40 @@
             <p class="text-xs text-slate-500 mb-4">絞り込みを解除するか、新規登録ボタンから追加してください。</p>
           </div>
         </main>
+      </div>
+
+      <!-- サービス専用 CSV取込・上書き修正モーダル -->
+      <div id="serviceCsvModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-file-import text-teal-600"></i>
+              <span>${escapeHtml(sub.name)} CSV取込・上書き修正</span>
+            </h2>
+            <button type="button" id="closeServiceCsvModalBtn" class="p-1.5 text-slate-400 hover:text-slate-700">
+              <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+          </div>
+          <div class="p-5 space-y-4 text-sm">
+            <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 text-xs text-teal-900 space-y-1">
+              <p class="font-bold">「${escapeHtml(sub.name)}」のデータとして取り込みます</p>
+              <p>CSV出力したファイルをExcelで修正・行追加して読み込むと、<strong>ID・事業所番号・事業所名</strong>が一致する既存データは自動で<strong>上書き修正</strong>されます（写真・添付資料・お気に入り・固有チェック項目は保持されます）。</p>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">CSVファイルを選択（UTF-8 / Shift-JIS 自動判別）</label>
+              <input type="file" id="serviceCsvFileInput" accept=".csv,text/csv"
+                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-teal-600 file:text-white file:font-bold" />
+            </div>
+            <div id="serviceCsvPreviewBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1"></div>
+            <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
+              <button type="button" id="cancelServiceCsvModalBtn" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">キャンセル</button>
+              <button type="button" id="executeServiceCsvImportBtn" disabled
+                class="px-5 py-2 rounded-lg ${major.badgeBg} disabled:bg-slate-300 text-white text-sm font-bold">
+                取り込み・上書き修正を実行
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- 新規登録・編集モーダル -->
@@ -495,6 +889,20 @@
     document.getElementById("closeFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
     document.getElementById("cancelFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
 
+    // サービス専用CSV出力・取込制御
+    document.getElementById("serviceCsvExportBtn").onclick = exportCurrentServiceCsv;
+    document.getElementById("openServiceCsvModalBtn").onclick = () => {
+      document.getElementById("serviceCsvModal").classList.remove("hidden");
+    };
+    document.getElementById("closeServiceCsvModalBtn").onclick = () => {
+      document.getElementById("serviceCsvModal").classList.add("hidden");
+    };
+    document.getElementById("cancelServiceCsvModalBtn").onclick = () => {
+      document.getElementById("serviceCsvModal").classList.add("hidden");
+    };
+    document.getElementById("serviceCsvFileInput").onchange = handleServiceCsvFileChange;
+    document.getElementById("executeServiceCsvImportBtn").onclick = executeServiceCsvImport;
+
     // スマホ絞り込みドロワー制御
     document.getElementById("openMobileFilterBtn").onclick = openMobileFilterDrawer;
     document.getElementById("closeMobileFilterBtn").onclick = closeMobileFilterDrawer;
@@ -590,6 +998,7 @@
       if (e.key === "Escape") {
         closeMobileFilterDrawer();
         closePhotoLightbox();
+        document.getElementById("serviceCsvModal").classList.add("hidden");
         return;
       }
       const lb = document.getElementById("photoLightbox");
@@ -1379,7 +1788,7 @@
     el.className = "bg-teal-800 text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium";
     el.textContent = msg;
     document.getElementById("toastContainer").appendChild(el);
-    setTimeout(() => el.remove(), 2500);
+    setTimeout(() => el.remove(), 3000);
   }
 
   function escapeHtml(s) {
