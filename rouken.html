@@ -3,31 +3,157 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | 介護老人保健施設（老健） 専用検索・管理</title>
+  <title>介護老人保健施設（老健） | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
   <script>
     window.PAGE_SCHEMA = {
       serviceId: "rouken",
       filterGroups: [
-        { key: "roukenRank", label: "施設類型・在宅復帰機能", mode: "OR", options: ["超強化型", "在宅強化型", "加算型", "基本型", "短期集中リハ・認知症短期集中リハ実施"] },
-        { key: "roomType", label: "居室タイプ・併設", mode: "OR", options: ["ユニット型個室", "従来型個室", "多床室", "ショートステイ受入可", "通所リハ併設"] },
-        { key: "medicalCares", label: "受入可能な医療処置（AND検索）", mode: "AND", options: ["胃ろう・経管栄養", "在宅酸素療法", "インスリン注射", "たん吸引", "尿道カテーテル", "ストーマ", "褥瘡処置", "看取り対応"] }
+        {
+          key: "facilityCategory",
+          label: "施設区分・居室タイプ",
+          mode: "OR",
+          options: [
+            "超強化型老健",
+            "在宅強化型老健",
+            "加算型老健",
+            "基本型老健",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室"
+          ]
+        },
+        {
+          key: "bathEquipment",
+          label: "浴室設備",
+          mode: "OR",
+          options: [
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
+          ]
+        },
+        {
+          key: "medicalSupport",
+          label: "対応可能な医療処置",
+          mode: "AND",
+          options: [
+            "胃ろう・経管栄養",
+            "たん吸引",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）処置",
+            "点滴・所定疾患施設療養費対応"
+          ]
+        },
+        {
+          key: "rehabAndCare",
+          label: "リハビリ・受入体制",
+          mode: "AND",
+          options: [
+            "PT・OT・ST 3職種配置",
+            "短期集中リハビリテーション実施",
+            "認知症短期集中リハビリ実施",
+            "認知症専門棟あり",
+            "看取り・ターミナルケア対応",
+            "生活保護受入可"
+          ]
+        }
       ],
       formFields: [
-        { key: "roukenRank", label: "施設類型・在宅復帰機能", type: "checkboxes", options: ["超強化型", "在宅強化型", "加算型", "基本型", "短期集中リハ・認知症短期集中リハ実施"] },
-        { key: "roomType", label: "居室タイプ・併設", type: "checkboxes", options: ["ユニット型個室", "従来型個室", "多床室", "ショートステイ受入可", "通所リハ併設"] },
-        { key: "medicalCares", label: "受入可能な医療処置", type: "checkboxes", options: ["胃ろう・経管栄養", "在宅酸素療法", "インスリン注射", "たん吸引", "尿道カテーテル", "ストーマ", "褥瘡処置", "看取り対応"] },
-        { key: "costInfo", label: "居住費・食費・入所相談窓口メモ", shortLabel: "費用・相談", type: "text", placeholder: "例：多床室 月額約9〜11万円 / 支援相談員：〇〇" },
-        { key: "docUrl", label: "パンフレット・診療情報提供書様式URL", shortLabel: "資料URL", type: "text", placeholder: "https://drive.google.com/..." }
+        {
+          key: "facilityCategory",
+          label: "施設区分・居室タイプ",
+          type: "checkboxes",
+          options: [
+            "超強化型老健",
+            "在宅強化型老健",
+            "加算型老健",
+            "基本型老健",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室"
+          ]
+        },
+        {
+          key: "roomCountDetail",
+          label: "定員・部屋数内訳",
+          shortLabel: "部屋数",
+          type: "text",
+          placeholder: "例：入所定員100名（個室20室・4人部屋20室 / うち認知症専門棟40床）"
+        },
+        {
+          key: "bathEquipment",
+          label: "浴室設備",
+          type: "checkboxes",
+          options: [
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
+          ]
+        },
+        {
+          key: "bathNote",
+          label: "浴室設備・入浴対応 備考",
+          shortLabel: "浴室備考",
+          type: "text",
+          placeholder: "例：大浴場・個浴・寝台機械浴あり、在宅復帰前のまたぎ動作訓練可"
+        },
+        {
+          key: "medicalSupport",
+          label: "対応可能な医療処置",
+          type: "checkboxes",
+          options: [
+            "胃ろう・経管栄養",
+            "たん吸引",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）処置",
+            "点滴・所定疾患施設療養費対応"
+          ]
+        },
+        {
+          key: "rehabAndCare",
+          label: "リハビリ・受入体制",
+          type: "checkboxes",
+          options: [
+            "PT・OT・ST 3職種配置",
+            "短期集中リハビリテーション実施",
+            "認知症短期集中リハビリ実施",
+            "認知症専門棟あり",
+            "看取り・ターミナルケア対応",
+            "生活保護受入可"
+          ]
+        },
+        {
+          key: "vacancy",
+          label: "空室状況",
+          shortLabel: "空室状況",
+          type: "text",
+          placeholder: "例：一般棟 多床室3床・個室1床空きあり（要診療情報提供書）"
+        },
+        {
+          key: "monthlyCost",
+          label: "月額費用目安（居住費・食費・日用品費等）",
+          shortLabel: "月額目安",
+          type: "text",
+          placeholder: "例：多床室 約9〜11万円 / 個室 約13〜15万円（負担限度額認定対応）"
+        }
       ]
     };
   </script>
-  <script src="service_engine.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
 </body>
 </html>
