@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>短期入所療養介護（医療型ショート） | ケアナビ Pro 長崎市</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "tanki_ryoyo",
+      filterGroups: [
+        {
+          key: "facilityTypeAndRoom",
+          label: "実施施設類型・居室設備",
+          mode: "OR",
+          options: [
+            "介護老人保健施設（老健）",
+            "療養病床を有する病院・診療所",
+            "介護医療院",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室",
+            "居室内トイレあり"
+          ]
+        },
+        {
+          key: "medicalAndRehab",
+          label: "医療処置・リハビリ・受入体制",
+          mode: "AND",
+          options: [
+            "緊急短期入所受入対応",
+            "個別リハビリ（PT/OT/ST）実施",
+            "重度療養管理・医療処置（点滴・吸引・胃ろう・在宅酸素）",
+            "認知症行動・心理症状緊急対応",
+            "送迎対応あり",
+            "療養食（糖尿病・腎臓病等）対応",
+            "生活保護受入可"
+          ]
+        }
+      ],
+      formFields: [
+        {
+          key: "facilityTypeAndRoom",
+          label: "実施施設類型・居室設備",
+          type: "checkboxes",
+          options: [
+            "介護老人保健施設（老健）",
+            "療養病床を有する病院・診療所",
+            "介護医療院",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室",
+            "居室内トイレあり"
+          ]
+        },
+        {
+          key: "medicalAndRehab",
+          label: "医療処置・リハビリ・受入体制",
+          type: "checkboxes",
+          options: [
+            "緊急短期入所受入対応",
+            "個別リハビリ（PT/OT/ST）実施",
+            "重度療養管理・医療処置（点滴・吸引・胃ろう・在宅酸素）",
+            "認知症行動・心理症状緊急対応",
+            "送迎対応あり",
+            "療養食（糖尿病・腎臓病等）対応",
+            "生活保護受入可"
+          ]
+        },
+        {
+          key: "vacancy",
+          label: "空室状況",
+          shortLabel: "空室状況",
+          type: "text",
+          placeholder: "例：個室1床・多床室2床空きあり（診療情報提供書の事前確認要）"
+        },
+        {
+          key: "roomAndMealCost",
+          label: "滞在費・食費目安（1日あたり）",
+          shortLabel: "滞在費・食費",
+          type: "text",
+          placeholder: "例：従来型個室 滞在費1,728円＋食費1,445円（負担限度額認定対応）"
+        },
+        {
+          key: "pickupHours",
+          label: "送迎対応曜日・時間帯・相談受付時間",
+          shortLabel: "送迎・受付",
+          type: "text",
+          placeholder: "例：平日 9:00〜17:00（医療処置内容により介護タクシー併用相談）"
+        }
+      ]
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
+</body>
+</html>

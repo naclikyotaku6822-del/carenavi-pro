@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>短期入所生活介護（ショートステイ） | ケアナビ Pro 長崎市</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "tanki_seikatsu",
+      filterGroups: [
+        {
+          key: "facilityForm",
+          label: "運営形態・居室タイプ",
+          mode: "OR",
+          options: [
+            "単独型",
+            "併設型（特養等）",
+            "空床利用型",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室",
+            "居室内トイレあり"
+          ]
+        },
+        {
+          key: "supportConditions",
+          label: "受入条件・体制・加算",
+          mode: "AND",
+          options: [
+            "緊急短期入所受入対応",
+            "送迎対応あり（土日祝含む）",
+            "個別機能訓練体制あり",
+            "看取り連携体制あり",
+            "認知症専門ケア・BPSD対応",
+            "医療処置（胃ろう・吸引・在宅酸素等）相談可",
+            "生活保護受入可"
+          ]
+        }
+      ],
+      formFields: [
+        {
+          key: "facilityForm",
+          label: "運営形態・居室タイプ・設備",
+          type: "checkboxes",
+          options: [
+            "単独型",
+            "併設型（特養等）",
+            "空床利用型",
+            "ユニット型個室",
+            "従来型個室",
+            "多床室",
+            "居室内トイレあり"
+          ]
+        },
+        {
+          key: "supportConditions",
+          label: "受入条件・体制・加算",
+          type: "checkboxes",
+          options: [
+            "緊急短期入所受入対応",
+            "送迎対応あり（土日祝含む）",
+            "個別機能訓練体制あり",
+            "看取り連携体制あり",
+            "認知症専門ケア・BPSD対応",
+            "医療処置（胃ろう・吸引・在宅酸素等）相談可",
+            "生活保護受入可"
+          ]
+        },
+        {
+          key: "vacancy",
+          label: "空室状況",
+          shortLabel: "空室状況",
+          type: "text",
+          placeholder: "例：来月前半は個室2床空きあり / 週末利用は要相談"
+        },
+        {
+          key: "roomAndMealCost",
+          label: "滞在費・食費目安（1日あたり）",
+          shortLabel: "滞在費・食費",
+          type: "text",
+          placeholder: "例：ユニット個室 滞在費2,066円＋食費1,445円（負担限度額認定対応）"
+        },
+        {
+          key: "pickupHours",
+          label: "送迎対応曜日・時間帯・窓口受付時間",
+          shortLabel: "送迎・受付",
+          type: "text",
+          placeholder: "例：月〜土 8:30〜17:30（日曜送迎は応相談）"
+        }
+      ]
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
+</body>
+</html>
