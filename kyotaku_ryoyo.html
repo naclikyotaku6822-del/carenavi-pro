@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 居宅療養管理指導 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "kyotaku_ryoyo",
+      filterGroups: [
+        { key: "providerKind", label: "指導区分・職種", mode: "OR", options: ["医師（訪問診療・往診）", "歯科医師（訪問歯科）", "薬剤師（在宅対応薬局）", "管理栄養士（栄養食事指導）", "歯科衛生士（口腔衛生指導）"] },
+        { key: "medicalDept", label: "対応診療科目・機能（病院・診療所）", mode: "OR", options: ["内科・総合診療", "精神科・心療内科・もの忘れ外来", "整形外科・リハビリ", "皮膚科・褥瘡", "緩和ケア・在宅看取り", "24時間往診体制（在支診・在支病）"] },
+        { key: "pharmacyDentistSpec", label: "薬局・訪問歯科の専門対応", mode: "AND", options: ["麻薬調剤対応", "無菌調剤（中心静脈栄養・輸液）", "24時間・緊急時薬局対応", "嚥下内視鏡(VE)・摂食嚥下リハ", "義歯作製・調整・口腔ケア"] }
+      ],
+      formFields: [
+        { key: "providerKind", label: "指導区分・職種", type: "select", options: ["医師（訪問診療・往診）", "歯科医師（訪問歯科）", "薬剤師（在宅対応薬局）", "管理栄養士（栄養食事指導）", "歯科衛生士（口腔衛生指導）"] },
+        { key: "medicalDept", label: "対応診療科目・機能（病院・診療所）", type: "checkboxes", options: ["内科・総合診療", "精神科・心療内科・もの忘れ外来", "整形外科・リハビリ", "皮膚科・褥瘡", "緩和ケア・在宅看取り", "24時間往診体制（在支診・在支病）"] },
+        { key: "pharmacyDentistSpec", label: "薬局・訪問歯科の専門対応", type: "checkboxes", options: ["麻薬調剤対応", "無菌調剤（中心静脈栄養・輸液）", "24時間・緊急時薬局対応", "嚥下内視鏡(VE)・摂食嚥下リハ", "義歯作製・調整・口腔ケア"] },
+        { key: "bedInfo", label: "病床数内訳（病院・有床診の場合）", shortLabel: "病床数", type: "text", placeholder: "例：一般20床 / 地域包括ケア30床 / 回復期40床 / 療養30床 / 精神0床" },
+        { key: "visitSchedule", label: "訪問可能曜日・連携窓口メモ", shortLabel: "訪問体制", type: "text", placeholder: "例：火・木午後 定期訪問 / 地域医療連携室直通あり" }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>
