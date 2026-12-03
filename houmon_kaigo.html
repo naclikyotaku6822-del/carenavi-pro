@@ -3,48 +3,91 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | 訪問看護 専用検索・管理</title>
+  <title>訪問介護 | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
   <script>
     window.PAGE_SCHEMA = {
-      serviceId: "houmon_kango",
+      serviceId: "houmon_kaigo",
       filterGroups: [
         {
-          key: "medicalCares",
-          label: "対応可能な医療処置（AND検索）",
+          key: "serviceTypeDetail",
+          label: "提供サービス・対応区分",
           mode: "AND",
-          options: ["インスリン注射", "在宅酸素療法", "たん吸引", "胃ろう・経管栄養", "尿道カテーテル", "ストーマ", "褥瘡処置", "中心静脈栄養(IVH)", "気管切開管理", "人工呼吸器管理", "看取り・ターミナル"]
+          options: [
+            "身体介護",
+            "生活援助",
+            "通院等乗降介助",
+            "総合事業（訪問型サービス）",
+            "障がい福祉（居宅介護・重度訪問）",
+            "自費サービス（保険外）対応"
+          ]
         },
         {
-          key: "system",
-          label: "緊急体制・専門対応",
+          key: "timeAndSystem",
+          label: "対応時間帯・加算・体制",
           mode: "AND",
-          options: ["24時間緊急対応", "土曜の定期訪問可", "日祝の定期訪問可", "精神科訪問看護対応", "小児・難病対応", "リハビリ職(PT/OT/ST)在籍"]
+          options: [
+            "早朝・夜間対応（6〜8時 / 18〜22時）",
+            "深夜対応（22〜6時）",
+            "土日祝営業",
+            "特定事業所加算あり",
+            "認知症専門ケア加算・対応可",
+            "男性ヘルパー在籍",
+            "看取り・ターミナル対応"
+          ]
         }
       ],
       formFields: [
         {
-          key: "medicalCares",
-          label: "対応可能な医療処置",
+          key: "serviceTypeDetail",
+          label: "提供サービス・対応区分",
           type: "checkboxes",
-          options: ["インスリン注射", "在宅酸素療法", "たん吸引", "胃ろう・経管栄養", "尿道カテーテル", "ストーマ", "褥瘡処置", "中心静脈栄養(IVH)", "気管切開管理", "人工呼吸器管理", "看取り・ターミナル"]
+          options: [
+            "身体介護",
+            "生活援助",
+            "通院等乗降介助",
+            "総合事業（訪問型サービス）",
+            "障がい福祉（居宅介護・重度訪問）",
+            "自費サービス（保険外）対応"
+          ]
         },
         {
-          key: "system",
-          label: "緊急体制・専門対応",
+          key: "timeAndSystem",
+          label: "対応時間帯・加算・体制",
           type: "checkboxes",
-          options: ["24時間緊急対応", "土曜の定期訪問可", "日祝の定期訪問可", "精神科訪問看護対応", "小児・難病対応", "リハビリ職(PT/OT/ST)在籍"]
+          options: [
+            "早朝・夜間対応（6〜8時 / 18〜22時）",
+            "深夜対応（22〜6時）",
+            "土日祝営業",
+            "特定事業所加算あり",
+            "認知症専門ケア加算・対応可",
+            "男性ヘルパー在籍",
+            "看取り・ターミナル対応"
+          ]
         },
-        { key: "nurseCount", label: "看護師・リハ職の在籍人数", shortLabel: "職員体制", type: "text", placeholder: "例：看護師 6名 / PT 2名" }
+        {
+          key: "selfPayPrice",
+          label: "自費サービス料金・利用条件",
+          shortLabel: "自費料金",
+          type: "text",
+          placeholder: "例：身体1時間 3,000円 / 生活1時間 2,200円（介護保険併用時のみ可・病院内付き添い対応）"
+        },
+        {
+          key: "vacancyNote",
+          label: "新規受入・空き曜日・時間帯の目安",
+          shortLabel: "受入状況",
+          type: "text",
+          placeholder: "例：午前中の生活援助は空きあり、夕方17時以降の身体介護は要相談"
+        }
       ]
     };
   </script>
-  <script src="service_engine.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
 </body>
 </html>
