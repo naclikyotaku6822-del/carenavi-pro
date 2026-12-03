@@ -11,11 +11,10 @@
     customFilters: {}
   };
 
-  // モーダル編集用の一時添付データ
-  let draftPhotos = [];      // [{ name, dataUrl }]
-  let draftAttachments = []; // [{ name, mimeType, dataUrl }]
+  let draftPhotos = [];
+  let draftAttachments = [];
+  let isAreaManuallyOverridden = false;
 
-  // スライダー現在位置・ライトボックス状態
   const cardSlideIndex = {};
   let lightboxState = {
     photos: [],
@@ -50,10 +49,17 @@
     });
   }
 
-  // drive_time.js 連携用フック
   window.getCategoryFacilities = getServiceFacilities;
   window.getAllFacilities = () => allFacilities;
   window.applyFilters = applyFilters;
+
+  function normalizeItemArea(item) {
+    if (!item) return "";
+    if (typeof CFG.normalizeAreaName === "function") {
+      return CFG.normalizeAreaName(item.area);
+    }
+    return item.area || "";
+  }
 
   function loadLocalCache() {
     try {
@@ -184,7 +190,6 @@
             <input type="text" id="searchInput" placeholder="事業所名・電話番号・特徴・メモを検索..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
           </div>
 
-          <!-- 利用者宅からの車移動時間パネル（drive_time.js が自動で描画） -->
           <div id="driveTimePanelSlot"></div>
 
           <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
@@ -196,11 +201,11 @@
 
           <div id="customFiltersContainer" class="space-y-4"></div>
 
-          <!-- 主担当エリア絞り込み（複数選択可・OR検索） -->
+          <!-- 主担当エリア（地域包括）絞り込み -->
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
             <label class="text-xs font-bold text-slate-800 flex items-center justify-between">
-              <span class="flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot ${major.colorText}"></i><span>主担当エリア</span></span>
-              <span class="text-[10px] text-slate-400">複数選択可（いずれか一致）</span>
+              <span class="flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot ${major.colorText}"></i><span>主担当エリア（地域包括）</span></span>
+              <span class="text-[10px] text-slate-400">複数選択可</span>
             </label>
             <div id="mainAreaFilters" class="grid grid-cols-2 gap-1.5"></div>
           </div>
@@ -267,17 +272,20 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">窓口担当者</label>
                 <input type="text" id="formContact" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
               </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">所在地（住所 ※入力すると主担当エリアの地域包括を自動判定します）</label>
+                <input type="text" id="formAddress" placeholder="例：長崎市〇〇町1-2-3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">主担当エリア</label>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-bold text-slate-700">主担当エリア（地域包括）</label>
+                  <span id="autoAreaBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">住所から自動判定</span>
+                </div>
                 <select id="formArea" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">営業時間</label>
                 <input type="text" id="formHours" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-xs font-bold text-slate-700 mb-1">所在地（住所 ※車移動時間の計算に使用）</label>
-                <input type="text" id="formAddress" placeholder="例：長崎市〇〇町1-2-3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
               </div>
               <div class="sm:col-span-2">
                 <label class="block text-xs font-bold text-slate-700 mb-1">対応エリア（記述）</label>
@@ -375,18 +383,41 @@
     document.getElementById("resetFilterBtn").onclick = resetAllFilters;
     document.getElementById("facilityForm").onsubmit = saveFacility;
 
-    // 写真・資料添付イベント
+    // 住所入力時の地域包括自動判定＆手動リスト変更のハンドラ
+    const addrInput = document.getElementById("formAddress");
+    const areaSelect = document.getElementById("formArea");
+    const autoBadge = document.getElementById("autoAreaBadge");
+
+    addrInput.addEventListener("input", () => {
+      if (isAreaManuallyOverridden) return;
+      if (typeof CFG.detectHoukatsuByAddress === "function") {
+        const matched = CFG.detectHoukatsuByAddress(addrInput.value);
+        if (matched && CFG.AREAS.includes(matched)) {
+          areaSelect.value = matched;
+          if (autoBadge) {
+            autoBadge.textContent = matched === "他" ? "該当なし（他）を自動選択" : "住所から自動判定";
+            autoBadge.classList.remove("hidden");
+          }
+        } else {
+          areaSelect.value = "";
+          if (autoBadge) autoBadge.classList.add("hidden");
+        }
+      }
+    });
+
+    areaSelect.addEventListener("change", () => {
+      isAreaManuallyOverridden = true;
+      if (autoBadge) autoBadge.classList.add("hidden");
+    });
+
     document.getElementById("formPhotosInput").onchange = handlePhotoFilesSelect;
     document.getElementById("formDocsInput").onchange = handleDocFilesSelect;
 
-    // ライトボックス操作イベント
     document.getElementById("closeLightboxBtn").onclick = closePhotoLightbox;
     document.getElementById("lightboxPrevBtn").onclick = () => stepLightbox(-1);
     document.getElementById("lightboxNextBtn").onclick = () => stepLightbox(1);
     document.getElementById("photoLightbox").onclick = e => {
-      if (e.target.id === "photoLightbox" || e.target.id === "lightboxImg") {
-        if (e.target.id === "photoLightbox") closePhotoLightbox();
-      }
+      if (e.target.id === "photoLightbox") closePhotoLightbox();
     };
     document.addEventListener("keydown", e => {
       const lb = document.getElementById("photoLightbox");
@@ -397,7 +428,6 @@
     });
   }
 
-  // 画像自動リサイズ（クラウド保存・表示高速化用）
   function compressImageToDataUrl(file, maxDim = 1280, quality = 0.78) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -596,8 +626,9 @@
       };
     });
 
+    // 主担当エリア（地域包括20圏域＋長与・時津＋他）チップ初期化
     const areaBox = document.getElementById("mainAreaFilters");
-    areaBox.innerHTML = CFG.AREAS.slice(0, 19).map(a => `
+    areaBox.innerHTML = CFG.AREAS.map(a => `
       <button type="button" aria-pressed="false" data-area="${escapeHtml(a)}"
         class="main-area-chip px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 truncate inline-flex items-center justify-center gap-1">
         <i class="area-check hidden fa-solid fa-check text-[10px]"></i>
@@ -625,7 +656,9 @@
   }
 
   function initFormFields(schema) {
-    document.getElementById("formArea").innerHTML = CFG.AREAS.slice(0, 19).map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
+    document.getElementById("formArea").innerHTML =
+      `<option value="">未選択（住所から自動判定）</option>` +
+      CFG.AREAS.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
 
     const container = document.getElementById("customFormFieldsContainer");
     container.innerHTML = (schema.formFields || []).map(field => {
@@ -672,7 +705,8 @@
     const filtered = baseList.filter(item => {
       if (filterState.favoriteOnly && !item.favorite) return false;
 
-      if (filterState.mainAreas.length > 0 && !filterState.mainAreas.includes(item.area)) {
+      const normArea = normalizeItemArea(item);
+      if (filterState.mainAreas.length > 0 && !filterState.mainAreas.includes(normArea)) {
         return false;
       }
 
@@ -692,7 +726,7 @@
       if (typeof window.matchDriveTimeFilter === "function" && !window.matchDriveTimeFilter(item)) return false;
 
       if (kw) {
-        const blob = [item.name, item.corp, item.phone, item.phone2, item.fax, item.address, item.area, item.areaText, item.homepage, item.contact, item.memo, JSON.stringify(customData)].join(" ").toLowerCase();
+        const blob = [item.name, item.corp, item.phone, item.phone2, item.fax, item.address, normArea, item.areaText, item.homepage, item.contact, item.memo, JSON.stringify(customData)].join(" ").toLowerCase();
         if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
       }
       return true;
@@ -905,6 +939,7 @@
       ? window.renderDriveTimeBadge(item)
       : "";
 
+    const normArea = normalizeItemArea(item);
     const photos = normalizePhotos(item);
     const attachments = normalizeAttachments(item);
     const hpUrl = sanitizeUrl(item.homepage);
@@ -918,7 +953,7 @@
             <div class="flex items-start justify-between gap-2 mb-2">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-2.5 py-0.5 rounded-md text-xs font-bold border ${resolved.sub.badge}">${escapeHtml(resolved.sub.name)}</span>
-                ${item.area ? `<span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded">${escapeHtml(item.area)}</span>` : ""}
+                ${normArea ? `<span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded">包括: ${escapeHtml(normArea)}</span>` : ""}
                 ${driveBadgeHtml}
               </div>
               <button type="button" onclick="window.__toggleFav('${item.id}')" class="text-lg">
@@ -983,6 +1018,10 @@
     document.getElementById("formId").value = editId || "";
     draftPhotos = [];
     draftAttachments = [];
+    isAreaManuallyOverridden = false;
+
+    const autoBadge = document.getElementById("autoAreaBadge");
+    if (autoBadge) autoBadge.classList.add("hidden");
 
     if (editId) {
       const item = allFacilities.find(f => f.id === editId);
@@ -995,8 +1034,23 @@
       document.getElementById("formPhone2").value = item.phone2 || "";
       document.getElementById("formFax").value = item.fax || "";
       document.getElementById("formContact").value = item.contact || "";
-      document.getElementById("formArea").value = item.area || CFG.AREAS[0];
       document.getElementById("formAddress").value = item.address || "";
+
+      const normArea = normalizeItemArea(item);
+      if (normArea) {
+        document.getElementById("formArea").value = normArea;
+        isAreaManuallyOverridden = true;
+      } else if (item.address && typeof CFG.detectHoukatsuByAddress === "function") {
+        const matched = CFG.detectHoukatsuByAddress(item.address);
+        if (matched && CFG.AREAS.includes(matched)) {
+          document.getElementById("formArea").value = matched;
+          if (autoBadge) {
+            autoBadge.textContent = matched === "他" ? "該当なし（他）を自動選択" : "住所から自動判定";
+            autoBadge.classList.remove("hidden");
+          }
+        }
+      }
+
       document.getElementById("formAreaText").value = item.areaText || (Array.isArray(item.areas) && item.areas.length > 1 ? item.areas.join("、") : "");
       document.getElementById("formHomepage").value = item.homepage || "";
       document.getElementById("formHours").value = item.hours || "";
@@ -1018,6 +1072,7 @@
       });
     } else {
       document.getElementById("formModalTitle").textContent = `${CFG.resolveService(schema.serviceId).sub.name} 新規登録`;
+      document.getElementById("formArea").value = "";
     }
 
     renderDraftPhotosPreview();
@@ -1029,7 +1084,14 @@
     e.preventDefault();
     const schema = window.PAGE_SCHEMA;
     const id = document.getElementById("formId").value;
-    const mainArea = document.getElementById("formArea").value;
+    const addrVal = document.getElementById("formAddress").value.trim();
+    let mainArea = document.getElementById("formArea").value;
+
+    // 未選択のまま保存された場合は住所から自動判定を試みる（該当なしは「他」）
+    if (!mainArea && addrVal && typeof CFG.detectHoukatsuByAddress === "function") {
+      mainArea = CFG.detectHoukatsuByAddress(addrVal) || "他";
+    }
+
     const areaText = document.getElementById("formAreaText").value.trim();
 
     const customData = {};
@@ -1053,10 +1115,10 @@
       fax: document.getElementById("formFax").value.trim(),
       contact: document.getElementById("formContact").value.trim(),
       area: mainArea,
-      areas: [mainArea],
+      areas: mainArea ? [mainArea] : [],
       areaText: areaText,
       homepage: document.getElementById("formHomepage").value.trim(),
-      address: document.getElementById("formAddress").value.trim(),
+      address: addrVal,
       hours: document.getElementById("formHours").value.trim(),
       holidays: document.getElementById("formHolidays").value.trim(),
       memo: document.getElementById("formMemo").value.trim(),
