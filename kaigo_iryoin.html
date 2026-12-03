@@ -25,6 +25,17 @@
           ]
         },
         {
+          key: "bathEquipment",
+          label: "浴室設備",
+          mode: "OR",
+          options: [
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
+          ]
+        },
+        {
           key: "medicalSupport",
           label: "対応可能な医療処置・管理",
           mode: "AND",
@@ -68,6 +79,31 @@
             "従来型個室",
             "多床室（4人以下・パーティション等）"
           ]
+        },
+        {
+          key: "roomCountDetail",
+          label: "定員・部屋数内訳",
+          shortLabel: "部屋数",
+          type: "text",
+          placeholder: "例：Ⅰ型48床（個室8室・4床室10室）"
+        },
+        {
+          key: "bathEquipment",
+          label: "浴室設備",
+          type: "checkboxes",
+          options: [
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
+          ]
+        },
+        {
+          key: "bathNote",
+          label: "浴室設備・入浴対応 備考",
+          shortLabel: "浴室備考",
+          type: "text",
+          placeholder: "例：寝台機械浴・ストレッチャー浴対応、看護師立ち会い入浴・清拭切替可"
         },
         {
           key: "medicalSupport",
