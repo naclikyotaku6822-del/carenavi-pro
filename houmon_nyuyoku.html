@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ケアナビ Pro | 訪問入浴 専用検索・管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "houmon_nyuyoku",
+      filterGroups: [
+        { key: "bathEquipment", label: "浴槽・設備・備品", mode: "AND", options: ["分割式・軽量浴槽あり（狭小住宅可）", "2階以上・階段搬入対応可", "給湯車完備（自宅給湯不要）", "シーツ・バスタオル無料貸出", "洗髪・爪切り・軟膏処置対応"] },
+        { key: "medicalCares", label: "対応可能な医療処置（AND検索）", mode: "AND", options: ["在宅酸素療法", "胃ろう・経管栄養", "尿道カテーテル", "ストーマ", "褥瘡処置", "気管切開・たん吸引", "IVH（中心静脈栄養）", "看取り・ターミナル"] },
+        { key: "scheduleSupport", label: "営業日・対応体制", mode: "OR", options: ["土曜営業", "日曜・祝日営業", "看護職員1名＋介護職員2名体制", "初回体験・事前訪問対応可"] }
+      ],
+      formFields: [
+        { key: "bathEquipment", label: "浴槽・設備・備品", type: "checkboxes", options: ["分割式・軽量浴槽あり（狭小住宅可）", "2階以上・階段搬入対応可", "給湯車完備（自宅給湯不要）", "シーツ・バスタオル無料貸出", "洗髪・爪切り・軟膏処置対応"] },
+        { key: "medicalCares", label: "対応可能な医療処置", type: "checkboxes", options: ["在宅酸素療法", "胃ろう・経管栄養", "尿道カテーテル", "ストーマ", "褥瘡処置", "気管切開・たん吸引", "IVH（中心静脈栄養）", "看取り・ターミナル"] },
+        { key: "scheduleSupport", label: "営業日・対応体制", type: "checkboxes", options: ["土曜営業", "日曜・祝日営業", "看護職員1名＋介護職員2名体制", "初回体験・事前訪問対応可"] },
+        { key: "parkingNote", label: "駐車スペース要件・備品費用メモ", shortLabel: "駐車・費用", type: "text", placeholder: "例：軽バン駐車スペース1台分必要 / タオル等すべて持参無料" }
+      ]
+    };
+  </script>
+  <script src="service_engine.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+</body>
+</html>
