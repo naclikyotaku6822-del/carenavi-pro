@@ -38,6 +38,7 @@
       services: [
         { id: "tokuyou", name: "特別養護老人ホーム", desc: "従来型・ユニット型・看取り対応・医療処置受入・待機目安", page: "tokuyou.html", icon: "fa-building", bar: "bg-purple-600", badge: "bg-purple-100 text-purple-900 border-purple-300" },
         { id: "rouken", name: "介護老人保健施設（老健）", desc: "超強化型/強化型・在宅復帰支援・集中リハ・所定疾患対応", page: "rouken.html", icon: "fa-staff-snake", bar: "bg-fuchsia-600", badge: "bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300" },
+        { id: "kaigo_iryoin", name: "介護医療院", desc: "Ⅰ型・Ⅱ型・重度医療処置・ターミナルケア・生活施設機能", page: "kaigo_iryoin.html", icon: "fa-hospital-user", bar: "bg-indigo-600", badge: "bg-indigo-100 text-indigo-900 border-indigo-300" },
         { id: "yuuryou_home", name: "有料老人ホーム", desc: "介護付き・住宅型・サ高住・最低月額費用帯・生活保護受入", page: "yuuryou_home.html", icon: "fa-hotel", bar: "bg-rose-500", badge: "bg-rose-100 text-rose-900 border-rose-300" },
         { id: "group_home", name: "グループホーム", desc: "ユニット数・空室状況・BPSD対応・医療連携体制・看取り", page: "group_home.html", icon: "fa-people-roof", bar: "bg-emerald-600", badge: "bg-emerald-100 text-emerald-900 border-emerald-300" },
         { id: "care_keihi", name: "ケアハウス・軽費・養護・生活支援", desc: "特定施設/一般型・軽費・養護老人ホーム・所得階層別料金", page: "care_keihi.html", icon: "fa-house-chimney", bar: "bg-amber-500", badge: "bg-amber-100 text-amber-900 border-amber-300" },
@@ -100,6 +101,7 @@
     "medical_guidance": "kyotaku_ryoyo", "kyotaku_ryoyo": "kyotaku_ryoyo", "居宅療養管理指導": "kyotaku_ryoyo", "訪問診療": "kyotaku_ryoyo", "訪問歯科": "kyotaku_ryoyo", "薬局": "kyotaku_ryoyo",
     "tokuyou": "tokuyou", "特別養護老人ホーム": "tokuyou",
     "rouken": "rouken", "老健": "rouken", "介護老人保健施設": "rouken",
+    "kaigo_iryoin": "kaigo_iryoin", "介護医療院": "kaigo_iryoin", "Ⅰ型介護医療院": "kaigo_iryoin", "Ⅱ型介護医療院": "kaigo_iryoin",
     "yuuryou_home": "yuuryou_home", "有料老人ホーム": "yuuryou_home", "住宅型有料老人ホーム": "yuuryou_home", "介護付き有料老人ホーム": "yuuryou_home",
     "group_home": "group_home", "グループホーム": "group_home",
     "care_house": "care_keihi", "keihi_home": "care_keihi", "yougo_home": "care_keihi", "seikatsu_shien_house": "care_keihi", "ケアハウス": "care_keihi", "軽費老人ホーム": "care_keihi", "養護老人ホーム": "care_keihi",
