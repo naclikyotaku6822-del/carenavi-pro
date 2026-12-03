@@ -3,33 +3,189 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | 有料老人ホーム 専用検索・管理</title>
+  <title>有料老人ホーム | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
   <script>
     window.PAGE_SCHEMA = {
       serviceId: "yuuryou_home",
       filterGroups: [
-        { key: "homeType", label: "有料老人ホーム種別", mode: "OR", options: ["介護付き有料老人ホーム", "住宅型有料老人ホーム", "サービス付き高齢者向け住宅(サ高住)"] },
-        { key: "priceBand", label: "月額費用目安（家賃・管理費・食費）", mode: "OR", options: ["10万円未満", "10〜13万円", "13〜16万円", "16〜20万円", "20万円以上"] },
-        { key: "conditions", label: "生活・契約条件", mode: "AND", options: ["生活保護受入可", "身元保証人なし相談可", "24時間看護師配置", "外部デイ・訪問介護利用自由", "夫婦部屋あり", "看取り対応可"] },
-        { key: "medicalCares", label: "医療処置受入", mode: "AND", options: ["インスリン注射", "在宅酸素療法", "胃ろう・経管栄養", "たん吸引", "尿道カテーテル", "ストーマ", "透析通院対応"] }
+        {
+          key: "homeType",
+          label: "施設類型",
+          mode: "OR",
+          options: ["介護付き有料老人ホーム", "住宅型有料老人ホーム", "サービス付き高齢者向け住宅（サ高住）"]
+        },
+        {
+          key: "vacancy",
+          label: "空室状況",
+          mode: "OR",
+          options: ["即入居可（空室あり）", "近日空室予定", "要相談・待機登録可"]
+        },
+        {
+          key: "costBand",
+          label: "最低月額費用帯",
+          mode: "OR",
+          options: ["10万円未満", "10万〜13万円台", "14万〜17万円台", "18万〜22万円台", "23万円以上"]
+        },
+        {
+          key: "contractConditions",
+          label: "生活・契約条件",
+          mode: "AND",
+          options: [
+            "生活保護受入可",
+            "身元保証人なし相談可",
+            "金銭管理可",
+            "飲酒可",
+            "喫煙可",
+            "夫婦部屋あり",
+            "看取り対応可",
+            "体験入居可"
+          ]
+        },
+        {
+          key: "roomFacilities",
+          label: "居室内設備",
+          mode: "AND",
+          options: ["トイレ", "洗面", "浴室", "台所"]
+        },
+        {
+          key: "medical",
+          label: "医療処置・状態受入",
+          mode: "AND",
+          options: ["胃ろう・経管栄養", "在宅酸素", "インスリン", "喀痰吸引", "透析通院", "認知症・BPSD対応"]
+        }
       ],
       formFields: [
-        { key: "homeType", label: "有料老人ホーム種別", type: "select", options: ["介護付き有料老人ホーム", "住宅型有料老人ホーム", "サービス付き高齢者向け住宅(サ高住)"] },
-        { key: "priceBand", label: "月額費用帯", type: "select", options: ["10万円未満", "10〜13万円", "13〜16万円", "16〜20万円", "20万円以上"] },
-        { key: "conditions", label: "生活・契約条件", type: "checkboxes", options: ["生活保護受入可", "身元保証人なし相談可", "24時間看護師配置", "外部デイ・訪問介護利用自由", "夫婦部屋あり", "看取り対応可"] },
-        { key: "medicalCares", label: "医療処置受入", type: "checkboxes", options: ["インスリン注射", "在宅酸素療法", "胃ろう・経管栄養", "たん吸引", "尿道カテーテル", "ストーマ", "透析通院対応"] },
-        { key: "costDetail", label: "入居一時金・月額内訳（家賃/管理費/食費）", shortLabel: "費用内訳", type: "text", placeholder: "例：敷金10万円 / 月額合計 12.8万円（家賃4.5万・管理費3.5万・食費4.8万）" },
-        { key: "docUrl", label: "料金表・パンフレットURL", shortLabel: "資料URL", type: "text", placeholder: "https://..." }
+        // 1. 施設類型
+        {
+          key: "homeType",
+          label: "施設類型",
+          type: "checkboxes",
+          options: ["介護付き有料老人ホーム", "住宅型有料老人ホーム", "サービス付き高齢者向け住宅（サ高住）"]
+        },
+        {
+          key: "homeTypeNote",
+          label: "施設類型 記述欄（併設事業所・外部サービス利用条件など）",
+          shortLabel: "類型補足",
+          type: "text",
+          placeholder: "例：1階にデイサービス・訪問介護事業所を併設"
+        },
+
+        // 2. 空室状況
+        {
+          key: "vacancy",
+          label: "空室状況",
+          shortLabel: "空室",
+          type: "select",
+          options: ["即入居可（空室あり）", "近日空室予定", "要相談・待機登録可", "満室"]
+        },
+        {
+          key: "vacancyNote",
+          label: "空室状況 記述欄（空室数・居室タイプ・入居時期目安など）",
+          shortLabel: "空室補足",
+          type: "text",
+          placeholder: "例：2階個室2室空きあり、見学随時受付"
+        },
+
+        // 3. 入居一時金・月額料金・最低月額費用帯
+        {
+          key: "initialFee",
+          label: "入居一時金（敷金・初期費用）",
+          shortLabel: "入居一時金",
+          type: "text",
+          placeholder: "例：0円（敷金10万円・退去時精算）"
+        },
+        {
+          key: "monthlyFee",
+          label: "月額料金（家賃・管理費・食費等の内訳）",
+          shortLabel: "月額料金",
+          type: "text",
+          placeholder: "例：合計 13.5万円（家賃5.5万・管理費3万・食費5万）＋介護保険自己負担"
+        },
+        {
+          key: "costBand",
+          label: "最低月額費用帯（絞り込み用）",
+          shortLabel: "最低月額帯",
+          type: "select",
+          options: ["10万円未満", "10万〜13万円台", "14万〜17万円台", "18万〜22万円台", "23万円以上"]
+        },
+        {
+          key: "feeNote",
+          label: "費用・料金 記述欄（光熱水費・リネン代・オムツ代・生活保護加算など）",
+          shortLabel: "費用補足",
+          type: "text",
+          placeholder: "例：電気代は居室メーター実費、冬期暖房費別途2,000円/月"
+        },
+
+        // 4. 生活・契約条件（定員・金銭管理可・飲酒可・喫煙可含む）
+        {
+          key: "capacity",
+          label: "定員",
+          shortLabel: "定員",
+          type: "text",
+          placeholder: "例：定員30名（全室個室30室）"
+        },
+        {
+          key: "contractConditions",
+          label: "生活・契約条件",
+          type: "checkboxes",
+          options: [
+            "生活保護受入可",
+            "身元保証人なし相談可",
+            "金銭管理可",
+            "飲酒可",
+            "喫煙可",
+            "夫婦部屋あり",
+            "看取り対応可",
+            "体験入居可"
+          ]
+        },
+        {
+          key: "contractNote",
+          label: "生活・契約条件 記述欄（金銭管理手数料・飲酒喫煙ルール・保証人要件など）",
+          shortLabel: "生活・契約補足",
+          type: "text",
+          placeholder: "例：喫煙は1階屋外喫煙スペースのみ可、飲酒は居室内で適量可、小口現金管理可"
+        },
+
+        // 5. 居室内設備（トイレ・洗面・浴室・台所）
+        {
+          key: "roomFacilities",
+          label: "居室内設備",
+          type: "checkboxes",
+          options: ["トイレ", "洗面", "浴室", "台所"]
+        },
+        {
+          key: "roomFacilitiesNote",
+          label: "居室内設備 記述欄（広さ・ナースコール・エアコン・家具備付状況など）",
+          shortLabel: "居室設備補足",
+          type: "text",
+          placeholder: "例：18㎡、温水洗浄トイレ・洗面・エアコン・ナースコール・収納完備（浴室は共用大浴場）"
+        },
+
+        // 6. 医療処置・状態受入
+        {
+          key: "medical",
+          label: "医療処置・状態受入",
+          type: "checkboxes",
+          options: ["胃ろう・経管栄養", "在宅酸素", "インスリン", "喀痰吸引", "透析通院", "認知症・BPSD対応"]
+        },
+        {
+          key: "medicalNote",
+          label: "医療処置・状態受入 記述欄（看護師配置時間・提携医療機関・看取り実績など）",
+          shortLabel: "医療補足",
+          type: "text",
+          placeholder: "例：日中看護師常駐、〇〇クリニックと24時間オンコール連携"
+        }
       ]
     };
   </script>
-  <script src="service_engine.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
 </body>
 </html>
