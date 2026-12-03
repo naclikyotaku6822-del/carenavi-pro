@@ -40,7 +40,9 @@
         { id: "rouken", name: "介護老人保健施設（老健）", desc: "超強化型/強化型・在宅復帰支援・集中リハ・所定疾患対応", page: "rouken.html", icon: "fa-staff-snake", bar: "bg-fuchsia-600", badge: "bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300" },
         { id: "yuuryou_home", name: "有料老人ホーム", desc: "介護付き・住宅型・サ高住・最低月額費用帯・生活保護受入", page: "yuuryou_home.html", icon: "fa-hotel", bar: "bg-rose-500", badge: "bg-rose-100 text-rose-900 border-rose-300" },
         { id: "group_home", name: "グループホーム", desc: "ユニット数・空室状況・BPSD対応・医療連携体制・看取り", page: "group_home.html", icon: "fa-people-roof", bar: "bg-emerald-600", badge: "bg-emerald-100 text-emerald-900 border-emerald-300" },
-        { id: "care_keihi", name: "ケアハウス・軽費・養護・生活支援", desc: "特定施設/一般型・軽費・養護老人ホーム・所得階層別料金", page: "care_keihi.html", icon: "fa-house-chimney", bar: "bg-amber-500", badge: "bg-amber-100 text-amber-900 border-amber-300" }
+        { id: "care_keihi", name: "ケアハウス・軽費・養護・生活支援", desc: "特定施設/一般型・軽費・養護老人ホーム・所得階層別料金", page: "care_keihi.html", icon: "fa-house-chimney", bar: "bg-amber-500", badge: "bg-amber-100 text-amber-900 border-amber-300" },
+        { id: "tanki_seikatsu", name: "短期入所生活介護（ショートステイ）", desc: "単独型/併設型・ユニット個室/従来型・居室内トイレ・緊急受入・送迎対応", page: "tanki_seikatsu.html", icon: "fa-bed", bar: "bg-violet-600", badge: "bg-violet-100 text-violet-900 border-violet-300" },
+        { id: "tanki_ryoyo", name: "短期入所療養介護（医療型ショート）", desc: "老健/病院/診療所/介護医療院・医療処置・リハビリ・居室内トイレ・緊急受入", page: "tanki_ryoyo.html", icon: "fa-bed-pulse", bar: "bg-pink-600", badge: "bg-pink-100 text-pink-900 border-pink-300" }
       ]
     },
     {
@@ -101,6 +103,8 @@
     "yuuryou_home": "yuuryou_home", "有料老人ホーム": "yuuryou_home", "住宅型有料老人ホーム": "yuuryou_home", "介護付き有料老人ホーム": "yuuryou_home",
     "group_home": "group_home", "グループホーム": "group_home",
     "care_house": "care_keihi", "keihi_home": "care_keihi", "yougo_home": "care_keihi", "seikatsu_shien_house": "care_keihi", "ケアハウス": "care_keihi", "軽費老人ホーム": "care_keihi", "養護老人ホーム": "care_keihi",
+    "short_stay_life": "tanki_seikatsu", "tanki_seikatsu": "tanki_seikatsu", "短期入所生活介護": "tanki_seikatsu", "ショートステイ": "tanki_seikatsu",
+    "short_stay_medical": "tanki_ryoyo", "tanki_ryoyo": "tanki_ryoyo", "短期入所療養介護": "tanki_ryoyo", "医療型ショートステイ": "tanki_ryoyo",
     "transport_support": "isou_taxi", "isou_shien": "isou_taxi", "kaigo_fukushi_taxi": "isou_taxi", "移送支援": "isou_taxi", "介護福祉タクシー": "isou_taxi",
     "meal_delivery": "haishoku", "配食サービス": "haishoku", "配食": "haishoku",
     "shopping_delivery": "kaimono_jihi", "self_pay_proxy": "kaimono_jihi", "買い物支援": "kaimono_jihi", "自費代行サービス": "kaimono_jihi",
@@ -133,7 +137,6 @@
     "他"
   ];
 
-  // 旧表記の地域包括名を新名称へ正規化
   const AREA_ALIAS_MAP = {
     "小島": "小島・茂木",
     "茂木": "小島・茂木",
@@ -177,7 +180,6 @@
     return AREA_ALIAS_MAP[s] || s;
   }
 
-  // 長崎市町名別 地域包括支援センター辞書（R5.10.1現在準拠）
   const TOWN_TO_HOUKATSU = {
     // あ
     "相生町": "大浦", "相川町": "小江原・式見", "青山町": "緑が丘", "赤首町": "三重・外海",
@@ -330,7 +332,6 @@
     return String(str || "").replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
   }
 
-  // 住所文字列から担当の地域包括支援センター名を自動判定（該当なし時は「他」）
   function detectHoukatsuByAddress(rawAddress) {
     const addr = toHalfWidthDigits(rawAddress).replace(/\s+/g, "");
     if (!addr) return "";
@@ -339,7 +340,6 @@
       return "長与・時津";
     }
 
-    // 丁目によって担当が分かれる町名の優先判定
     const chomeRules = [
       { town: "城山台", re: /城山台\s*([0-9]+)/, map: c => (c === 1 ? "緑が丘" : "小江原・式見") },
       { town: "滑石", re: /滑石\s*([0-9]+)/, map: c => (c <= 2 ? "岩屋" : "滑石・横尾") },
@@ -354,7 +354,6 @@
       }
     }
 
-    // 「長崎市」を除去した上で、長い町名から順に前方一致・部分一致を判定
     const body = addr.replace(/^長崎県/, "").replace(/^長崎市/, "");
     const sortedTowns = Object.keys(TOWN_TO_HOUKATSU).sort((a, b) => b.length - a.length);
 
@@ -369,7 +368,6 @@
       }
     }
 
-    // いずれの町名にも該当しない場合は「他」を返す
     return "他";
   }
 
