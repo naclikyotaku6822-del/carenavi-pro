@@ -131,6 +131,49 @@
     else icon.className = "fa-solid fa-cloud-exclamation text-rose-500";
   }
 
+  // モバイル用絞り込みドロワー開閉
+  function openMobileFilterDrawer() {
+    const backdrop = document.getElementById("mobileFilterBackdrop");
+    const sidebar = document.getElementById("filterSidebar");
+    if (backdrop) backdrop.classList.remove("hidden");
+    if (sidebar) {
+      sidebar.classList.remove("-translate-x-full");
+      sidebar.classList.add("translate-x-0");
+    }
+    document.body.classList.add("overflow-hidden", "lg:overflow-auto");
+  }
+
+  function closeMobileFilterDrawer() {
+    const backdrop = document.getElementById("mobileFilterBackdrop");
+    const sidebar = document.getElementById("filterSidebar");
+    if (backdrop) backdrop.classList.add("hidden");
+    if (sidebar) {
+      sidebar.classList.add("-translate-x-full");
+      sidebar.classList.remove("translate-x-0");
+    }
+    document.body.classList.remove("overflow-hidden", "lg:overflow-auto");
+  }
+
+  function updateActiveFilterBadge() {
+    let count = 0;
+    if (filterState.keyword.trim()) count += 1;
+    if (filterState.favoriteOnly) count += 1;
+    count += filterState.mainAreas.length;
+    Object.values(filterState.customFilters).forEach(arr => {
+      if (Array.isArray(arr)) count += arr.length;
+    });
+
+    const badge = document.getElementById("mobileActiveFilterCount");
+    if (badge) {
+      if (count > 0) {
+        badge.textContent = `${count}件適用中`;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+  }
+
   function renderPageShell(schema) {
     const resolved = CFG.resolveService(schema.serviceId);
     const major = resolved.major;
@@ -145,35 +188,35 @@
     document.getElementById("appRoot").innerHTML = `
       <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
         <div class="max-w-[1600px] mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
             <a href="index.html" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 shrink-0">
               <i class="fa-solid fa-arrow-left"></i><span>トップへ</span>
             </a>
-            <div class="w-9 h-9 rounded-xl ${major.badgeBg} text-white flex items-center justify-center shrink-0">
-              <i class="fa-solid ${sub.icon}"></i>
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${major.badgeBg} text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid ${sub.icon} text-sm"></i>
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="text-xs font-bold ${major.colorText}">${escapeHtml(major.title)}</span>
-                <span class="text-slate-300">/</span>
-                <h1 class="font-bold text-slate-900 text-base sm:text-lg truncate">${escapeHtml(sub.name)}</h1>
+                <span class="hidden sm:inline text-xs font-bold ${major.colorText}">${escapeHtml(major.title)}</span>
+                <span class="hidden sm:inline text-slate-300">/</span>
+                <h1 class="font-bold text-slate-900 text-sm sm:text-lg truncate">${escapeHtml(sub.name)}</h1>
               </div>
               <p class="hidden md:block text-xs text-slate-500 truncate">${escapeHtml(sub.desc)}</p>
             </div>
           </div>
 
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button type="button" id="syncBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-1.5">
               <i id="syncStatusIcon" class="fa-solid fa-cloud text-slate-400"></i>
               <span id="syncStatusText" class="hidden md:inline">確認中...</span>
             </button>
-            <button type="button" id="openNewBtn" class="px-3.5 py-2 rounded-lg ${major.badgeBg} hover:opacity-90 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs">
-              <i class="fa-solid fa-plus"></i><span>${escapeHtml(sub.name)}を新規登録</span>
+            <button type="button" id="openNewBtn" class="px-3 sm:px-3.5 py-2 rounded-lg ${major.badgeBg} hover:opacity-90 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs">
+              <i class="fa-solid fa-plus"></i><span class="hidden sm:inline">${escapeHtml(sub.name)}を新規登録</span><span class="sm:hidden">新規登録</span>
             </button>
           </div>
         </div>
 
-        <div class="bg-slate-50 border-t border-slate-200/80 px-3 sm:px-6 py-2 overflow-x-auto">
+        <div class="bg-slate-50 border-t border-slate-200/80 px-3 sm:px-6 py-1.5 sm:py-2 overflow-x-auto">
           <div class="max-w-[1600px] mx-auto flex items-center gap-1.5">
             <span class="text-[11px] font-bold text-slate-400 mr-1 shrink-0">${escapeHtml(major.title)}内切替:</span>
             ${siblingTabs}
@@ -181,47 +224,103 @@
         </div>
       </header>
 
+      <!-- スマホ用絞り込み背景オーバーレイ -->
+      <div id="mobileFilterBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-2xs lg:hidden"></div>
+
       <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row min-h-[calc(100vh-6rem)]">
-        <aside id="filterSidebar" class="w-full lg:w-80 xl:w-[350px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 space-y-4 shrink-0">
-          <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
-            <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
-              <i class="fa-solid fa-filter ${major.colorText}"></i>
-              <span>${escapeHtml(sub.name)} 専用絞り込み</span>
-              <span class="text-[10px] font-normal text-slate-400">（複数選択可）</span>
+        <!-- 絞り込みパネル（PCでは左固定サイドバー / スマホではスライドドロワー） -->
+        <aside id="filterSidebar"
+          class="fixed inset-y-0 left-0 z-50 w-[88vw] max-w-sm bg-white border-r border-slate-200 flex flex-col transform -translate-x-full transition-transform duration-200 ease-out shadow-2xl
+                 lg:static lg:inset-auto lg:z-auto lg:w-80 xl:w-[350px] lg:max-w-none lg:translate-x-0 lg:shadow-none lg:block shrink-0">
+
+          <!-- スマホ専用ドロワーヘッダー -->
+          <div class="lg:hidden px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+            <div class="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-sliders ${major.colorText}"></i>
+              <span>${escapeHtml(sub.name)} 絞り込み</span>
             </div>
-            <button type="button" id="resetFilterBtn" class="text-xs text-slate-500 hover:text-rose-600 font-medium">条件クリア</button>
+            <div class="flex items-center gap-3">
+              <button type="button" id="mobileResetFilterBtn" class="text-xs text-rose-600 font-bold">条件クリア</button>
+              <button type="button" id="closeMobileFilterBtn" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-600 flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">フリーワード検索</label>
-            <input type="text" id="searchInput" placeholder="事業所名・電話番号・特徴・メモを検索..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
+          <!-- 絞り込みコンテンツ本体 -->
+          <div class="flex-1 overflow-y-auto p-4 space-y-4">
+            <div class="hidden lg:flex items-center justify-between border-b border-slate-200 pb-2.5">
+              <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-filter ${major.colorText}"></i>
+                <span>${escapeHtml(sub.name)} 専用絞り込み</span>
+                <span class="text-[10px] font-normal text-slate-400">（複数選択可）</span>
+              </div>
+              <button type="button" id="resetFilterBtn" class="text-xs text-slate-500 hover:text-rose-600 font-medium">条件クリア</button>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">フリーワード検索</label>
+              <input type="text" id="searchInput" placeholder="事業所名・電話番号・特徴・メモを検索..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
+            </div>
+
+            <div id="driveTimePanelSlot"></div>
+
+            <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-star text-amber-500 mr-1"></i>お気に入りのみ表示</span>
+                <input type="checkbox" id="favoriteOnlyToggle" class="rounded text-amber-500 w-4 h-4">
+              </label>
+            </div>
+
+            <div id="customFiltersContainer" class="space-y-4"></div>
+
+            <!-- 主担当エリア（地域包括）絞り込み -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+              <label class="text-xs font-bold text-slate-800 flex items-center justify-between">
+                <span class="flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot ${major.colorText}"></i><span>主担当エリア（地域包括）</span></span>
+                <span class="text-[10px] text-slate-400">複数選択可</span>
+              </label>
+              <div id="mainAreaFilters" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
           </div>
 
-          <div id="driveTimePanelSlot"></div>
-
-          <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-star text-amber-500 mr-1"></i>お気に入りのみ表示</span>
-              <input type="checkbox" id="favoriteOnlyToggle" class="rounded text-amber-500 w-4 h-4">
-            </label>
-          </div>
-
-          <div id="customFiltersContainer" class="space-y-4"></div>
-
-          <!-- 主担当エリア（地域包括）絞り込み -->
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-            <label class="text-xs font-bold text-slate-800 flex items-center justify-between">
-              <span class="flex items-center gap-1.5"><i class="fa-solid fa-map-location-dot ${major.colorText}"></i><span>主担当エリア（地域包括）</span></span>
-              <span class="text-[10px] text-slate-400">複数選択可</span>
-            </label>
-            <div id="mainAreaFilters" class="grid grid-cols-2 gap-1.5"></div>
+          <!-- スマホ専用ドロワーフッター（適用ボタン） -->
+          <div class="lg:hidden p-3 border-t border-slate-200 bg-white shrink-0">
+            <button type="button" id="applyMobileFilterBtn" class="w-full py-2.5 rounded-xl ${major.badgeBg} text-white text-sm font-bold shadow-xs flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-check"></i>
+              <span>この条件で表示（<span id="mobileDrawerResultCount">0</span>件）</span>
+            </button>
           </div>
         </aside>
 
-        <main class="flex-1 p-4 sm:p-6 min-w-0">
-          <div class="bg-white rounded-xl border border-slate-200 p-3.5 mb-4 flex items-center justify-between">
+        <!-- メインコンテンツ（スマホでも最初から上部に事業所一覧を表示） -->
+        <main class="flex-1 p-3 sm:p-6 min-w-0">
+          <!-- スマホ用 絞り込み呼び出し＆クイック検索バー -->
+          <div class="lg:hidden bg-white rounded-xl border border-slate-200 p-2.5 mb-3 shadow-2xs space-y-2">
+            <div class="flex items-center gap-2">
+              <button type="button" id="openMobileFilterBtn"
+                class="flex-1 px-3 py-2 rounded-lg ${major.colorBg} border ${major.colorBorder} ${major.colorText} text-xs font-bold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-sliders"></i>
+                <span>絞り込み条件を開く</span>
+                <span id="mobileActiveFilterCount" class="hidden px-1.5 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold"></span>
+              </button>
+              <button type="button" id="mobileQuickFavBtn"
+                class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 flex items-center gap-1 shrink-0">
+                <i id="mobileQuickFavIcon" class="fa-regular fa-star text-amber-500"></i>
+                <span>お気に入り</span>
+              </button>
+            </div>
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="mobileQuickSearchInput" placeholder="事業所名・住所・特徴でクイック検索..."
+                class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs" />
+            </div>
+          </div>
+
+          <!-- 件数・並び替えバー -->
+          <div class="bg-white rounded-xl border border-slate-200 p-3 sm:p-3.5 mb-3 sm:mb-4 flex items-center justify-between gap-2">
             <div class="flex items-baseline gap-1.5">
-              <span id="resultCount" class="text-2xl font-bold ${major.colorText} font-mono">0</span>
+              <span id="resultCount" class="text-xl sm:text-2xl font-bold ${major.colorText} font-mono">0</span>
               <span class="text-xs text-slate-600 font-medium">件 表示中</span>
               <span class="text-xs text-slate-400">/ 全 <span id="totalCount">0</span> 件</span>
             </div>
@@ -233,10 +332,10 @@
             </select>
           </div>
 
-          <div id="facilityContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+          <div id="facilityContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-3.5 sm:gap-4"></div>
           <div id="emptyState" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center">
             <p class="font-bold text-slate-800 mb-1">該当する「${escapeHtml(sub.name)}」の事業所がありません</p>
-            <p class="text-xs text-slate-500 mb-4">絞り込みを解除するか、右上の新規登録ボタンから追加してください。</p>
+            <p class="text-xs text-slate-500 mb-4">絞り込みを解除するか、新規登録ボタンから追加してください。</p>
           </div>
         </main>
       </div>
@@ -388,8 +487,58 @@
     document.getElementById("openNewBtn").onclick = () => openFormModal();
     document.getElementById("closeFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
     document.getElementById("cancelFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
-    document.getElementById("searchInput").oninput = e => { filterState.keyword = e.target.value; applyFilters(); };
-    document.getElementById("favoriteOnlyToggle").onchange = e => { filterState.favoriteOnly = e.target.checked; applyFilters(); };
+
+    // スマホ絞り込みドロワー制御
+    document.getElementById("openMobileFilterBtn").onclick = openMobileFilterDrawer;
+    document.getElementById("closeMobileFilterBtn").onclick = closeMobileFilterDrawer;
+    document.getElementById("applyMobileFilterBtn").onclick = closeMobileFilterDrawer;
+    document.getElementById("mobileFilterBackdrop").onclick = closeMobileFilterDrawer;
+    document.getElementById("mobileResetFilterBtn").onclick = resetAllFilters;
+
+    // 検索入力（PC側とスマホ上部クイック検索を双方向同期）
+    const searchInput = document.getElementById("searchInput");
+    const mobileQuickSearchInput = document.getElementById("mobileQuickSearchInput");
+    searchInput.oninput = e => {
+      filterState.keyword = e.target.value;
+      if (mobileQuickSearchInput) mobileQuickSearchInput.value = e.target.value;
+      applyFilters();
+    };
+    mobileQuickSearchInput.oninput = e => {
+      filterState.keyword = e.target.value;
+      if (searchInput) searchInput.value = e.target.value;
+      applyFilters();
+    };
+
+    // お気に入りトグル（PC側とスマホ上部クイックボタンを双方向同期）
+    const favToggle = document.getElementById("favoriteOnlyToggle");
+    const mobileQuickFavBtn = document.getElementById("mobileQuickFavBtn");
+    function syncFavUI() {
+      const on = filterState.favoriteOnly;
+      if (favToggle) favToggle.checked = on;
+      const icon = document.getElementById("mobileQuickFavIcon");
+      if (mobileQuickFavBtn) {
+        mobileQuickFavBtn.classList.toggle("bg-amber-50", on);
+        mobileQuickFavBtn.classList.toggle("border-amber-300", on);
+        mobileQuickFavBtn.classList.toggle("text-amber-800", on);
+        mobileQuickFavBtn.classList.toggle("bg-slate-50", !on);
+        mobileQuickFavBtn.classList.toggle("border-slate-200", !on);
+        mobileQuickFavBtn.classList.toggle("text-slate-700", !on);
+      }
+      if (icon) {
+        icon.className = on ? "fa-solid fa-star text-amber-500" : "fa-regular fa-star text-amber-500";
+      }
+    }
+    favToggle.onchange = e => {
+      filterState.favoriteOnly = e.target.checked;
+      syncFavUI();
+      applyFilters();
+    };
+    mobileQuickFavBtn.onclick = () => {
+      filterState.favoriteOnly = !filterState.favoriteOnly;
+      syncFavUI();
+      applyFilters();
+    };
+
     document.getElementById("sortSelect").onchange = () => applyFilters();
     document.getElementById("resetFilterBtn").onclick = resetAllFilters;
     document.getElementById("facilityForm").onsubmit = saveFacility;
@@ -431,10 +580,14 @@
       if (e.target.id === "photoLightbox") closePhotoLightbox();
     };
     document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        closeMobileFilterDrawer();
+        closePhotoLightbox();
+        return;
+      }
       const lb = document.getElementById("photoLightbox");
       if (!lb || lb.classList.contains("hidden")) return;
-      if (e.key === "Escape") closePhotoLightbox();
-      else if (e.key === "ArrowLeft") stepLightbox(-1);
+      if (e.key === "ArrowLeft") stepLightbox(-1);
       else if (e.key === "ArrowRight") stepLightbox(1);
     });
   }
@@ -757,6 +910,9 @@
 
     document.getElementById("resultCount").textContent = filtered.length;
     document.getElementById("totalCount").textContent = baseList.length;
+    const drawerCount = document.getElementById("mobileDrawerResultCount");
+    if (drawerCount) drawerCount.textContent = filtered.length;
+    updateActiveFilterBadge();
 
     const container = document.getElementById("facilityContainer");
     const empty = document.getElementById("emptyState");
@@ -1167,7 +1323,17 @@
   function resetAllFilters() {
     filterState = { keyword: "", favoriteOnly: false, mainAreas: [], customFilters: {} };
     document.getElementById("searchInput").value = "";
+    const mobileQuickSearchInput = document.getElementById("mobileQuickSearchInput");
+    if (mobileQuickSearchInput) mobileQuickSearchInput.value = "";
     document.getElementById("favoriteOnlyToggle").checked = false;
+    const mobileQuickFavBtn = document.getElementById("mobileQuickFavBtn");
+    const mobileQuickFavIcon = document.getElementById("mobileQuickFavIcon");
+    if (mobileQuickFavBtn) {
+      mobileQuickFavBtn.classList.remove("bg-amber-50", "border-amber-300", "text-amber-800");
+      mobileQuickFavBtn.classList.add("bg-slate-50", "border-slate-200", "text-slate-700");
+    }
+    if (mobileQuickFavIcon) mobileQuickFavIcon.className = "fa-regular fa-star text-amber-500";
+
     (window.PAGE_SCHEMA.filterGroups || []).forEach(g => updateCustomChipUI(g.key));
     document.querySelectorAll(".main-area-chip").forEach(b => {
       b.setAttribute("aria-pressed", "false");
