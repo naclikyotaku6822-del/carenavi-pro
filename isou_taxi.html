@@ -14,12 +14,12 @@
       filterGroups: [
         { key: "transportType", label: "運行区分", mode: "OR", options: ["介護タクシー（介護保険・通院等乗降介助）", "福祉タクシー（一般乗用・自費）", "福祉有償運送（NPO・社協等）", "民間救急（看護師同乗可）"] },
         { key: "vehicleSpec", label: "車両設備・貸出機材", mode: "AND", options: ["車椅子乗車可", "リクライニング車椅子対応", "ストレッチャー乗車可", "車椅子無料貸出あり", "スロープ・リフト装備"] },
-        { key: "assistOptions", label: "介助・支払い対応", mode: "AND", options: ["階段昇降介助（2名体制可）", "室内・ベッドからの移乗介助", "院内付き添い対応可", "福祉タクシー券利用可", "土日祝・夜間対応可"] }
+        { key: "assistOptions", label: "介助・支払い対応", mode: "AND", options: ["階段昇降介助（2名体制可）", "室内・ベッドからの移乗介助", "院内付き添い対応可", "福祉タクシー券利用可", "土曜対応可", "日祝対応可", "夜間・早朝対応可"] }
       ],
       formFields: [
         { key: "transportType", label: "運行区分", type: "checkboxes", options: ["介護タクシー（介護保険・通院等乗降介助）", "福祉タクシー（一般乗用・自費）", "福祉有償運送（NPO・社協等）", "民間救急（看護師同乗可）"] },
         { key: "vehicleSpec", label: "車両設備・貸出機材", type: "checkboxes", options: ["車椅子乗車可", "リクライニング車椅子対応", "ストレッチャー乗車可", "車椅子無料貸出あり", "スロープ・リフト装備"] },
-        { key: "assistOptions", label: "介助・支払い対応", type: "checkboxes", options: ["階段昇降介助（2名体制可）", "室内・ベッドからの移乗介助", "院内付き添い対応可", "福祉タクシー券利用可", "土日祝・夜間対応可"] },
+        { key: "assistOptions", label: "介助・支払い対応", type: "checkboxes", options: ["階段昇降介助（2名体制可）", "室内・ベッドからの移乗介助", "院内付き添い対応可", "福祉タクシー券利用可", "土曜対応可", "日祝対応可", "夜間・早朝対応可"] },
         { key: "fareDetail", label: "初乗り運賃・介助料金目安", shortLabel: "料金目安", type: "text", placeholder: "例：初乗り700円 / 乗降介助1,000円 / 階段介助1階につき1,000円" }
       ]
     };
