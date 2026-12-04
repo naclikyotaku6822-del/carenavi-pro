@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>歯科 | ケアナビ Pro 長崎市</title>
+  <title>歯科（訪問歯科・口腔ケア） | ケアナビ Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script>
@@ -11,65 +11,53 @@
       serviceId: "shika",
       filterGroups: [
         {
-          key: "dentalCareType",
-          label: "居宅療養管理指導・訪問歯科区分",
+          key: "dentalServices",
+          label: "訪問歯科診療・対応内容",
           mode: "AND",
           options: [
-            "居宅療養管理指導（歯科医師）実施",
-            "居宅療養管理指導（歯科衛生士）実施",
-            "訪問歯科診療対応（在宅・施設往診）",
-            "外来バリアフリー・車椅子診療対応"
-          ]
-        },
-        {
-          key: "dentalTreatments",
-          label: "対応処置・専門ケア・営業日",
-          mode: "AND",
-          options: [
-            "専門的口腔ケア・口腔衛生指導",
-            "摂食嚥下機能評価・嚥下リハビリ（VE・VF等）",
-            "義歯（入れ歯）作製・調整・修理",
-            "周術期・がん治療・緩和ケア口腔管理",
-            "認知症・寝たきり患者対応実績豊富",
-            "ポータブル歯科ユニット・レントゲン完備",
-            "土曜営業",
-            "日祝営業"
+            "訪問歯科診療（虫歯・歯周病・抜歯）",
+            "義歯（入れ歯）作製・修理・調整",
+            "居宅療養管理指導（歯科医師）",
+            "居宅療養管理指導（歯科衛生士・口腔ケア）",
+            "摂食嚥下リハビリ・嚥下内視鏡（VE）",
+            "口腔機能管理・誤嚥性肺炎予防",
+            "施設（特養・老健・GH）への定期訪問",
+            "土曜訪問対応",
+            "新規患者受入可"
           ]
         }
       ],
       formFields: [
         {
-          key: "dentalCareType",
-          label: "居宅療養管理指導・訪問歯科区分",
+          key: "dentalServices",
+          label: "訪問歯科診療・対応内容（複数選択可）",
+          shortLabel: "診療内容",
           type: "checkboxes",
           options: [
-            "居宅療養管理指導（歯科医師）実施",
-            "居宅療養管理指導（歯科衛生士）実施",
-            "訪問歯科診療対応（在宅・施設往診）",
-            "外来バリアフリー・車椅子診療対応"
+            "訪問歯科診療（虫歯・歯周病・抜歯）",
+            "義歯（入れ歯）作製・修理・調整",
+            "居宅療養管理指導（歯科医師）",
+            "居宅療養管理指導（歯科衛生士・口腔ケア）",
+            "摂食嚥下リハビリ・嚥下内視鏡（VE）",
+            "口腔機能管理・誤嚥性肺炎予防",
+            "施設（特養・老健・GH）への定期訪問",
+            "土曜訪問対応",
+            "新規患者受入可"
           ]
         },
         {
-          key: "dentalTreatments",
-          label: "対応処置・専門ケア・営業日",
-          type: "checkboxes",
-          options: [
-            "専門的口腔ケア・口腔衛生指導",
-            "摂食嚥下機能評価・嚥下リハビリ（VE・VF等）",
-            "義歯（入れ歯）作製・調整・修理",
-            "周術期・がん治療・緩和ケア口腔管理",
-            "認知症・寝たきり患者対応実績豊富",
-            "ポータブル歯科ユニット・レントゲン完備",
-            "土曜営業",
-            "日祝営業"
-          ]
-        },
-        {
-          key: "visitScheduleNote",
-          label: "訪問診療曜日・依頼方法・特徴",
-          shortLabel: "訪問曜日・特徴",
+          key: "visitSchedule",
+          label: "訪問診療の実施曜日・時間帯",
+          shortLabel: "訪問曜日",
           type: "text",
-          placeholder: "例：火・水・金の午後が訪問診療枠、口腔ケアのみの衛生士訪問も相談可"
+          placeholder: "例：火・水・金の9:30〜17:00（昼休み時間帯も相談可）"
+        },
+        {
+          key: "equipmentNote",
+          label: "ポータブル機器・対応条件（駐車スペース等）",
+          shortLabel: "機器・条件",
+          type: "text",
+          placeholder: "例：ポータブルレントゲン・切削ユニット完備、コンセント1口借用"
         }
       ]
     };
