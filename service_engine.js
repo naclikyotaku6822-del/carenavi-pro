@@ -24,28 +24,28 @@
     title: ""
   };
 
-  // 旧「居宅療養管理指導」データの自動マイグレーション（原則 yakkyoku へ移行）
-  function migrateLegacyRecords(list) {
+  // 旧「居宅療養管理指導」データを薬局（yakkyoku）へ自動移行する正規化処理
+  function migrateFacilitiesList(list) {
     if (!Array.isArray(list)) return { list: [], changed: false };
     let changed = false;
-    const nextList = list.map(item => {
+    const out = list.map(item => {
       if (!item || typeof item !== "object") return item;
-      const st = String(item.serviceType || "").trim();
-      if (st === "kyotaku_ryoyo" || st === "medical_guidance" || st === "居宅療養管理指導") {
+      const rawType = String(item.serviceType || "").trim();
+      if (rawType === "kyotaku_ryoyo" || rawType === "medical_guidance" || rawType === "居宅療養管理指導") {
         changed = true;
         return { ...item, serviceType: "yakkyoku" };
       }
-      if (st === "訪問診療" || st === "往診") {
+      if (rawType === "訪問診療" || rawType === "往診") {
         changed = true;
         return { ...item, serviceType: "byouin_shinryojo" };
       }
-      if (st === "訪問歯科") {
+      if (rawType === "訪問歯科" || rawType === "訪問歯科診療") {
         changed = true;
         return { ...item, serviceType: "shika" };
       }
       return item;
     });
-    return { list: nextList, changed };
+    return { list: out, changed };
   }
 
   // 旧「土日祝営業」等の単一チェック値を「土曜」「日祝」へ自動展開する互換ヘルパー
@@ -192,7 +192,7 @@
       const merged = [];
       if (f2) merged.push(...JSON.parse(f2));
       if (f1) JSON.parse(f1).forEach(x => { if (!merged.some(m => m.id === x.id)) merged.push(x); });
-      const migrated = migrateLegacyRecords(merged);
+      const migrated = migrateFacilitiesList(merged);
       allFacilities = migrated.list;
       if (migrated.changed) {
         try {
@@ -208,15 +208,16 @@
       const res = await fetch(`${CFG.GAS_API_URL}?t=${Date.now()}`, { cache: "no-store" });
       const data = await res.json();
       if (data.status === "ok" || data.status === "success") {
-        let needsSaveBack = false;
         if (Array.isArray(data.facilities)) {
-          const migrated = migrateLegacyRecords(data.facilities);
+          const migrated = migrateFacilitiesList(data.facilities);
           allFacilities = migrated.list;
-          needsSaveBack = migrated.changed;
           try {
             localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify(allFacilities));
           } catch (storageErr) {
             console.warn("localStorage容量上限のためキャッシュ保存をスキップしました", storageErr);
+          }
+          if (migrated.changed) {
+            await saveToCloud();
           }
         }
         applyFilters();
@@ -225,11 +226,7 @@
         } else {
           handleHashRouting();
         }
-        if (needsSaveBack) {
-          await saveToCloud();
-        } else {
-          setSyncBadge("ok", "クラウド同期済");
-        }
+        setSyncBadge("ok", "クラウド同期済");
         if (manual) showToast("最新データを取得しました");
       }
     } catch (e) {
@@ -2253,4 +2250,99 @@
       phone: document.getElementById("formPhone").value.trim(),
       phone2: document.getElementById("formPhone2").value.trim(),
       fax: document.getElementById("formFax").value.trim(),
-      contact: document.getElementBy
+      contact: document.getElementById("formContact").value.trim(),
+      area: mainArea,
+      areas: mainArea ? [mainArea] : [],
+      areaText: areaText,
+      homepage: document.getElementById("formHomepage").value.trim(),
+      address: addrVal,
+      hours: hideHoursAndHolidays ? "" : (hoursEl ? hoursEl.value.trim() : ""),
+      holidays: hideHoursAndHolidays ? "" : (holidaysEl ? holidaysEl.value.trim() : ""),
+      memo: document.getElementById("formMemo").value.trim(),
+      photos: draftPhotos,
+      attachments: draftAttachments,
+      customData,
+      favorite: false,
+      updatedAt: new Date().toISOString().split("T")[0]
+    };
+
+    if (id) {
+      const idx = allFacilities.findIndex(f => f.id === id);
+      if (idx !== -1) {
+        record.favorite = allFacilities[idx].favorite;
+        allFacilities[idx] = { ...allFacilities[idx], ...record };
+      }
+    } else {
+      allFacilities.unshift(record);
+    }
+
+    cardSlideIndex[record.id] = 0;
+    document.getElementById("formModal").classList.add("hidden");
+    applyFilters();
+    if (currentDetailId === record.id) {
+      renderDetailModal(record.id, false);
+    }
+    await saveToCloud();
+    showToast("保存しました");
+  }
+
+  function resetAllFilters() {
+    filterState = { keyword: "", favoriteOnly: false, mainAreas: [], customFilters: {} };
+    document.getElementById("searchInput").value = "";
+    const mobileQuickSearchInput = document.getElementById("mobileQuickSearchInput");
+    if (mobileQuickSearchInput) mobileQuickSearchInput.value = "";
+    document.getElementById("favoriteOnlyToggle").checked = false;
+    const mobileQuickFavBtn = document.getElementById("mobileQuickFavBtn");
+    const mobileQuickFavIcon = document.getElementById("mobileQuickFavIcon");
+    if (mobileQuickFavBtn) {
+      mobileQuickFavBtn.classList.remove("bg-amber-50", "border-amber-300", "text-amber-800");
+      mobileQuickFavBtn.classList.add("bg-slate-50", "border-slate-200", "text-slate-700");
+    }
+    if (mobileQuickFavIcon) mobileQuickFavIcon.className = "fa-regular fa-star text-amber-500";
+
+    (window.PAGE_SCHEMA.filterGroups || []).forEach(g => updateCustomChipUI(g.key));
+    document.querySelectorAll(".main-area-chip").forEach(b => {
+      b.setAttribute("aria-pressed", "false");
+      b.classList.remove("bg-teal-600", "text-white", "border-teal-600");
+      b.classList.add("bg-white", "text-slate-700");
+      const chk = b.querySelector(".area-check");
+      if (chk) chk.classList.add("hidden");
+    });
+    if (typeof window.resetDriveTimeFilter === "function") window.resetDriveTimeFilter();
+    applyFilters();
+  }
+
+  window.__toggleFav = async id => {
+    const f = allFacilities.find(x => x.id === id);
+    if (!f) return;
+    f.favorite = !f.favorite;
+    applyFilters();
+    if (currentDetailId === id) {
+      renderDetailModal(id, false);
+    }
+    await saveToCloud();
+  };
+  window.__editFac = id => openFormModal(id);
+  window.__deleteFac = async id => {
+    if (!confirm("この事業所を削除しますか？")) return;
+    allFacilities = allFacilities.filter(x => x.id !== id);
+    if (currentDetailId === id) {
+      closeDetailModal(true);
+    }
+    applyFilters();
+    await saveToCloud();
+    showToast("削除しました");
+  };
+
+  function showToast(msg) {
+    const el = document.createElement("div");
+    el.className = "bg-teal-800 text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium";
+    el.textContent = msg;
+    document.getElementById("toastContainer").appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  function escapeHtml(s) {
+    return s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+})();
