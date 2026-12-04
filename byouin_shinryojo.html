@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>病院・診療所 | ケアナビ Pro 長崎市</title>
+  <title>病院・診療所（訪問診療） | ケアナビ Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script>
@@ -11,46 +11,95 @@
       serviceId: "byouin_shinryojo",
       filterGroups: [
         {
-          key: "institutionType",
-          label: "居宅療養管理指導・在宅医療区分",
+          key: "medicalSystem",
+          label: "診療体制・受入機能",
           mode: "AND",
           options: [
-            "居宅療養管理指導（医師）実施",
-            "訪問診療対応",
-            "往診対応",
-            "在宅療養支援病院",
-            "在宅療養支援診療所",
-            "地域連携室・医療相談室あり"
+            "定期訪問診療（月2回等）",
+            "緊急時24時間往診対応",
+            "在宅看取り・ターミナル対応",
+            "機能強化型在宅療養支援病院・診療所",
+            "在宅療養支援病院・診療所",
+            "居宅療養管理指導（医師）",
+            "居宅療養管理指導（管理栄養士）",
+            "土曜診療・往診対応",
+            "新規患者受入可"
+          ]
+        },
+        {
+          key: "medicalProcedures",
+          label: "対応可能な医療処置・疾患",
+          mode: "AND",
+          options: [
+            "在宅酸素療法（HOT）",
+            "胃ろう・腸ろう管理",
+            "経鼻経管栄養",
+            "中心静脈栄養（IVH・CVポート）",
+            "医療用麻薬・疼痛緩和（PCAポンプ）",
+            "尿道カテーテル・膀胱ろう管理",
+            "人工呼吸器管理",
+            "気管切開管理",
+            "褥瘡・創傷処置",
+            "認知症・精神疾患対応"
           ]
         }
       ],
       formFields: [
         {
-          key: "institutionType",
-          label: "居宅療養管理指導・在宅医療区分",
+          key: "medicalSystem",
+          label: "診療体制・受入機能（複数選択可）",
+          shortLabel: "診療体制",
           type: "checkboxes",
           options: [
-            "居宅療養管理指導（医師）実施",
-            "訪問診療対応",
-            "往診対応",
-            "在宅療養支援病院",
-            "在宅療養支援診療所",
-            "地域連携室・医療相談室あり"
+            "定期訪問診療（月2回等）",
+            "緊急時24時間往診対応",
+            "在宅看取り・ターミナル対応",
+            "機能強化型在宅療養支援病院・診療所",
+            "在宅療養支援病院・診療所",
+            "居宅療養管理指導（医師）",
+            "居宅療養管理指導（管理栄養士）",
+            "土曜診療・往診対応",
+            "新規患者受入可"
+          ]
+        },
+        {
+          key: "medicalProcedures",
+          label: "対応可能な医療処置・疾患（複数選択可）",
+          shortLabel: "医療処置",
+          type: "checkboxes",
+          options: [
+            "在宅酸素療法（HOT）",
+            "胃ろう・腸ろう管理",
+            "経鼻経管栄養",
+            "中心静脈栄養（IVH・CVポート）",
+            "医療用麻薬・疼痛緩和（PCAポンプ）",
+            "尿道カテーテル・膀胱ろう管理",
+            "人工呼吸器管理",
+            "気管切開管理",
+            "褥瘡・創傷処置",
+            "認知症・精神疾患対応"
           ]
         },
         {
           key: "departments",
-          label: "対応診療科目",
-          shortLabel: "対応診療科目",
+          label: "標榜診療科・専門分野",
+          shortLabel: "診療科",
           type: "text",
-          placeholder: "例：内科・循環器内科・消化器内科・緩和ケア科・整形外科"
+          placeholder: "例：内科、消化器内科、緩和ケア内科、神経内科"
         },
         {
-          key: "bedCounts",
-          label: "病床数（精神・療養・一般・回復期・地域包括ケア）",
-          shortLabel: "病床数",
+          key: "visitDays",
+          label: "訪問診療の実施曜日・時間帯",
+          shortLabel: "訪問曜日",
           type: "text",
-          placeholder: "例：精神0床・療養60床・一般40床・回復期40床・地域包括ケア40床"
+          placeholder: "例：月・火・木・金の午後（13:30〜17:30）"
+        },
+        {
+          key: "hospitalCollaboration",
+          label: "後方支援病院・連携体制・紹介手順",
+          shortLabel: "連携・紹介",
+          type: "text",
+          placeholder: "例：長崎みなとメディカルセンター連携、地域連携室へ事前FAX要"
         }
       ]
     };
