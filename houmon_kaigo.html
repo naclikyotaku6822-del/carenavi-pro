@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>訪問介護（ホームヘルプ） | ケアナビ Pro 長崎市</title>
+  <title>訪問介護 | ケアナビ Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script>
@@ -12,93 +12,128 @@
       filterGroups: [
         {
           key: "serviceTypes",
-          label: "対応サービス・専門体制",
+          label: "提供サービス・対応区分",
           mode: "AND",
           options: [
             "身体介護",
             "生活援助",
             "通院等乗降介助",
-            "介護予防・総合事業",
-            "夜間対応型訪問介護",
-            "定期巡回・随時対応型訪問介護看護",
-            "喀痰吸引等認定特定行為業務従事者配置",
-            "認知症専門ケア加算対応",
-            "男性ヘルパー在籍",
-            "自費サービス併用可"
+            "夜間対応型",
+            "定期巡回型",
+            "早朝・夜間対応可",
+            "24時間対応可",
+            "土曜営業",
+            "日祝営業",
+            "自費サービス対応"
           ]
         },
         {
-          key: "operatingTime",
-          label: "営業日・対応時間帯・加算",
+          key: "careFeatures",
+          label: "支援体制・受入対応",
           mode: "AND",
           options: [
-            "早朝・夜間対応可",
-            "深夜対応可",
-            "土曜営業",
-            "日祝営業",
-            "2時間未満間隔（頻回訪問）相談可",
-            "特定事業所加算取得"
+            "男性ヘルパー在籍",
+            "女性ヘルパー指定可",
+            "喀痰吸引等認定特定行為",
+            "認知症ケア対応",
+            "看取り・ターミナル対応",
+            "障がい福祉（居宅・重度）併設",
+            "生活保護受入可",
+            "新規受入可"
+          ]
+        },
+        {
+          key: "additions",
+          label: "加算・体制",
+          mode: "AND",
+          options: [
+            "特定事業所加算Ⅰ",
+            "特定事業所加算Ⅱ",
+            "特定事業所加算Ⅲ",
+            "特定事業所加算Ⅳ",
+            "特定事業所加算Ⅴ",
+            "初回加算対応",
+            "緊急時訪問介護加算"
           ]
         }
       ],
       formFields: [
         {
           key: "serviceTypes",
-          label: "対応サービス・専門体制",
+          label: "提供サービス・対応区分（複数選択可）",
+          shortLabel: "区分",
           type: "checkboxes",
           options: [
             "身体介護",
             "生活援助",
             "通院等乗降介助",
-            "介護予防・総合事業",
-            "夜間対応型訪問介護",
-            "定期巡回・随時対応型訪問介護看護",
-            "喀痰吸引等認定特定行為業務従事者配置",
-            "認知症専門ケア加算対応",
-            "男性ヘルパー在籍",
-            "自費サービス併用可"
-          ]
-        },
-        {
-          key: "selfPayPhysicalFee",
-          label: "自費利用時の料金（身体介護）",
-          shortLabel: "自費（身体）",
-          type: "text",
-          placeholder: "例：30分 2,200円 / 60分 4,000円（税込・交通費別途）"
-        },
-        {
-          key: "selfPayLifeFee",
-          label: "自費利用時の料金（生活援助）",
-          shortLabel: "自費（生活）",
-          type: "text",
-          placeholder: "例：30分 1,500円 / 60分 2,800円（院内介助・大掃除等）"
-        },
-        {
-          key: "operatingTime",
-          label: "営業日・対応時間帯・加算",
-          type: "checkboxes",
-          options: [
+            "夜間対応型",
+            "定期巡回型",
             "早朝・夜間対応可",
-            "深夜対応可",
+            "24時間対応可",
             "土曜営業",
             "日祝営業",
-            "2時間未満間隔（頻回訪問）相談可",
-            "特定事業所加算取得"
+            "自費サービス対応"
           ]
         },
         {
-          key: "staffingNote",
-          label: "ヘルパー人員・男女比・得意領域",
-          shortLabel: "人員・特徴",
-          type: "text",
-          placeholder: "例：常勤6名・非常勤12名（男性ヘルパー3名）、重度身体介護・排泄介助に強み"
+          key: "careFeatures",
+          label: "支援体制・受入対応（複数選択可）",
+          shortLabel: "体制",
+          type: "checkboxes",
+          options: [
+            "男性ヘルパー在籍",
+            "女性ヘルパー指定可",
+            "喀痰吸引等認定特定行為",
+            "認知症ケア対応",
+            "看取り・ターミナル対応",
+            "障がい福祉（居宅・重度）併設",
+            "生活保護受入可",
+            "新規受入可"
+          ]
         },
         {
-          key: "vacancyNote",
-          label: "空き枠状況目安",
-          shortLabel: "空き枠",
+          key: "additions",
+          label: "算定加算（複数選択可）",
+          shortLabel: "加算",
+          type: "checkboxes",
+          options: [
+            "特定事業所加算Ⅰ",
+            "特定事業所加算Ⅱ",
+            "特定事業所加算Ⅲ",
+            "特定事業所加算Ⅳ",
+            "特定事業所加算Ⅴ",
+            "初回加算対応",
+            "緊急時訪問介護加算"
+          ]
+        },
+        {
+          key: "helperCount",
+          label: "ヘルパー体制・人数目安",
+          shortLabel: "ヘルパー体制",
           type: "text",
-          placeholder: "例：午前中の生活援助は余裕あり、夕方17時以降の身体介護は要相談"
+          placeholder: "例：常勤5名・登録12名（介護福祉士8名）"
+        },
+        {
+          key: "selfPayBody",
+          label: "自費利用時の料金（身体介護）",
+          shortLabel: "自費(身体)",
+          type: "text",
+          placeholder: "例：30分 1,800円 / 60分 3,300円（税込）"
+        },
+        {
+          key: "selfPayLife",
+          label: "自費利用時の料金（生活援助）",
+          shortLabel: "自費(生活)",
+          type: "text",
+          placeholder: "例：30分 1,300円 / 60分 2,500円（税込）"
+        },
+        {
+          key: "selfPayNote",
+          label: "自費利用の条件・備考（交通費・キャンセル料等）",
+          shortLabel: "自費備考",
+          type: "text",
+          placeholder: "例：介護保険併用時のみ可、交通費1回300円、前日17時までキャンセル無料"
         }
       ]
     };
