@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>薬局 | ケアナビ Pro 長崎市</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "yakkyoku",
+      filterGroups: [
+        {
+          key: "pharmacyCareType",
+          label: "居宅療養管理指導・在宅訪問体制",
+          mode: "AND",
+          options: [
+            "居宅療養管理指導（薬剤師）実施",
+            "医療保険の在宅患者訪問薬剤管理指導対応",
+            "お薬配達・居宅訪問服薬指導対応",
+            "一包化・服薬カレンダー/お薬BOXセット対応",
+            "残薬整理・処方提案（減薬調整）対応"
+          ]
+        },
+        {
+          key: "pharmacyEquipmentAndSystem",
+          label: "調剤設備・緊急対応・営業日",
+          mode: "AND",
+          options: [
+            "24時間連絡・緊急調剤対応",
+            "医療用麻薬（疼痛緩和）取扱",
+            "無菌調剤室・クリーンベンチ完備（IVH・輸液対応）",
+            "経管栄養剤・衛生材料取扱",
+            "オンライン服薬指導対応",
+            "土曜営業",
+            "日祝営業"
+          ]
+        }
+      ],
+      formFields: [
+        {
+          key: "pharmacyCareType",
+          label: "居宅療養管理指導・在宅訪問体制",
+          type: "checkboxes",
+          options: [
+            "居宅療養管理指導（薬剤師）実施",
+            "医療保険の在宅患者訪問薬剤管理指導対応",
+            "お薬配達・居宅訪問服薬指導対応",
+            "一包化・服薬カレンダー/お薬BOXセット対応",
+            "残薬整理・処方提案（減薬調整）対応"
+          ]
+        },
+        {
+          key: "pharmacyEquipmentAndSystem",
+          label: "調剤設備・緊急対応・営業日",
+          type: "checkboxes",
+          options: [
+            "24時間連絡・緊急調剤対応",
+            "医療用麻薬（疼痛緩和）取扱",
+            "無菌調剤室・クリーンベンチ完備（IVH・輸液対応）",
+            "経管栄養剤・衛生材料取扱",
+            "オンライン服薬指導対応",
+            "土曜営業",
+            "日祝営業"
+          ]
+        },
+        {
+          key: "deliveryAndNote",
+          label: "訪問対応エリア・配達条件・特徴",
+          shortLabel: "訪問・特徴",
+          type: "text",
+          placeholder: "例：在宅担当薬剤師3名在籍、個人宅・施設とも訪問可、処方箋FAX事前受付"
+        }
+      ]
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
+</body>
+</html>

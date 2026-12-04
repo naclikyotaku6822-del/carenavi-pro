@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>歯科 | ケアナビ Pro 長崎市</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "shika",
+      filterGroups: [
+        {
+          key: "dentalCareType",
+          label: "居宅療養管理指導・訪問歯科区分",
+          mode: "AND",
+          options: [
+            "居宅療養管理指導（歯科医師）実施",
+            "居宅療養管理指導（歯科衛生士）実施",
+            "訪問歯科診療対応（在宅・施設往診）",
+            "外来バリアフリー・車椅子診療対応"
+          ]
+        },
+        {
+          key: "dentalTreatments",
+          label: "対応処置・専門ケア・営業日",
+          mode: "AND",
+          options: [
+            "専門的口腔ケア・口腔衛生指導",
+            "摂食嚥下機能評価・嚥下リハビリ（VE・VF等）",
+            "義歯（入れ歯）作製・調整・修理",
+            "周術期・がん治療・緩和ケア口腔管理",
+            "認知症・寝たきり患者対応実績豊富",
+            "ポータブル歯科ユニット・レントゲン完備",
+            "土曜営業",
+            "日祝営業"
+          ]
+        }
+      ],
+      formFields: [
+        {
+          key: "dentalCareType",
+          label: "居宅療養管理指導・訪問歯科区分",
+          type: "checkboxes",
+          options: [
+            "居宅療養管理指導（歯科医師）実施",
+            "居宅療養管理指導（歯科衛生士）実施",
+            "訪問歯科診療対応（在宅・施設往診）",
+            "外来バリアフリー・車椅子診療対応"
+          ]
+        },
+        {
+          key: "dentalTreatments",
+          label: "対応処置・専門ケア・営業日",
+          type: "checkboxes",
+          options: [
+            "専門的口腔ケア・口腔衛生指導",
+            "摂食嚥下機能評価・嚥下リハビリ（VE・VF等）",
+            "義歯（入れ歯）作製・調整・修理",
+            "周術期・がん治療・緩和ケア口腔管理",
+            "認知症・寝たきり患者対応実績豊富",
+            "ポータブル歯科ユニット・レントゲン完備",
+            "土曜営業",
+            "日祝営業"
+          ]
+        },
+        {
+          key: "visitScheduleNote",
+          label: "訪問診療曜日・依頼方法・特徴",
+          shortLabel: "訪問曜日・特徴",
+          type: "text",
+          placeholder: "例：火・水・金の午後が訪問診療枠、口腔ケアのみの衛生士訪問も相談可"
+        }
+      ]
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
+</body>
+</html>

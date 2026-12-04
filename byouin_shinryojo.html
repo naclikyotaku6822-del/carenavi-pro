@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>病院・診療所 | ケアナビ Pro 長崎市</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "byouin_shinryojo",
+      filterGroups: [
+        {
+          key: "institutionType",
+          label: "居宅療養管理指導・在宅医療区分",
+          mode: "AND",
+          options: [
+            "居宅療養管理指導（医師）実施",
+            "訪問診療対応",
+            "往診対応",
+            "在宅療養支援病院",
+            "在宅療養支援診療所",
+            "地域連携室・医療相談室あり"
+          ]
+        }
+      ],
+      formFields: [
+        {
+          key: "institutionType",
+          label: "居宅療養管理指導・在宅医療区分",
+          type: "checkboxes",
+          options: [
+            "居宅療養管理指導（医師）実施",
+            "訪問診療対応",
+            "往診対応",
+            "在宅療養支援病院",
+            "在宅療養支援診療所",
+            "地域連携室・医療相談室あり"
+          ]
+        },
+        {
+          key: "departments",
+          label: "対応診療科目",
+          shortLabel: "対応診療科目",
+          type: "text",
+          placeholder: "例：内科・循環器内科・消化器内科・緩和ケア科・整形外科"
+        },
+        {
+          key: "bedCounts",
+          label: "病床数（精神・療養・一般・回復期・地域包括ケア）",
+          shortLabel: "病床数",
+          type: "text",
+          placeholder: "例：精神0床・療養60床・一般40床・回復期40床・地域包括ケア40床"
+        }
+      ]
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
+</body>
+</html>
