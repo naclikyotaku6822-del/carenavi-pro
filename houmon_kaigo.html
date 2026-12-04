@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>訪問介護 | ケアナビ Pro 長崎市</title>
+  <title>訪問介護（ホームヘルプ） | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script>
@@ -11,74 +11,76 @@
       serviceId: "houmon_kaigo",
       filterGroups: [
         {
-          key: "serviceTypeDetail",
-          label: "提供サービス・対応区分",
+          key: "serviceTypes",
+          label: "対応サービス・専門体制",
           mode: "AND",
           options: [
             "身体介護",
             "生活援助",
             "通院等乗降介助",
-            "総合事業（訪問型サービス）",
-            "障がい福祉（居宅介護・重度訪問）",
-            "自費サービス（保険外）対応"
+            "介護予防・総合事業",
+            "喀痰吸引等認定特定行為業務従事者配置",
+            "認知症専門ケア加算対応",
+            "男性ヘルパー在籍",
+            "自費サービス併用可"
           ]
         },
         {
-          key: "timeAndSystem",
-          label: "対応時間帯・加算・体制",
+          key: "operatingTime",
+          label: "営業日・対応時間帯・加算",
           mode: "AND",
           options: [
-            "早朝・夜間対応（6〜8時 / 18〜22時）",
-            "深夜対応（22〜6時）",
-            "土日祝営業",
-            "特定事業所加算あり",
-            "認知症専門ケア加算・対応可",
-            "男性ヘルパー在籍",
-            "看取り・ターミナル対応"
+            "早朝・夜間対応可",
+            "深夜対応可",
+            "土曜営業",
+            "日祝営業",
+            "2時間未満間隔（頻回訪問）相談可",
+            "特定事業所加算取得"
           ]
         }
       ],
       formFields: [
         {
-          key: "serviceTypeDetail",
-          label: "提供サービス・対応区分",
+          key: "serviceTypes",
+          label: "対応サービス・専門体制",
           type: "checkboxes",
           options: [
             "身体介護",
             "生活援助",
             "通院等乗降介助",
-            "総合事業（訪問型サービス）",
-            "障がい福祉（居宅介護・重度訪問）",
-            "自費サービス（保険外）対応"
+            "介護予防・総合事業",
+            "喀痰吸引等認定特定行為業務従事者配置",
+            "認知症専門ケア加算対応",
+            "男性ヘルパー在籍",
+            "自費サービス併用可"
           ]
         },
         {
-          key: "timeAndSystem",
-          label: "対応時間帯・加算・体制",
+          key: "operatingTime",
+          label: "営業日・対応時間帯・加算",
           type: "checkboxes",
           options: [
-            "早朝・夜間対応（6〜8時 / 18〜22時）",
-            "深夜対応（22〜6時）",
-            "土日祝営業",
-            "特定事業所加算あり",
-            "認知症専門ケア加算・対応可",
-            "男性ヘルパー在籍",
-            "看取り・ターミナル対応"
+            "早朝・夜間対応可",
+            "深夜対応可",
+            "土曜営業",
+            "日祝営業",
+            "2時間未満間隔（頻回訪問）相談可",
+            "特定事業所加算取得"
           ]
         },
         {
-          key: "selfPayPrice",
-          label: "自費サービス料金・利用条件",
-          shortLabel: "自費料金",
+          key: "staffingNote",
+          label: "ヘルパー人員・男女比・得意領域",
+          shortLabel: "人員・特徴",
           type: "text",
-          placeholder: "例：身体1時間 3,000円 / 生活1時間 2,200円（介護保険併用時のみ可・病院内付き添い対応）"
+          placeholder: "例：常勤6名・非常勤12名（男性ヘルパー3名）、重度身体介護・排泄介助に強み"
         },
         {
           key: "vacancyNote",
-          label: "新規受入・空き曜日・時間帯の目安",
-          shortLabel: "受入状況",
+          label: "空き枠状況目安",
+          shortLabel: "空き枠",
           type: "text",
-          placeholder: "例：午前中の生活援助は空きあり、夕方17時以降の身体介護は要相談"
+          placeholder: "例：午前中の生活援助は余裕あり、夕方17時以降の身体介護は要相談"
         }
       ]
     };
