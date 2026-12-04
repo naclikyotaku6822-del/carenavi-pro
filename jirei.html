@@ -24,7 +24,7 @@
             <span class="hidden sm:inline text-slate-300">/</span>
             <h1 class="font-bold text-slate-900 text-sm sm:text-lg truncate">福祉用具・住宅改修 事例集</h1>
           </div>
-          <p class="hidden md:block text-xs text-slate-500 truncate">写真（複数枚スライド）・添付資料・ホームページ・費用・施工業者データベース</p>
+          <p class="hidden md:block text-xs text-slate-500 truncate">写真（複数枚スライド）・添付資料・ホームページ・導入経緯＆ポイントデータベース</p>
         </div>
       </div>
 
@@ -53,7 +53,7 @@
 
       <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">フリーワード検索</label>
-        <input type="text" id="searchInput" placeholder="タイトル・業者名・用具名・工夫点..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
+        <input type="text" id="searchInput" placeholder="タイトル・業者名・導入経緯・ポイント..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
       </div>
 
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
@@ -128,16 +128,6 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">ホームページURL</label>
             <input type="url" id="caseHomepage" placeholder="https://..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">総工事費・レンタル月額・自己負担目安</label>
-            <input type="text" id="caseCost" placeholder="例：月額 400円（1割負担） / 総額 185,000円" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">対象者像・住所・エリア</label>
-            <input type="text" id="caseClientInfo" placeholder="例：要介護2・屋内歩行器利用・長崎市" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-          </div>
         </div>
 
         <div>
@@ -148,6 +138,22 @@
         <div>
           <label class="block text-xs font-bold text-slate-800 mb-1.5">種別</label>
           <div id="formWorkTypesBox" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+        </div>
+
+        <!-- 導入経緯 -->
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1">
+            <i class="fa-solid fa-clipboard-list text-emerald-600 mr-1"></i>導入経緯
+          </label>
+          <textarea id="caseBackground" rows="3" placeholder="例：玄関框の段差（25cm）でのつまずきリスクが高まり、退院後の在宅生活継続に向けて導入を検討。" class="w-full px-3 py-2 border border-slate-300 bg-slate-50/60 rounded-lg text-sm"></textarea>
+        </div>
+
+        <!-- ポイント -->
+        <div>
+          <label class="block text-xs font-bold text-amber-800 mb-1">
+            <i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i>ポイント
+          </label>
+          <textarea id="casePoints" rows="3" placeholder="例：既存タイルを傷つけないようベースプレート式を採用。動線上で握りやすい位置に縦手すりを配置。" class="w-full px-3 py-2 border border-amber-300 bg-amber-50/40 rounded-lg text-sm"></textarea>
         </div>
 
         <!-- 写真（複数枚スライド用）アップロード -->
@@ -172,11 +178,6 @@
             </label>
           </div>
           <div id="attachmentsPreview" class="space-y-1.5"></div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-amber-800 mb-1">課題・工夫したポイント・メモ</label>
-          <textarea id="caseMemo" rows="3" placeholder="選定理由や設置時の工夫点、注意点などを入力" class="w-full px-3 py-2 border border-amber-300 bg-amber-50/40 rounded-lg text-sm"></textarea>
         </div>
 
         <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
@@ -302,6 +303,16 @@
         return String(item.homepage || item.url || item.hp || cd.homepage || cd.url || "").trim();
       }
 
+      function extractBackground(item) {
+        const cd = item.customData || {};
+        return String(item.background || cd.background || "").trim();
+      }
+
+      function extractPoints(item) {
+        const cd = item.customData || {};
+        return String(item.points || cd.points || item.memo || "").trim();
+      }
+
       function isJireiRecord(f) {
         if (!f) return false;
         const st = String(f.serviceType || "").trim();
@@ -377,7 +388,6 @@
               }
             });
 
-            // ローカルにしかない事例データがあれば保護してマージ
             const localOnly = getJireiList().filter(lj => !combined.some(sf => sf.id === lj.id));
             allFacilities = [...localOnly, ...combined];
 
@@ -643,9 +653,8 @@
           document.getElementById("caseTitle").value = item.name || "";
           document.getElementById("caseContractor").value = item.corp || "";
           document.getElementById("caseHomepage").value = extractHomepage(item);
-          document.getElementById("caseCost").value = cd.cost || "";
-          document.getElementById("caseClientInfo").value = cd.clientInfo || item.address || "";
-          document.getElementById("caseMemo").value = item.memo || "";
+          document.getElementById("caseBackground").value = extractBackground(item);
+          document.getElementById("casePoints").value = extractPoints(item);
 
           const places = Array.isArray(cd.places) ? cd.places : [];
           document.querySelectorAll('input[name="formPlaces"]').forEach(c => c.checked = places.includes(c.value));
@@ -670,6 +679,8 @@
         const workTypes = Array.from(document.querySelectorAll('input[name="formWorkTypes"]:checked')).map(c => c.value);
         const today = new Date().toISOString().split("T")[0];
         const homepage = document.getElementById("caseHomepage").value.trim();
+        const background = document.getElementById("caseBackground").value.trim();
+        const points = document.getElementById("casePoints").value.trim();
 
         const existing = editId ? allFacilities.find(f => f.id === editId) : null;
         const prevCd = existing && existing.customData ? existing.customData : {};
@@ -682,7 +693,9 @@
           corp: document.getElementById("caseContractor").value.trim(),
           homepage: homepage,
           url: homepage,
-          memo: document.getElementById("caseMemo").value.trim(),
+          background: background,
+          points: points,
+          memo: points,
           photos: draftPhotos,
           attachments: draftAttachments,
           favorite: existing ? Boolean(existing.favorite) : false,
@@ -690,8 +703,8 @@
           customData: {
             ...prevCd,
             homepage: homepage,
-            cost: document.getElementById("caseCost").value.trim(),
-            clientInfo: document.getElementById("caseClientInfo").value.trim(),
+            background: background,
+            points: points,
             places,
             workTypes,
             photos: draftPhotos,
@@ -734,12 +747,14 @@
           const cd = item.customData || {};
           const places = Array.isArray(cd.places) ? cd.places : [];
           const works = Array.isArray(cd.workTypes) ? cd.workTypes : [];
+          const background = extractBackground(item);
+          const points = extractPoints(item);
 
           if (filterState.places.length > 0 && !filterState.places.some(p => places.includes(p))) return false;
           if (filterState.workTypes.length > 0 && !filterState.workTypes.some(w => works.includes(w))) return false;
 
           if (kw) {
-            const blob = [item.name, item.corp, item.memo, item.address, cd.cost, cd.clientInfo, ...places, ...works].join(" ").toLowerCase();
+            const blob = [item.name, item.corp, background, points, ...places, ...works].join(" ").toLowerCase();
             if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
           }
           return true;
@@ -772,6 +787,8 @@
           const photos = extractAllPhotos(item);
           const attachments = extractAttachments(item);
           const homepage = extractHomepage(item);
+          const background = extractBackground(item);
+          const points = extractPoints(item);
           const curIdx = Math.min(slideIndexes[item.id] || 0, Math.max(0, photos.length - 1));
           const curPhoto = photos[curIdx];
 
@@ -829,13 +846,31 @@
                     ` : ""}
                   </div>
 
-                  <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 text-xs grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <div><span class="text-slate-500">業者・事業所:</span> <strong class="text-slate-800">${escapeHtml(item.corp || "-")}</strong></div>
-                    <div><span class="text-slate-500">費用目安:</span> <strong class="text-emerald-700">${escapeHtml(cd.cost || "-")}</strong></div>
-                    <div class="sm:col-span-2"><span class="text-slate-500">対象者・エリア:</span> <span class="text-slate-800">${escapeHtml(cd.clientInfo || item.address || "-")}</span></div>
-                  </div>
+                  ${item.corp ? `
+                    <div class="text-xs text-slate-600 flex items-center gap-1.5">
+                      <i class="fa-solid fa-building text-slate-400"></i>
+                      <span>業者・事業所:</span>
+                      <strong class="text-slate-800">${escapeHtml(item.corp)}</strong>
+                    </div>
+                  ` : ""}
 
-                  ${item.memo ? `<div class="bg-amber-50/80 border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-700 whitespace-pre-line">${escapeHtml(item.memo)}</div>` : ""}
+                  ${background ? `
+                    <div class="bg-slate-50 border border-slate-200/90 rounded-xl px-3.5 py-2.5 space-y-1">
+                      <div class="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                        <i class="fa-solid fa-clipboard-list"></i><span>導入経緯</span>
+                      </div>
+                      <div class="text-xs text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(background)}</div>
+                    </div>
+                  ` : ""}
+
+                  ${points ? `
+                    <div class="bg-amber-50/80 border border-amber-200 rounded-xl px-3.5 py-2.5 space-y-1">
+                      <div class="text-[11px] font-bold text-amber-800 flex items-center gap-1">
+                        <i class="fa-solid fa-lightbulb text-amber-500"></i><span>ポイント</span>
+                      </div>
+                      <div class="text-xs text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(points)}</div>
+                    </div>
+                  ` : ""}
 
                   <!-- 添付ファイル一覧 -->
                   ${attachments.length > 0 ? `
