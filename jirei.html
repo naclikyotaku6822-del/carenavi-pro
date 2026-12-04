@@ -189,6 +189,7 @@
     <div class="px-4 py-3 flex items-center justify-between text-white bg-black/50">
       <div class="flex items-center gap-2 min-w-0">
         <span id="lightboxBadge" class="px-2.5 py-0.5 rounded bg-emerald-600 text-xs font-bold shrink-0">写真</span>
+        <span id="lightboxCounter" class="text-xs font-mono text-white/80 shrink-0">1 / 1</span>
         <h3 id="lightboxTitle" class="text-sm font-bold truncate"></h3>
       </div>
       <button type="button" id="closeLightboxBtn" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center">
@@ -254,7 +255,6 @@
           f1.forEach(x => { if (!merged.some(m => m.id === x.id)) merged.push(x); });
         }
 
-        // 旧事例配列（cases_v1等）に残っていたデータがあれば統一フォーマットに変換して統合
         if (Array.isArray(oldCases)) {
           oldCases.forEach((c, idx) => {
             const cid = c.id || `case_${Date.now()}_${idx}`;
@@ -291,11 +291,19 @@
           .filter(p => p && p.dataUrl);
       }
 
+      function isJireiRecord(f) {
+        if (!f) return false;
+        const st = String(f.serviceType || "").trim();
+        if (st === SERVICE_ID || st === "jirei" || st === "住宅改修事例" || st === "住宅改修・住環境整備 事例集") return true;
+        if (typeof CFG.resolveService === "function") {
+          const res = CFG.resolveService(st);
+          if (res && res.sub && res.sub.id === SERVICE_ID) return true;
+        }
+        return false;
+      }
+
       function getJireiList() {
-        return allFacilities.filter(f => {
-          const st = String(f.serviceType || "");
-          return st === SERVICE_ID || st === "jirei" || st === "住宅改修事例" || st === "住宅改修・住環境整備 事例集";
-        });
+        return allFacilities.filter(isJireiRecord);
       }
 
       async function syncFromCloud(manual = false) {
@@ -307,7 +315,6 @@
             const serverFacilities = Array.isArray(data.facilities) ? data.facilities : [];
             const serverCases = Array.isArray(data.cases) ? data.cases : [];
 
-            // サーバー側の cases 配列に保存されていたデータも取りこぼさず統合
             serverCases.forEach((c, idx) => {
               const cid = c.id || `case_srv_${idx}`;
               if (!serverFacilities.some(f => f.id === cid)) {
@@ -332,7 +339,6 @@
               }
             });
 
-            // ローカルにしかない事例データがあればクラウド側へマージして保護
             const localOnlyJirei = getJireiList().filter(lj => !serverFacilities.some(sf => sf.id === lj.id));
             allFacilities = [...localOnlyJirei, ...serverFacilities];
 
@@ -417,6 +423,37 @@
         `).join("");
       }
 
+      function compressImageToDataUrl(file, maxDim = 1024, quality = 0.72) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+              let { width, height } = img;
+              if (width > maxDim || height > maxDim) {
+                if (width >= height) {
+                  height = Math.round((height * maxDim) / width);
+                  width = maxDim;
+                } else {
+                  width = Math.round((width * maxDim) / height);
+                  height = maxDim;
+                }
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, width, height);
+              resolve(canvas.toDataURL("image/jpeg", quality));
+            };
+            img.onerror = reject;
+            img.src = ev.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
       function bindEvents() {
         document.getElementById("syncBtn").onclick = () => syncFromCloud(true);
         document.getElementById("openNewCaseBtn").onclick = () => openCaseModal();
@@ -442,4 +479,340 @@
             if (active) filterState.places.push(val); else filterState.places.splice(idx, 1);
             btn.classList.toggle("bg-emerald-600", active);
             btn.classList.toggle("text-white", active);
-            btn.classList
+            btn.classList.toggle("border-emerald-600", active);
+            btn.classList.toggle("bg-white", !active);
+            btn.classList.toggle("text-slate-700", !active);
+            renderCases();
+          };
+        });
+
+        document.querySelectorAll(".filter-work-chip").forEach(btn => {
+          btn.onclick = () => {
+            const val = btn.dataset.work;
+            const idx = filterState.workTypes.indexOf(val);
+            const active = idx === -1;
+            if (active) filterState.workTypes.push(val); else filterState.workTypes.splice(idx, 1);
+            btn.classList.toggle("bg-emerald-600", active);
+            btn.classList.toggle("text-white", active);
+            btn.classList.toggle("border-emerald-600", active);
+            btn.classList.toggle("bg-white", !active);
+            btn.classList.toggle("text-slate-700", !active);
+            renderCases();
+          };
+        });
+
+        document.getElementById("resetFilterBtn").onclick = () => {
+          filterState = { keyword: "", favoriteOnly: false, places: [], workTypes: [] };
+          document.getElementById("searchInput").value = "";
+          document.getElementById("favoriteOnlyToggle").checked = false;
+          document.querySelectorAll(".filter-place-chip, .filter-work-chip").forEach(btn => {
+            btn.classList.remove("bg-emerald-600", "text-white", "border-emerald-600");
+            btn.classList.add("bg-white", "text-slate-700");
+          });
+          renderCases();
+        };
+
+        document.getElementById("beforePhotosInput").onchange = async e => {
+          const files = Array.from(e.target.files || []);
+          for (const f of files) {
+            try {
+              const dataUrl = await compressImageToDataUrl(f, 1024, 0.72);
+              draftBeforePhotos.push({ name: f.name, dataUrl });
+            } catch (err) { console.error(err); }
+          }
+          e.target.value = "";
+          renderDraftPhotoPreviews();
+        };
+
+        document.getElementById("afterPhotosInput").onchange = async e => {
+          const files = Array.from(e.target.files || []);
+          for (const f of files) {
+            try {
+              const dataUrl = await compressImageToDataUrl(f, 1024, 0.72);
+              draftAfterPhotos.push({ name: f.name, dataUrl });
+            } catch (err) { console.error(err); }
+          }
+          e.target.value = "";
+          renderDraftPhotoPreviews();
+        };
+
+        document.getElementById("closeLightboxBtn").onclick = () => document.getElementById("photoLightbox").classList.add("hidden");
+        document.getElementById("lightboxPrevBtn").onclick = () => stepLightbox(-1);
+        document.getElementById("lightboxNextBtn").onclick = () => stepLightbox(1);
+        document.getElementById("photoLightbox").onclick = e => {
+          if (e.target.id === "photoLightbox") document.getElementById("photoLightbox").classList.add("hidden");
+        };
+      }
+
+      function renderDraftPhotoPreviews() {
+        const bBox = document.getElementById("beforePhotosPreview");
+        const aBox = document.getElementById("afterPhotosPreview");
+
+        bBox.innerHTML = draftBeforePhotos.length
+          ? draftBeforePhotos.map((p, i) => `
+              <div class="relative aspect-video rounded-lg overflow-hidden border border-slate-300 bg-slate-200">
+                <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                <button type="button" onclick="window.__rmBefore(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+            `).join("")
+          : `<div class="col-span-full text-[11px] text-slate-400 py-2">未添付</div>`;
+
+        aBox.innerHTML = draftAfterPhotos.length
+          ? draftAfterPhotos.map((p, i) => `
+              <div class="relative aspect-video rounded-lg overflow-hidden border border-emerald-300 bg-emerald-100">
+                <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                <button type="button" onclick="window.__rmAfter(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+            `).join("")
+          : `<div class="col-span-full text-[11px] text-slate-400 py-2">未添付</div>`;
+      }
+
+      window.__rmBefore = i => { draftBeforePhotos.splice(i, 1); renderDraftPhotoPreviews(); };
+      window.__rmAfter = i => { draftAfterPhotos.splice(i, 1); renderDraftPhotoPreviews(); };
+
+      function openCaseModal(editId = null) {
+        document.getElementById("caseForm").reset();
+        document.getElementById("caseId").value = editId || "";
+        draftBeforePhotos = [];
+        draftAfterPhotos = [];
+
+        if (editId) {
+          const item = allFacilities.find(f => f.id === editId);
+          if (!item) return;
+          const cd = item.customData || {};
+          document.getElementById("caseModalTitle").textContent = "住宅改修事例 編集";
+          document.getElementById("caseTitle").value = item.name || "";
+          document.getElementById("caseContractor").value = item.corp || "";
+          document.getElementById("caseCost").value = cd.cost || "";
+          document.getElementById("caseClientInfo").value = cd.clientInfo || "";
+          document.getElementById("caseDateArea").value = cd.dateArea || "";
+          document.getElementById("caseMemo").value = item.memo || "";
+
+          const places = Array.isArray(cd.places) ? cd.places : [];
+          document.querySelectorAll('input[name="formPlaces"]').forEach(c => c.checked = places.includes(c.value));
+
+          const works = Array.isArray(cd.workTypes) ? cd.workTypes : [];
+          document.querySelectorAll('input[name="formWorkTypes"]').forEach(c => c.checked = works.includes(c.value));
+
+          draftBeforePhotos = normalizePhotoList(cd.beforePhotos).map(p => ({ ...p }));
+          draftAfterPhotos = normalizePhotoList(cd.afterPhotos).map(p => ({ ...p }));
+        } else {
+          document.getElementById("caseModalTitle").textContent = "住宅改修事例 新規登録";
+        }
+
+        renderDraftPhotoPreviews();
+        document.getElementById("caseModal").classList.remove("hidden");
+      }
+
+      async function handleSaveCase(e) {
+        e.preventDefault();
+        const editId = document.getElementById("caseId").value;
+        const places = Array.from(document.querySelectorAll('input[name="formPlaces"]:checked')).map(c => c.value);
+        const workTypes = Array.from(document.querySelectorAll('input[name="formWorkTypes"]:checked')).map(c => c.value);
+        const today = new Date().toISOString().split("T")[0];
+
+        const record = {
+          id: editId || `case_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          serviceType: SERVICE_ID,
+          name: document.getElementById("caseTitle").value.trim(),
+          corp: document.getElementById("caseContractor").value.trim(),
+          memo: document.getElementById("caseMemo").value.trim(),
+          favorite: false,
+          updatedAt: today,
+          customData: {
+            cost: document.getElementById("caseCost").value.trim(),
+            clientInfo: document.getElementById("caseClientInfo").value.trim(),
+            dateArea: document.getElementById("caseDateArea").value.trim(),
+            places,
+            workTypes,
+            beforePhotos: draftBeforePhotos,
+            afterPhotos: draftAfterPhotos
+          }
+        };
+
+        if (editId) {
+          const idx = allFacilities.findIndex(f => f.id === editId);
+          if (idx !== -1) {
+            record.favorite = Boolean(allFacilities[idx].favorite);
+            allFacilities[idx] = { ...allFacilities[idx], ...record };
+          }
+        } else {
+          allFacilities.unshift(record);
+        }
+
+        document.getElementById("caseModal").classList.add("hidden");
+        renderCases();
+        await saveToCloud();
+        showToast("改修事例を保存しました");
+      }
+
+      function renderCases() {
+        const baseList = getJireiList();
+        const kw = filterState.keyword.trim().toLowerCase();
+
+        const filtered = baseList.filter(item => {
+          if (filterState.favoriteOnly && !item.favorite) return false;
+          const cd = item.customData || {};
+          const places = Array.isArray(cd.places) ? cd.places : [];
+          const works = Array.isArray(cd.workTypes) ? cd.workTypes : [];
+
+          if (filterState.places.length > 0 && !filterState.places.some(p => places.includes(p))) return false;
+          if (filterState.workTypes.length > 0 && !filterState.workTypes.some(w => works.includes(w))) return false;
+
+          if (kw) {
+            const blob = [item.name, item.corp, item.memo, cd.cost, cd.clientInfo, cd.dateArea, ...places, ...works].join(" ").toLowerCase();
+            if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
+          }
+          return true;
+        });
+
+        const sortBy = document.getElementById("sortSelect").value;
+        filtered.sort((a, b) => {
+          if (sortBy === "favorite" && a.favorite !== b.favorite) return b.favorite ? 1 : -1;
+          if (sortBy === "title") return (a.name || "").localeCompare(b.name || "", "ja");
+          return (b.updatedAt || "").localeCompare(a.updatedAt || "");
+        });
+
+        document.getElementById("resultCount").textContent = filtered.length;
+        document.getElementById("totalCount").textContent = baseList.length;
+
+        const container = document.getElementById("caseContainer");
+        const empty = document.getElementById("emptyState");
+
+        if (filtered.length === 0) {
+          container.innerHTML = "";
+          empty.classList.remove("hidden");
+          return;
+        }
+        empty.classList.add("hidden");
+
+        container.innerHTML = filtered.map(item => {
+          const cd = item.customData || {};
+          const places = Array.isArray(cd.places) ? cd.places : [];
+          const works = Array.isArray(cd.workTypes) ? cd.workTypes : [];
+          const befores = normalizePhotoList(cd.beforePhotos);
+          const afters = normalizePhotoList(cd.afterPhotos);
+
+          return `
+            <article class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col justify-between">
+              <div>
+                <div class="h-1.5 w-full bg-emerald-600"></div>
+
+                <!-- Before / After 写真比較 -->
+                ${(befores.length || afters.length) ? `
+                  <div class="grid grid-cols-2 gap-0.5 bg-slate-900">
+                    <div class="relative h-44 sm:h-52 bg-slate-800 overflow-hidden">
+                      ${befores.length ? `
+                        <img src="${befores[0].dataUrl}" onclick="window.__openCaseLightbox('${item.id}', 'before', 0)"
+                          class="w-full h-full object-cover cursor-zoom-in hover:scale-105 transition" />
+                        <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-slate-900/80 text-white text-[11px] font-bold">Before${befores.length > 1 ? ` (${befores.length}枚)` : ""}</span>
+                      ` : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">Before写真なし</div>`}
+                    </div>
+                    <div class="relative h-44 sm:h-52 bg-slate-800 overflow-hidden">
+                      ${afters.length ? `
+                        <img src="${afters[0].dataUrl}" onclick="window.__openCaseLightbox('${item.id}', 'after', 0)"
+                          class="w-full h-full object-cover cursor-zoom-in hover:scale-105 transition" />
+                        <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-emerald-600/95 text-white text-[11px] font-bold">After${afters.length > 1 ? ` (${afters.length}枚)` : ""}</span>
+                      ` : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">After写真なし</div>`}
+                    </div>
+                  </div>
+                ` : ""}
+
+                <div class="p-4 sm:p-5 space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex flex-wrap gap-1.5">
+                      ${places.map(p => `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(p)}</span>`).join("")}
+                      ${works.map(w => `<span class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">${escapeHtml(w)}</span>`).join("")}
+                    </div>
+                    <button type="button" onclick="window.__toggleCaseFav('${item.id}')" class="text-lg shrink-0">
+                      <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300 hover:text-amber-400'}"></i>
+                    </button>
+                  </div>
+
+                  <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">${escapeHtml(item.name)}</h3>
+
+                  <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 text-xs grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <div><span class="text-slate-500">施工業者:</span> <strong class="text-slate-800">${escapeHtml(item.corp || "-")}</strong></div>
+                    <div><span class="text-slate-500">費用目安:</span> <strong class="text-emerald-700">${escapeHtml(cd.cost || "-")}</strong></div>
+                    <div class="sm:col-span-2"><span class="text-slate-500">対象者像:</span> <span class="text-slate-800">${escapeHtml(cd.clientInfo || "-")}</span></div>
+                    ${cd.dateArea ? `<div class="sm:col-span-2"><span class="text-slate-500">施工時期・地域:</span> <span class="text-slate-700">${escapeHtml(cd.dateArea)}</span></div>` : ""}
+                  </div>
+
+                  ${item.memo ? `<div class="bg-amber-50/80 border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-700 whitespace-pre-line">${escapeHtml(item.memo)}</div>` : ""}
+                </div>
+              </div>
+
+              <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-[11px] text-slate-400">更新: ${escapeHtml(item.updatedAt || "-")}</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="window.__deleteCase('${item.id}')" class="px-2.5 py-1 rounded text-xs text-rose-600 hover:bg-rose-50">削除</button>
+                  <button type="button" onclick="window.__editCase('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:border-emerald-500">編集する</button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join("");
+      }
+
+      window.__openCaseLightbox = (id, phase, idx) => {
+        const item = allFacilities.find(f => f.id === id);
+        if (!item) return;
+        const cd = item.customData || {};
+        const befores = normalizePhotoList(cd.beforePhotos).map(p => ({ ...p, badge: "Before（改修前）" }));
+        const afters = normalizePhotoList(cd.afterPhotos).map(p => ({ ...p, badge: "After（改修後）" }));
+        const all = [...befores, ...afters];
+        if (!all.length) return;
+        const start = phase === "after" ? befores.length + idx : idx;
+        lightbox = { items: all, index: Math.max(0, Math.min(start, all.length - 1)), title: item.name || "改修事例写真" };
+        renderLightbox();
+        document.getElementById("photoLightbox").classList.remove("hidden");
+      };
+
+      function stepLightbox(delta) {
+        if (lightbox.items.length <= 1) return;
+        lightbox.index = (lightbox.index + delta + lightbox.items.length) % lightbox.items.length;
+        renderLightbox();
+      }
+
+      function renderLightbox() {
+        const cur = lightbox.items[lightbox.index];
+        if (!cur) return;
+        document.getElementById("lightboxBadge").textContent = cur.badge;
+        document.getElementById("lightboxCounter").textContent = `${lightbox.index + 1} / ${lightbox.items.length}`;
+        document.getElementById("lightboxTitle").textContent = lightbox.title;
+        document.getElementById("lightboxImg").src = cur.dataUrl;
+      }
+
+      window.__toggleCaseFav = async id => {
+        const item = allFacilities.find(f => f.id === id);
+        if (!item) return;
+        item.favorite = !item.favorite;
+        renderCases();
+        await saveToCloud();
+      };
+
+      window.__editCase = id => openCaseModal(id);
+
+      window.__deleteCase = async id => {
+        if (!confirm("この改修事例を削除しますか？")) return;
+        allFacilities = allFacilities.filter(f => f.id !== id);
+        renderCases();
+        await saveToCloud();
+        showToast("削除しました");
+      };
+
+      function showToast(msg) {
+        const el = document.createElement("div");
+        el.className = "bg-emerald-800 text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium";
+        el.textContent = msg;
+        document.getElementById("toastContainer").appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+      }
+
+      function escapeHtml(s) {
+        return s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+    })();
+  </script>
+</body>
+</html>
