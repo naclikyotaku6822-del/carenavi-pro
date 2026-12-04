@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>薬局 | ケアナビ Pro 長崎市</title>
+  <title>薬局（在宅訪問・居宅療養管理指導） | ケアナビ Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script>
@@ -11,65 +11,64 @@
       serviceId: "yakkyoku",
       filterGroups: [
         {
-          key: "pharmacyCareType",
-          label: "居宅療養管理指導・在宅訪問体制",
+          key: "pharmacyServices",
+          label: "在宅対応・調剤機能",
           mode: "AND",
           options: [
-            "居宅療養管理指導（薬剤師）実施",
-            "医療保険の在宅患者訪問薬剤管理指導対応",
-            "お薬配達・居宅訪問服薬指導対応",
-            "一包化・服薬カレンダー/お薬BOXセット対応",
-            "残薬整理・処方提案（減薬調整）対応"
-          ]
-        },
-        {
-          key: "pharmacyEquipmentAndSystem",
-          label: "調剤設備・緊急対応・営業日",
-          mode: "AND",
-          options: [
-            "24時間連絡・緊急調剤対応",
-            "医療用麻薬（疼痛緩和）取扱",
-            "無菌調剤室・クリーンベンチ完備（IVH・輸液対応）",
-            "経管栄養剤・衛生材料取扱",
-            "オンライン服薬指導対応",
+            "在宅訪問服薬指導可",
+            "居宅療養管理指導（薬剤師）",
+            "医療用麻薬調剤・管理可",
+            "無菌調剤（中心静脈栄養・輸液）",
+            "一包化・粉砕・簡易懸濁対応",
+            "お薬カレンダー・配薬ボックスセット",
+            "残薬整理・服薬状況報告書送付",
+            "24時間緊急時連絡・調剤対応",
             "土曜営業",
-            "日祝営業"
+            "日祝営業",
+            "新規在宅受入可"
           ]
         }
       ],
       formFields: [
         {
-          key: "pharmacyCareType",
-          label: "居宅療養管理指導・在宅訪問体制",
+          key: "pharmacyServices",
+          label: "在宅対応・調剤機能（複数選択可）",
+          shortLabel: "在宅機能",
           type: "checkboxes",
           options: [
-            "居宅療養管理指導（薬剤師）実施",
-            "医療保険の在宅患者訪問薬剤管理指導対応",
-            "お薬配達・居宅訪問服薬指導対応",
-            "一包化・服薬カレンダー/お薬BOXセット対応",
-            "残薬整理・処方提案（減薬調整）対応"
-          ]
-        },
-        {
-          key: "pharmacyEquipmentAndSystem",
-          label: "調剤設備・緊急対応・営業日",
-          type: "checkboxes",
-          options: [
-            "24時間連絡・緊急調剤対応",
-            "医療用麻薬（疼痛緩和）取扱",
-            "無菌調剤室・クリーンベンチ完備（IVH・輸液対応）",
-            "経管栄養剤・衛生材料取扱",
-            "オンライン服薬指導対応",
+            "在宅訪問服薬指導可",
+            "居宅療養管理指導（薬剤師）",
+            "医療用麻薬調剤・管理可",
+            "無菌調剤（中心静脈栄養・輸液）",
+            "一包化・粉砕・簡易懸濁対応",
+            "お薬カレンダー・配薬ボックスセット",
+            "残薬整理・服薬状況報告書送付",
+            "24時間緊急時連絡・調剤対応",
             "土曜営業",
-            "日祝営業"
+            "日祝営業",
+            "新規在宅受入可"
           ]
         },
         {
-          key: "deliveryAndNote",
-          label: "訪問対応エリア・配達条件・特徴",
-          shortLabel: "訪問・特徴",
+          key: "pharmacistInfo",
+          label: "在宅担当薬剤師・体制",
+          shortLabel: "担当薬剤師",
           type: "text",
-          placeholder: "例：在宅担当薬剤師3名在籍、個人宅・施設とも訪問可、処方箋FAX事前受付"
+          placeholder: "例：在宅専任薬剤師2名、施設・個人宅ともに実績多数"
+        },
+        {
+          key: "deliveryAreaNote",
+          label: "配達・訪問可能エリア・時間帯",
+          shortLabel: "訪問条件",
+          type: "text",
+          placeholder: "例：薬局から半径5km圏内（長崎市中心部〜南部）、平日9:00〜18:00"
+        },
+        {
+          key: "medicalSupplies",
+          label: "衛生材料・医療機器（経管栄養チューブ・針等）取扱",
+          shortLabel: "衛生材料",
+          type: "text",
+          placeholder: "例：血糖測定チップ・インスリン針・胃ろう栄養セット取扱可"
         }
       ]
     };
