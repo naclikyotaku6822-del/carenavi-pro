@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>住宅改修・住環境整備 事例集 | ケアナビ Pro 長崎市</title>
+  <title>福祉用具・住宅改修 事例集 | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script src="config.js"></script>
@@ -20,11 +20,11 @@
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="hidden sm:inline text-xs font-bold text-emerald-700">住宅改修・福祉用具 事例集</span>
+            <span class="hidden sm:inline text-xs font-bold text-emerald-700">福祉用具・住宅改修</span>
             <span class="hidden sm:inline text-slate-300">/</span>
-            <h1 class="font-bold text-slate-900 text-sm sm:text-lg truncate">住宅改修・住環境整備 事例集</h1>
+            <h1 class="font-bold text-slate-900 text-sm sm:text-lg truncate">福祉用具・住宅改修 事例集</h1>
           </div>
-          <p class="hidden md:block text-xs text-slate-500 truncate">玄関・浴室・トイレ・廊下・スロープの写真（Before / After）＆費用・施工業者データベース</p>
+          <p class="hidden md:block text-xs text-slate-500 truncate">写真（複数枚スライド）・添付資料・ホームページ・費用・施工業者データベース</p>
         </div>
       </div>
 
@@ -34,7 +34,7 @@
           <span id="syncStatusText" class="hidden sm:inline">確認中...</span>
         </button>
         <button type="button" id="openNewCaseBtn" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs">
-          <i class="fa-solid fa-plus"></i><span>事例を新規登録</span>
+          <i class="fa-solid fa-plus"></i><span>新規登録</span>
         </button>
       </div>
     </div>
@@ -46,30 +46,34 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
         <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
           <i class="fa-solid fa-filter text-emerald-600"></i>
-          <span>改修事例 絞り込み</span>
+          <span>事例 絞り込み</span>
         </div>
         <button type="button" id="resetFilterBtn" class="text-xs text-slate-500 hover:text-rose-600 font-medium">条件クリア</button>
       </div>
 
       <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">フリーワード検索</label>
-        <input type="text" id="searchInput" placeholder="タイトル・施工業者・疾患名・工夫点..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
+        <input type="text" id="searchInput" placeholder="タイトル・業者名・用具名・工夫点..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
       </div>
 
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-        <label class="block text-xs font-bold text-slate-800">改修場所（複数選択可）</label>
+        <label class="block text-xs font-bold text-slate-800">場所・カテゴリ（複数選択可）</label>
         <div id="placeFilters" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-        <label class="block text-xs font-bold text-slate-800">工事種別（複数選択可）</label>
+        <label class="block text-xs font-bold text-slate-800">種別（複数選択可）</label>
         <div id="workTypeFilters" class="flex flex-wrap gap-1.5"></div>
       </div>
 
-      <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+      <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2">
         <label class="flex items-center justify-between cursor-pointer">
-          <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-star text-amber-500 mr-1"></i>お気に入り事例のみ</span>
+          <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-star text-amber-500 mr-1"></i>お気に入りのみ</span>
           <input type="checkbox" id="favoriteOnlyToggle" class="rounded text-amber-500 w-4 h-4">
+        </label>
+        <label class="flex items-center justify-between cursor-pointer">
+          <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-image text-emerald-600 mr-1"></i>写真ありのみ</span>
+          <input type="checkbox" id="photoOnlyToggle" class="rounded text-emerald-600 w-4 h-4">
         </label>
       </div>
     </aside>
@@ -79,26 +83,26 @@
       <div class="bg-white rounded-xl border border-slate-200 p-3.5 mb-4 flex items-center justify-between gap-2">
         <div class="flex items-baseline gap-1.5">
           <span id="resultCount" class="text-2xl font-bold text-emerald-600 font-mono">0</span>
-          <span class="text-xs text-slate-600 font-medium">件の事例を表示中</span>
+          <span class="text-xs text-slate-600 font-medium">件を表示中</span>
           <span class="text-xs text-slate-400">/ 全 <span id="totalCount">0</span> 件</span>
         </div>
         <select id="sortSelect" class="bg-slate-50 border border-slate-300 text-xs sm:text-sm rounded-lg px-2.5 py-1.5 font-medium">
           <option value="updated">更新日が新しい順</option>
           <option value="favorite">お気に入り優先</option>
-          <option value="title">タイトル順</option>
+          <option value="title">タイトル・名称順</option>
         </select>
       </div>
 
       <div id="caseContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
 
       <div id="emptyState" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center">
-        <p class="font-bold text-slate-800 mb-1">登録された住宅改修・福祉用具事例がありません</p>
-        <p class="text-xs text-slate-500 mb-4">右上の「事例を新規登録」から Before / After 写真付きで登録できます。</p>
+        <p class="font-bold text-slate-800 mb-1">該当する事例データがありません</p>
+        <p class="text-xs text-slate-500 mb-4">右上の「新規登録」から写真・添付ファイル・ホームページ付きで登録できます。</p>
       </div>
     </main>
   </div>
 
-  <!-- 事例 新規登録・編集モーダル -->
+  <!-- 新規登録・編集モーダル -->
   <div id="caseModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-2 sm:p-5">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -111,74 +115,73 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div class="sm:col-span-2">
-            <label class="block text-xs font-bold text-slate-700 mb-1">事例タイトル <span class="text-rose-500">*</span></label>
-            <input type="text" id="caseTitle" required placeholder="例：玄関アプローチの段差解消スロープ設置＆両側手すり" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">タイトル・品目・事業所名 <span class="text-rose-500">*</span></label>
+            <input type="text" id="caseTitle" required placeholder="例：玄関段差解消スロープ＆手すり設置 / 〇〇福祉用具" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">施工・福祉用具業者名</label>
-            <input type="text" id="caseContractor" placeholder="例：〇〇福祉用具・工務店" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">施工業者・福祉用具事業所名</label>
+            <input type="text" id="caseContractor" placeholder="例：〇〇福祉用具サービス" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">総工事費・自己負担目安</label>
-            <input type="text" id="caseCost" placeholder="例：総額 185,000円（1割負担 18,500円）" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">ホームページURL</label>
+            <input type="url" id="caseHomepage" placeholder="https://..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">対象者像（要介護度・疾患・移動状況）</label>
-            <input type="text" id="caseClientInfo" placeholder="例：要介護2・脳梗塞後片麻痺・屋内杖歩行" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">総工事費・レンタル月額・自己負担目安</label>
+            <input type="text" id="caseCost" placeholder="例：月額 400円（1割負担） / 総額 185,000円" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">施工・導入年月・地域</label>
-            <input type="text" id="caseDateArea" placeholder="例：2026年11月 / 長崎市・坂道エリア" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">対象者像・住所・エリア</label>
+            <input type="text" id="caseClientInfo" placeholder="例：要介護2・屋内歩行器利用・長崎市" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-800 mb-1.5">改修場所・設置場所</label>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">場所・カテゴリ</label>
           <div id="formPlacesBox" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-800 mb-1.5">工事種別・福祉用具種別</label>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">種別</label>
           <div id="formWorkTypesBox" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
         </div>
 
-        <!-- Before / After 写真アップロード -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700">Before（改修・導入前）写真</span>
-              <label class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-camera mr-1"></i>追加
-                <input type="file" id="beforePhotosInput" accept="image/*" multiple class="hidden" />
-              </label>
-            </div>
-            <div id="beforePhotosPreview" class="grid grid-cols-3 gap-1.5"></div>
+        <!-- 写真（複数枚スライド用）アップロード -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-images text-emerald-600 mr-1"></i>写真（複数枚添付でカード内スライド表示）</span>
+            <label class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-camera mr-1"></i>写真を追加
+              <input type="file" id="photosInput" accept="image/*" multiple class="hidden" />
+            </label>
           </div>
+          <div id="photosPreview" class="grid grid-cols-3 sm:grid-cols-5 gap-2"></div>
+        </div>
 
-          <div class="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-emerald-800">After（改修・導入後）写真</span>
-              <label class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-camera mr-1"></i>追加
-                <input type="file" id="afterPhotosInput" accept="image/*" multiple class="hidden" />
-              </label>
-            </div>
-            <div id="afterPhotosPreview" class="grid grid-cols-3 gap-1.5"></div>
+        <!-- 添付ファイル（PDF・カタログ・図面等）アップロード -->
+        <div class="bg-blue-50/50 border border-blue-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-blue-900"><i class="fa-solid fa-paperclip text-blue-600 mr-1"></i>添付ファイル（PDF・カタログ・見積書・図面など）</span>
+            <label class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-arrow-up mr-1"></i>ファイルを追加
+              <input type="file" id="attachmentsInput" multiple class="hidden" />
+            </label>
           </div>
+          <div id="attachmentsPreview" class="space-y-1.5"></div>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-amber-800 mb-1">課題・工夫したポイント・理由書作成メモ</label>
-          <textarea id="caseMemo" rows="3" placeholder="例：下地補強（ベースプレート）を使用し、既存タイルを割らずに手すりを固定。動線上の段差を解消。" class="w-full px-3 py-2 border border-amber-300 bg-amber-50/40 rounded-lg text-sm"></textarea>
+          <label class="block text-xs font-bold text-amber-800 mb-1">課題・工夫したポイント・メモ</label>
+          <textarea id="caseMemo" rows="3" placeholder="選定理由や設置時の工夫点、注意点などを入力" class="w-full px-3 py-2 border border-amber-300 bg-amber-50/40 rounded-lg text-sm"></textarea>
         </div>
 
         <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
           <button type="button" id="cancelCaseModalBtn" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">キャンセル</button>
-          <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">事例を保存する</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">保存する</button>
         </div>
       </form>
     </div>
@@ -212,22 +215,25 @@
   <script>
     (function () {
       const CFG = window.CARENAVI_CONFIG || {};
+      const STORAGE_KEY = CFG.STORAGE_KEY || "carenavi_facilities_v2";
       const CASES_KEY = CFG.CASES_STORAGE_KEY || "carenavi_cases_v1";
       const SERVICE_ID = "jutaku_kaishu_jirei";
-      const PLACES = ["玄関・アプローチ", "浴室・脱衣所", "トイレ", "廊下・階段", "寝室・居室", "勝手口・庭・外構", "その他"];
-      const WORK_TYPES = ["手すりの取付け", "段差の解消", "滑りの防止・移動の円滑化", "引き戸等への扉の取替え", "洋式便器等への便器の取替え", "付帯工事（下地補強等）", "福祉用具貸与・販売"];
 
-      let allCases = [];
-      let filterState = { keyword: "", favoriteOnly: false, places: [], workTypes: [] };
-      let draftBeforePhotos = [];
-      let draftAfterPhotos = [];
+      const PLACES = ["玄関・アプローチ", "浴室・脱衣所", "トイレ", "廊下・階段", "寝室・居室", "屋外・車いす移動", "その他"];
+      const WORK_TYPES = ["手すり", "段差解消・スロープ", "歩行器・杖", "車いす・クッション", "特殊寝台・床ずれ防止", "浴室・トイレ用具", "扉取替え・その他改修"];
+
+      let allFacilities = [];
+      let slideIndexes = {};
+      let filterState = { keyword: "", favoriteOnly: false, photoOnly: false, places: [], workTypes: [] };
+      let draftPhotos = [];
+      let draftAttachments = [];
       let lightbox = { items: [], index: 0, title: "" };
 
       document.addEventListener("DOMContentLoaded", async () => {
         initFilterUI();
         initFormUI();
         bindEvents();
-        loadFromLocalStorageAndMigrate();
+        loadFromLocalStorage();
         renderCases();
 
         if (CFG.GAS_API_URL) {
@@ -247,62 +253,101 @@
       function normalizePhotoList(arr) {
         if (!Array.isArray(arr)) return [];
         return arr
-          .map(p => typeof p === "string" ? { name: "写真", dataUrl: p } : p)
-          .filter(p => p && p.dataUrl);
+          .map((p, idx) => {
+            if (typeof p === "string") return { name: `写真${idx + 1}`, dataUrl: p, label: "" };
+            if (p && (p.dataUrl || p.url || p.src)) {
+              return { name: p.name || `写真${idx + 1}`, dataUrl: p.dataUrl || p.url || p.src, label: p.label || "" };
+            }
+            return null;
+          })
+          .filter(Boolean);
       }
 
-      function normalizeCaseRecord(raw, idx = 0) {
-        const cd = raw.customData || {};
-        return {
-          id: raw.id || `case_${Date.now()}_${idx}`,
-          serviceType: SERVICE_ID,
-          name: raw.name || raw.title || "名称未設定の事例",
-          corp: raw.corp || raw.contractor || "",
-          memo: raw.memo || raw.description || "",
-          favorite: Boolean(raw.favorite),
-          updatedAt: raw.updatedAt || new Date().toISOString().split("T")[0],
-          customData: {
-            cost: cd.cost || raw.cost || "",
-            clientInfo: cd.clientInfo || raw.clientInfo || "",
-            dateArea: cd.dateArea || raw.dateArea || "",
-            places: Array.isArray(cd.places) ? cd.places : (Array.isArray(raw.places) ? raw.places : (raw.place ? [raw.place] : [])),
-            workTypes: Array.isArray(cd.workTypes) ? cd.workTypes : (Array.isArray(raw.workTypes) ? raw.workTypes : (raw.workType ? [raw.workType] : [])),
-            beforePhotos: normalizePhotoList(cd.beforePhotos || raw.beforePhotos || (raw.beforePhoto ? [raw.beforePhoto] : [])),
-            afterPhotos: normalizePhotoList(cd.afterPhotos || raw.afterPhotos || (raw.afterPhoto ? [raw.afterPhoto] : []))
-          }
-        };
+      function normalizeAttachmentList(arr) {
+        if (!Array.isArray(arr)) return [];
+        return arr
+          .map((a, idx) => {
+            if (!a) return null;
+            const dataUrl = a.dataUrl || a.url || "";
+            if (!dataUrl) return null;
+            return {
+              name: a.name || `添付ファイル${idx + 1}`,
+              type: a.type || "",
+              size: a.size || 0,
+              dataUrl
+            };
+          })
+          .filter(Boolean);
+      }
+
+      function extractAllPhotos(item) {
+        const cd = item.customData || {};
+        const direct = normalizePhotoList(item.photos || cd.photos || []);
+        const befores = normalizePhotoList(cd.beforePhotos || item.beforePhotos || []).map(p => ({ ...p, label: p.label || "Before" }));
+        const afters = normalizePhotoList(cd.afterPhotos || item.afterPhotos || []).map(p => ({ ...p, label: p.label || "After" }));
+        const merged = [...direct];
+        [...befores, ...afters].forEach(p => {
+          if (!merged.some(m => m.dataUrl === p.dataUrl)) merged.push(p);
+        });
+        return merged;
+      }
+
+      function extractAttachments(item) {
+        const cd = item.customData || {};
+        return normalizeAttachmentList(item.attachments || cd.attachments || item.files || cd.files || []);
+      }
+
+      function extractHomepage(item) {
+        const cd = item.customData || {};
+        return String(item.homepage || item.url || item.hp || cd.homepage || cd.url || "").trim();
       }
 
       function isJireiRecord(f) {
         if (!f) return false;
         const st = String(f.serviceType || "").trim();
-        return st === SERVICE_ID || st === "jirei" || st === "住宅改修事例" || st === "福祉用具事例" || st === "住宅改修・住環境整備 事例集";
+        return (
+          st === SERVICE_ID ||
+          st === "jirei" ||
+          st === "fukushiyogu_jirei" ||
+          st === "住宅改修事例" ||
+          st === "福祉用具事例" ||
+          st === "住宅改修・住環境整備 事例集" ||
+          st === "福祉用具・住宅改修 事例集"
+        );
       }
 
-      // 旧保存先（cases_v1 / jirei_v1 / facilities_v2 内に混在していた事例）を全救出
-      function loadFromLocalStorageAndMigrate() {
-        const primary = safeReadJson(CASES_KEY);
-        const legacyJirei = safeReadJson("carenavi_jirei_v1");
-        const f2 = safeReadJson(CFG.STORAGE_KEY || "carenavi_facilities_v2");
+      function loadFromLocalStorage() {
+        const f2 = safeReadJson(STORAGE_KEY);
         const f1 = safeReadJson(CFG.LEGACY_STORAGE_KEY || "carenavi_facilities_v1");
+        const c1 = safeReadJson(CASES_KEY);
+        const j1 = safeReadJson("carenavi_jirei_v1");
 
-        const merged = [];
-        const pushUnique = (list) => {
+        const merged = Array.isArray(f2) ? [...f2] : [];
+        if (Array.isArray(f1)) {
+          f1.forEach(x => { if (!merged.some(m => m.id === x.id)) merged.push(x); });
+        }
+
+        [c1, j1].forEach(list => {
           if (!Array.isArray(list)) return;
-          list.forEach((item, idx) => {
-            const norm = normalizeCaseRecord(item, idx);
-            if (!merged.some(m => m.id === norm.id)) {
-              merged.push(norm);
+          list.forEach((c, idx) => {
+            const cid = c.id || `case_${Date.now()}_${idx}`;
+            if (!merged.some(m => m.id === cid)) {
+              merged.unshift({
+                ...c,
+                id: cid,
+                serviceType: SERVICE_ID,
+                name: c.name || c.title || "名称未設定",
+                corp: c.corp || c.contractor || ""
+              });
             }
           });
-        };
+        });
 
-        pushUnique(primary);
-        pushUnique(legacyJirei);
-        if (Array.isArray(f2)) pushUnique(f2.filter(isJireiRecord));
-        if (Array.isArray(f1)) pushUnique(f1.filter(isJireiRecord));
+        allFacilities = merged;
+      }
 
-        allCases = merged;
+      function getJireiList() {
+        return allFacilities.filter(isJireiRecord);
       }
 
       async function syncFromCloud(manual = false) {
@@ -311,37 +356,44 @@
           const res = await fetch(`${CFG.GAS_API_URL}?t=${Date.now()}`, { cache: "no-store" });
           const data = await res.json();
           if (data.status === "ok" || data.status === "success") {
-            const serverCasesRaw = Array.isArray(data.cases) ? data.cases : [];
             const serverFacilities = Array.isArray(data.facilities) ? data.facilities : [];
+            const serverCases = Array.isArray(data.cases) ? data.cases : [];
 
-            const serverCases = serverCasesRaw.map((c, idx) => normalizeCaseRecord(c, idx));
-
-            // もし1列目(facilities)側に紛れ込んでいた事例があればそれも取り込む
-            serverFacilities.filter(isJireiRecord).forEach((f, idx) => {
-              const norm = normalizeCaseRecord(f, idx);
-              if (!serverCases.some(sc => sc.id === norm.id)) {
-                serverCases.unshift(norm);
+            const combined = [...serverFacilities];
+            serverCases.forEach((c, idx) => {
+              const cid = c.id || `case_srv_${idx}`;
+              const existingIdx = combined.findIndex(f => f.id === cid);
+              const normalized = {
+                ...c,
+                id: cid,
+                serviceType: SERVICE_ID,
+                name: c.name || c.title || "名称未設定",
+                corp: c.corp || c.contractor || ""
+              };
+              if (existingIdx !== -1) {
+                combined[existingIdx] = { ...combined[existingIdx], ...normalized };
+              } else {
+                combined.unshift(normalized);
               }
             });
 
-            // ローカルにしかない新規・未同期事例をマージ
-            const localOnly = allCases.filter(lc => !serverCases.some(sc => sc.id === lc.id));
-            allCases = [...localOnly, ...serverCases];
+            // ローカルにしかない事例データがあれば保護してマージ
+            const localOnly = getJireiList().filter(lj => !combined.some(sf => sf.id === lj.id));
+            allFacilities = [...localOnly, ...combined];
 
             try {
-              localStorage.setItem(CASES_KEY, JSON.stringify(allCases));
-            } catch (storageErr) {
-              console.warn("localStorage容量上限:", storageErr);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(allFacilities));
+            } catch (err) {
+              console.warn("localStorage容量上限:", err);
             }
 
-            // ローカル救出分や1列目からの移行分があれば3列目(cases)へ保存確定
-            if (localOnly.length > 0 || (serverCasesRaw.length === 0 && allCases.length > 0)) {
+            if (localOnly.length > 0) {
               await saveToCloud();
             }
 
             renderCases();
             setSyncBadge("ok", "クラウド同期済");
-            if (manual) showToast(`事例データを同期しました（全${allCases.length}件）`);
+            if (manual) showToast(`最新データを読み込みました（事例 ${getJireiList().length}件）`);
           }
         } catch (e) {
           console.error(e);
@@ -351,23 +403,27 @@
 
       async function saveToCloud() {
         try {
-          localStorage.setItem(CASES_KEY, JSON.stringify(allCases));
-        } catch (storageErr) {
-          console.warn("localStorage容量上限:", storageErr);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(allFacilities));
+        } catch (err) {
+          console.warn("localStorage容量上限:", err);
         }
         if (!CFG.GAS_API_URL) return;
         setSyncBadge("loading", "保存中...");
         try {
+          const jireiOnly = getJireiList();
           const res = await fetch(CFG.GAS_API_URL, {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ cases: allCases })
+            body: JSON.stringify({
+              facilities: allFacilities,
+              cases: jireiOnly
+            })
           });
           const result = await res.json();
           if (result.status === "ok") {
             setSyncBadge("ok", "クラウド保存済");
           } else {
-            throw new Error(result.message || "保存失敗");
+            throw new Error(result.message || "保存エラー");
           }
         } catch (e) {
           console.error(e);
@@ -416,7 +472,7 @@
         `).join("");
       }
 
-      function compressImageToDataUrl(file, maxDim = 960, quality = 0.7) {
+      function compressImageToDataUrl(file, maxDim = 960, quality = 0.72) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = ev => {
@@ -447,6 +503,15 @@
         });
       }
 
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = ev => resolve(ev.target.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
       function bindEvents() {
         document.getElementById("syncBtn").onclick = () => syncFromCloud(true);
         document.getElementById("openNewCaseBtn").onclick = () => openCaseModal();
@@ -454,14 +519,9 @@
         document.getElementById("cancelCaseModalBtn").onclick = () => document.getElementById("caseModal").classList.add("hidden");
         document.getElementById("caseForm").onsubmit = handleSaveCase;
 
-        document.getElementById("searchInput").oninput = e => {
-          filterState.keyword = e.target.value;
-          renderCases();
-        };
-        document.getElementById("favoriteOnlyToggle").onchange = e => {
-          filterState.favoriteOnly = e.target.checked;
-          renderCases();
-        };
+        document.getElementById("searchInput").oninput = e => { filterState.keyword = e.target.value; renderCases(); };
+        document.getElementById("favoriteOnlyToggle").onchange = e => { filterState.favoriteOnly = e.target.checked; renderCases(); };
+        document.getElementById("photoOnlyToggle").onchange = e => { filterState.photoOnly = e.target.checked; renderCases(); };
         document.getElementById("sortSelect").onchange = renderCases;
 
         document.querySelectorAll(".filter-place-chip").forEach(btn => {
@@ -495,9 +555,10 @@
         });
 
         document.getElementById("resetFilterBtn").onclick = () => {
-          filterState = { keyword: "", favoriteOnly: false, places: [], workTypes: [] };
+          filterState = { keyword: "", favoriteOnly: false, photoOnly: false, places: [], workTypes: [] };
           document.getElementById("searchInput").value = "";
           document.getElementById("favoriteOnlyToggle").checked = false;
+          document.getElementById("photoOnlyToggle").checked = false;
           document.querySelectorAll(".filter-place-chip, .filter-work-chip").forEach(btn => {
             btn.classList.remove("bg-emerald-600", "text-white", "border-emerald-600");
             btn.classList.add("bg-white", "text-slate-700");
@@ -505,28 +566,32 @@
           renderCases();
         };
 
-        document.getElementById("beforePhotosInput").onchange = async e => {
+        document.getElementById("photosInput").onchange = async e => {
           const files = Array.from(e.target.files || []);
           for (const f of files) {
             try {
-              const dataUrl = await compressImageToDataUrl(f, 960, 0.7);
-              draftBeforePhotos.push({ name: f.name, dataUrl });
+              const dataUrl = await compressImageToDataUrl(f, 960, 0.72);
+              draftPhotos.push({ name: f.name, dataUrl, label: "" });
             } catch (err) { console.error(err); }
           }
           e.target.value = "";
-          renderDraftPhotoPreviews();
+          renderDraftPreviews();
         };
 
-        document.getElementById("afterPhotosInput").onchange = async e => {
+        document.getElementById("attachmentsInput").onchange = async e => {
           const files = Array.from(e.target.files || []);
           for (const f of files) {
+            if (f.size > 3 * 1024 * 1024) {
+              showToast(`「${f.name}」は3MBを超えているためスキップしました`);
+              continue;
+            }
             try {
-              const dataUrl = await compressImageToDataUrl(f, 960, 0.7);
-              draftAfterPhotos.push({ name: f.name, dataUrl });
+              const dataUrl = await readFileAsDataUrl(f);
+              draftAttachments.push({ name: f.name, type: f.type, size: f.size, dataUrl });
             } catch (err) { console.error(err); }
           }
           e.target.value = "";
-          renderDraftPhotoPreviews();
+          renderDraftPreviews();
         };
 
         document.getElementById("closeLightboxBtn").onclick = () => document.getElementById("photoLightbox").classList.add("hidden");
@@ -537,48 +602,49 @@
         };
       }
 
-      function renderDraftPhotoPreviews() {
-        const bBox = document.getElementById("beforePhotosPreview");
-        const aBox = document.getElementById("afterPhotosPreview");
+      function renderDraftPreviews() {
+        const pBox = document.getElementById("photosPreview");
+        const aBox = document.getElementById("attachmentsPreview");
 
-        bBox.innerHTML = draftBeforePhotos.length
-          ? draftBeforePhotos.map((p, i) => `
+        pBox.innerHTML = draftPhotos.length
+          ? draftPhotos.map((p, i) => `
               <div class="relative aspect-video rounded-lg overflow-hidden border border-slate-300 bg-slate-200">
                 <img src="${p.dataUrl}" class="w-full h-full object-cover" />
-                <button type="button" onclick="window.__rmBefore(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                <span class="absolute bottom-0.5 left-1 px-1.5 rounded bg-black/60 text-white text-[10px]">${i + 1}枚目</span>
+                <button type="button" onclick="window.__rmPhoto(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
               </div>
             `).join("")
-          : `<div class="col-span-full text-[11px] text-slate-400 py-2">未添付</div>`;
+          : `<div class="col-span-full text-[11px] text-slate-400 py-1">まだ写真が添付されていません</div>`;
 
-        aBox.innerHTML = draftAfterPhotos.length
-          ? draftAfterPhotos.map((p, i) => `
-              <div class="relative aspect-video rounded-lg overflow-hidden border border-emerald-300 bg-emerald-100">
-                <img src="${p.dataUrl}" class="w-full h-full object-cover" />
-                <button type="button" onclick="window.__rmAfter(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+        aBox.innerHTML = draftAttachments.length
+          ? draftAttachments.map((a, i) => `
+              <div class="flex items-center justify-between bg-white border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs">
+                <span class="truncate font-medium text-slate-700"><i class="fa-solid fa-file text-blue-500 mr-1.5"></i>${escapeHtml(a.name)}</span>
+                <button type="button" onclick="window.__rmAttach(${i})" class="text-rose-500 hover:text-rose-700 px-1.5"><i class="fa-solid fa-trash-can"></i></button>
               </div>
             `).join("")
-          : `<div class="col-span-full text-[11px] text-slate-400 py-2">未添付</div>`;
+          : `<div class="text-[11px] text-slate-400 py-1">添付ファイルなし</div>`;
       }
 
-      window.__rmBefore = i => { draftBeforePhotos.splice(i, 1); renderDraftPhotoPreviews(); };
-      window.__rmAfter = i => { draftAfterPhotos.splice(i, 1); renderDraftPhotoPreviews(); };
+      window.__rmPhoto = i => { draftPhotos.splice(i, 1); renderDraftPreviews(); };
+      window.__rmAttach = i => { draftAttachments.splice(i, 1); renderDraftPreviews(); };
 
       function openCaseModal(editId = null) {
         document.getElementById("caseForm").reset();
         document.getElementById("caseId").value = editId || "";
-        draftBeforePhotos = [];
-        draftAfterPhotos = [];
+        draftPhotos = [];
+        draftAttachments = [];
 
         if (editId) {
-          const item = allCases.find(f => f.id === editId);
+          const item = allFacilities.find(f => f.id === editId);
           if (!item) return;
           const cd = item.customData || {};
           document.getElementById("caseModalTitle").textContent = "事例 編集";
           document.getElementById("caseTitle").value = item.name || "";
           document.getElementById("caseContractor").value = item.corp || "";
+          document.getElementById("caseHomepage").value = extractHomepage(item);
           document.getElementById("caseCost").value = cd.cost || "";
-          document.getElementById("caseClientInfo").value = cd.clientInfo || "";
-          document.getElementById("caseDateArea").value = cd.dateArea || "";
+          document.getElementById("caseClientInfo").value = cd.clientInfo || item.address || "";
           document.getElementById("caseMemo").value = item.memo || "";
 
           const places = Array.isArray(cd.places) ? cd.places : [];
@@ -587,13 +653,13 @@
           const works = Array.isArray(cd.workTypes) ? cd.workTypes : [];
           document.querySelectorAll('input[name="formWorkTypes"]').forEach(c => c.checked = works.includes(c.value));
 
-          draftBeforePhotos = normalizePhotoList(cd.beforePhotos).map(p => ({ ...p }));
-          draftAfterPhotos = normalizePhotoList(cd.afterPhotos).map(p => ({ ...p }));
+          draftPhotos = extractAllPhotos(item).map(p => ({ ...p }));
+          draftAttachments = extractAttachments(item).map(a => ({ ...a }));
         } else {
           document.getElementById("caseModalTitle").textContent = "事例 新規登録";
         }
 
-        renderDraftPhotoPreviews();
+        renderDraftPreviews();
         document.getElementById("caseModal").classList.remove("hidden");
       }
 
@@ -603,47 +669,68 @@
         const places = Array.from(document.querySelectorAll('input[name="formPlaces"]:checked')).map(c => c.value);
         const workTypes = Array.from(document.querySelectorAll('input[name="formWorkTypes"]:checked')).map(c => c.value);
         const today = new Date().toISOString().split("T")[0];
+        const homepage = document.getElementById("caseHomepage").value.trim();
+
+        const existing = editId ? allFacilities.find(f => f.id === editId) : null;
+        const prevCd = existing && existing.customData ? existing.customData : {};
 
         const record = {
+          ...(existing || {}),
           id: editId || `case_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           serviceType: SERVICE_ID,
           name: document.getElementById("caseTitle").value.trim(),
           corp: document.getElementById("caseContractor").value.trim(),
+          homepage: homepage,
+          url: homepage,
           memo: document.getElementById("caseMemo").value.trim(),
-          favorite: false,
+          photos: draftPhotos,
+          attachments: draftAttachments,
+          favorite: existing ? Boolean(existing.favorite) : false,
           updatedAt: today,
           customData: {
+            ...prevCd,
+            homepage: homepage,
             cost: document.getElementById("caseCost").value.trim(),
             clientInfo: document.getElementById("caseClientInfo").value.trim(),
-            dateArea: document.getElementById("caseDateArea").value.trim(),
             places,
             workTypes,
-            beforePhotos: draftBeforePhotos,
-            afterPhotos: draftAfterPhotos
+            photos: draftPhotos,
+            attachments: draftAttachments
           }
         };
 
         if (editId) {
-          const idx = allCases.findIndex(f => f.id === editId);
-          if (idx !== -1) {
-            record.favorite = Boolean(allCases[idx].favorite);
-            allCases[idx] = { ...allCases[idx], ...record };
-          }
+          const idx = allFacilities.findIndex(f => f.id === editId);
+          if (idx !== -1) allFacilities[idx] = record;
         } else {
-          allCases.unshift(record);
+          allFacilities.unshift(record);
         }
 
         document.getElementById("caseModal").classList.add("hidden");
         renderCases();
         await saveToCloud();
-        showToast("事例を保存しました");
+        showToast("事例データを保存しました");
       }
 
+      window.__slideCardPhoto = (id, delta) => {
+        const item = allFacilities.find(f => f.id === id);
+        if (!item) return;
+        const photos = extractAllPhotos(item);
+        if (photos.length <= 1) return;
+        const cur = slideIndexes[id] || 0;
+        slideIndexes[id] = (cur + delta + photos.length) % photos.length;
+        renderCases();
+      };
+
       function renderCases() {
+        const baseList = getJireiList();
         const kw = filterState.keyword.trim().toLowerCase();
 
-        const filtered = allCases.filter(item => {
+        const filtered = baseList.filter(item => {
           if (filterState.favoriteOnly && !item.favorite) return false;
+          const photos = extractAllPhotos(item);
+          if (filterState.photoOnly && photos.length === 0) return false;
+
           const cd = item.customData || {};
           const places = Array.isArray(cd.places) ? cd.places : [];
           const works = Array.isArray(cd.workTypes) ? cd.workTypes : [];
@@ -652,7 +739,7 @@
           if (filterState.workTypes.length > 0 && !filterState.workTypes.some(w => works.includes(w))) return false;
 
           if (kw) {
-            const blob = [item.name, item.corp, item.memo, cd.cost, cd.clientInfo, cd.dateArea, ...places, ...works].join(" ").toLowerCase();
+            const blob = [item.name, item.corp, item.memo, item.address, cd.cost, cd.clientInfo, ...places, ...works].join(" ").toLowerCase();
             if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
           }
           return true;
@@ -666,7 +753,7 @@
         });
 
         document.getElementById("resultCount").textContent = filtered.length;
-        document.getElementById("totalCount").textContent = allCases.length;
+        document.getElementById("totalCount").textContent = baseList.length;
 
         const container = document.getElementById("caseContainer");
         const empty = document.getElementById("emptyState");
@@ -682,31 +769,42 @@
           const cd = item.customData || {};
           const places = Array.isArray(cd.places) ? cd.places : [];
           const works = Array.isArray(cd.workTypes) ? cd.workTypes : [];
-          const befores = normalizePhotoList(cd.beforePhotos);
-          const afters = normalizePhotoList(cd.afterPhotos);
+          const photos = extractAllPhotos(item);
+          const attachments = extractAttachments(item);
+          const homepage = extractHomepage(item);
+          const curIdx = Math.min(slideIndexes[item.id] || 0, Math.max(0, photos.length - 1));
+          const curPhoto = photos[curIdx];
 
           return `
             <article class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col justify-between">
               <div>
                 <div class="h-1.5 w-full bg-emerald-600"></div>
 
-                <!-- Before / After 写真比較 -->
-                ${(befores.length || afters.length) ? `
-                  <div class="grid grid-cols-2 gap-0.5 bg-slate-900">
-                    <div class="relative h-44 sm:h-52 bg-slate-800 overflow-hidden">
-                      ${befores.length ? `
-                        <img src="${befores[0].dataUrl}" onclick="window.__openCaseLightbox('${item.id}', 'before', 0)"
-                          class="w-full h-full object-cover cursor-zoom-in hover:scale-105 transition" />
-                        <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-slate-900/80 text-white text-[11px] font-bold">Before${befores.length > 1 ? ` (${befores.length}枚)` : ""}</span>
-                      ` : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">Before写真なし</div>`}
+                <!-- 複数枚スライダー対応 写真ビューア -->
+                ${photos.length > 0 ? `
+                  <div class="relative h-52 sm:h-60 bg-slate-900 overflow-hidden group">
+                    <img src="${curPhoto.dataUrl}" onclick="window.__openCaseLightbox('${item.id}', ${curIdx})"
+                      class="w-full h-full object-cover cursor-zoom-in transition" />
+                    <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                      <span class="px-2.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-bold">
+                        <i class="fa-solid fa-camera mr-1"></i>${curIdx + 1} / ${photos.length}枚
+                      </span>
+                      ${curPhoto.label ? `<span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold">${escapeHtml(curPhoto.label)}</span>` : ""}
                     </div>
-                    <div class="relative h-44 sm:h-52 bg-slate-800 overflow-hidden">
-                      ${afters.length ? `
-                        <img src="${afters[0].dataUrl}" onclick="window.__openCaseLightbox('${item.id}', 'after', 0)"
-                          class="w-full h-full object-cover cursor-zoom-in hover:scale-105 transition" />
-                        <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-emerald-600/95 text-white text-[11px] font-bold">After${afters.length > 1 ? ` (${afters.length}枚)` : ""}</span>
-                      ` : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">After写真なし</div>`}
-                    </div>
+                    <button type="button" onclick="window.__openCaseLightbox('${item.id}', ${curIdx})"
+                      class="absolute top-2.5 right-2.5 px-2 py-1 rounded bg-black/65 hover:bg-black/85 text-white text-xs">
+                      <i class="fa-solid fa-expand"></i>
+                    </button>
+                    ${photos.length > 1 ? `
+                      <button type="button" onclick="window.__slideCardPhoto('${item.id}', -1)"
+                        class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                      </button>
+                      <button type="button" onclick="window.__slideCardPhoto('${item.id}', 1)"
+                        class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                      </button>
+                    ` : ""}
                   </div>
                 ` : ""}
 
@@ -721,16 +819,39 @@
                     </button>
                   </div>
 
-                  <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">${escapeHtml(item.name)}</h3>
+                  <div class="flex items-start justify-between gap-2">
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">${escapeHtml(item.name)}</h3>
+                    ${homepage ? `
+                      <a href="${escapeHtml(homepage)}" target="_blank" rel="noopener noreferrer"
+                        class="shrink-0 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold flex items-center gap-1">
+                        <i class="fa-solid fa-globe"></i><span>HP</span>
+                      </a>
+                    ` : ""}
+                  </div>
 
                   <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 text-xs grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <div><span class="text-slate-500">施工・福祉用具業者:</span> <strong class="text-slate-800">${escapeHtml(item.corp || "-")}</strong></div>
+                    <div><span class="text-slate-500">業者・事業所:</span> <strong class="text-slate-800">${escapeHtml(item.corp || "-")}</strong></div>
                     <div><span class="text-slate-500">費用目安:</span> <strong class="text-emerald-700">${escapeHtml(cd.cost || "-")}</strong></div>
-                    <div class="sm:col-span-2"><span class="text-slate-500">対象者像:</span> <span class="text-slate-800">${escapeHtml(cd.clientInfo || "-")}</span></div>
-                    ${cd.dateArea ? `<div class="sm:col-span-2"><span class="text-slate-500">時期・地域:</span> <span class="text-slate-700">${escapeHtml(cd.dateArea)}</span></div>` : ""}
+                    <div class="sm:col-span-2"><span class="text-slate-500">対象者・エリア:</span> <span class="text-slate-800">${escapeHtml(cd.clientInfo || item.address || "-")}</span></div>
                   </div>
 
                   ${item.memo ? `<div class="bg-amber-50/80 border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-700 whitespace-pre-line">${escapeHtml(item.memo)}</div>` : ""}
+
+                  <!-- 添付ファイル一覧 -->
+                  ${attachments.length > 0 ? `
+                    <div class="pt-1 space-y-1">
+                      <div class="text-[11px] font-bold text-slate-500"><i class="fa-solid fa-paperclip mr-1"></i>添付ファイル (${attachments.length}件)</div>
+                      <div class="flex flex-wrap gap-1.5">
+                        ${attachments.map(att => `
+                          <a href="${att.dataUrl}" download="${escapeHtml(att.name)}" target="_blank"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-medium">
+                            <i class="fa-solid fa-file-arrow-down text-blue-600"></i>
+                            <span class="max-w-[180px] truncate">${escapeHtml(att.name)}</span>
+                          </a>
+                        `).join("")}
+                      </div>
+                    </div>
+                  ` : ""}
                 </div>
               </div>
 
@@ -746,16 +867,16 @@
         }).join("");
       }
 
-      window.__openCaseLightbox = (id, phase, idx) => {
-        const item = allCases.find(f => f.id === id);
+      window.__openCaseLightbox = (id, idx = 0) => {
+        const item = allFacilities.find(f => f.id === id);
         if (!item) return;
-        const cd = item.customData || {};
-        const befores = normalizePhotoList(cd.beforePhotos).map(p => ({ ...p, badge: "Before（改修・導入前）" }));
-        const afters = normalizePhotoList(cd.afterPhotos).map(p => ({ ...p, badge: "After（改修・導入後）" }));
-        const all = [...befores, ...afters];
-        if (!all.length) return;
-        const start = phase === "after" ? befores.length + idx : idx;
-        lightbox = { items: all, index: Math.max(0, Math.min(start, all.length - 1)), title: item.name || "事例写真" };
+        const photos = extractAllPhotos(item);
+        if (!photos.length) return;
+        lightbox = {
+          items: photos.map((p, i) => ({ ...p, badge: p.label || `写真 ${i + 1}` })),
+          index: Math.max(0, Math.min(idx, photos.length - 1)),
+          title: item.name || "写真"
+        };
         renderLightbox();
         document.getElementById("photoLightbox").classList.remove("hidden");
       };
@@ -776,7 +897,7 @@
       }
 
       window.__toggleCaseFav = async id => {
-        const item = allCases.find(f => f.id === id);
+        const item = allFacilities.find(f => f.id === id);
         if (!item) return;
         item.favorite = !item.favorite;
         renderCases();
@@ -787,7 +908,7 @@
 
       window.__deleteCase = async id => {
         if (!confirm("この事例を削除しますか？")) return;
-        allCases = allCases.filter(f => f.id !== id);
+        allFacilities = allFacilities.filter(f => f.id !== id);
         renderCases();
         await saveToCloud();
         showToast("削除しました");
