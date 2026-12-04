@@ -3,30 +3,127 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | 小規模多機能・看多機 専用検索・管理</title>
+  <title>小規模多機能・看護小規模多機能 | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
   <script>
     window.PAGE_SCHEMA = {
       serviceId: "shokibo_kantaki",
       filterGroups: [
-        { key: "serviceKind", label: "事業所種別", mode: "OR", options: ["小規模多機能型居宅介護", "看護小規模多機能型居宅介護（看多機）", "サテライト型"] },
-        { key: "medicalCares", label: "医療処置・重度受入", mode: "AND", options: ["在宅酸素療法", "たん吸引", "胃ろう・経管栄養", "インスリン注射", "褥瘡処置", "看取り・ターミナル対応", "認知症BPSD対応"] },
-        { key: "flexSupport", label: "柔軟対応・体制", mode: "AND", options: ["緊急・当日宿泊受入可", "早朝・夜間送迎可", "独居・老々介護世帯実績多数"] }
+        {
+          key: "serviceType",
+          label: "事業所類型",
+          mode: "OR",
+          options: [
+            "小規模多機能型居宅介護",
+            "看護小規模多機能型居宅介護（看多機）",
+            "サテライト型事業所"
+          ]
+        },
+        {
+          key: "bathEquipment",
+          label: "浴室設備",
+          mode: "OR",
+          options: [
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
+          ]
+        },
+        {
+          key: "medicalAndCare",
+          label: "対応可能な医療処置・ケア体制",
+          mode: "AND",
+          options: [
+            "胃ろう・経管栄養",
+            "たん吸引",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル",
+            "ストーマ（人工肛門・膀胱）",
+            "看取り・ターミナル対応",
+            "認知症・BPSD対応",
+            "土曜営業",
+            "日祝営業"
+          ]
+        }
       ],
       formFields: [
-        { key: "serviceKind", label: "事業所種別", type: "select", options: ["小規模多機能型居宅介護", "看護小規模多機能型居宅介護（看多機）", "サテライト型"] },
-        { key: "medicalCares", label: "医療処置・重度受入", type: "checkboxes", options: ["在宅酸素療法", "たん吸引", "胃ろう・経管栄養", "インスリン注射", "褥瘡処置", "看取り・ターミナル対応", "認知症BPSD対応"] },
-        { key: "flexSupport", label: "柔軟対応・体制", type: "checkboxes", options: ["緊急・当日宿泊受入可", "早朝・夜間送迎可", "独居・老々介護世帯実績多数"] },
-        { key: "stayCost", label: "宿泊費・食費・登録空き目安", shortLabel: "宿泊費・空き", type: "text", placeholder: "例：宿泊 2,800円/泊・食費 1,500円/日・登録空き2名" }
+        {
+          key: "serviceType",
+          label: "事業所類型",
+          type: "checkboxes",
+          options: [
+            "小規模多機能型居宅介護",
+            "看護小規模多機能型居宅介護（看多機）",
+            "サテライト型事業所"
+          ]
+        },
+        {
+          key: "capacityAndStay",
+          label: "登録定員・通い・宿泊定員",
+          shortLabel: "定員内訳",
+          type: "text",
+          placeholder: "例：登録29名 / 通い18名 / 宿泊9室（全室個室）"
+        },
+        {
+          key: "bathEquipment",
+          label: "浴室設備",
+          type: "checkboxes",
+          options: [
+            "個浴",
+            "特殊浴槽",
+            "機械浴",
+            "リフト浴"
+          ]
+        },
+        {
+          key: "bathNote",
+          label: "浴室設備・入浴対応 備考",
+          shortLabel: "浴室備考",
+          type: "text",
+          placeholder: "例：個浴2室・リフト浴あり、宿泊時の夕方入浴も柔軟対応"
+        },
+        {
+          key: "medicalAndCare",
+          label: "対応可能な医療処置・ケア体制",
+          type: "checkboxes",
+          options: [
+            "胃ろう・経管栄養",
+            "たん吸引",
+            "在宅酸素療法",
+            "インスリン注射・血糖測定",
+            "導尿・膀胱留置カテーテル",
+            "ストーマ（人工肛門・膀胱）",
+            "看取り・ターミナル対応",
+            "認知症・BPSD対応",
+            "土曜営業",
+            "日祝営業"
+          ]
+        },
+        {
+          key: "costEstimate",
+          label: "宿泊費・食費目安",
+          shortLabel: "宿泊・食費",
+          type: "text",
+          placeholder: "例：宿泊1泊2,500円 / 朝食400円・昼食600円・夕食600円"
+        },
+        {
+          key: "vacancy",
+          label: "登録空き状況",
+          shortLabel: "登録空き",
+          type: "text",
+          placeholder: "例：新規登録2名空きあり（宿泊枠も余裕あり）"
+        }
       ]
     };
   </script>
-  <script src="service_engine.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
 </body>
 </html>
