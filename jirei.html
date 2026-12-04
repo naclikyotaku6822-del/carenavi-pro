@@ -20,7 +20,7 @@
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="hidden sm:inline text-xs font-bold text-emerald-700">住宅改修事例集</span>
+            <span class="hidden sm:inline text-xs font-bold text-emerald-700">住宅改修・福祉用具 事例集</span>
             <span class="hidden sm:inline text-slate-300">/</span>
             <h1 class="font-bold text-slate-900 text-sm sm:text-lg truncate">住宅改修・住環境整備 事例集</h1>
           </div>
@@ -92,7 +92,7 @@
       <div id="caseContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
 
       <div id="emptyState" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center">
-        <p class="font-bold text-slate-800 mb-1">登録された住宅改修事例がありません</p>
+        <p class="font-bold text-slate-800 mb-1">登録された住宅改修・福祉用具事例がありません</p>
         <p class="text-xs text-slate-500 mb-4">右上の「事例を新規登録」から Before / After 写真付きで登録できます。</p>
       </div>
     </main>
@@ -102,7 +102,7 @@
   <div id="caseModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-2 sm:p-5">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-        <h2 id="caseModalTitle" class="text-base sm:text-lg font-bold text-slate-900">住宅改修事例 新規登録</h2>
+        <h2 id="caseModalTitle" class="text-base sm:text-lg font-bold text-slate-900">事例 新規登録</h2>
         <button type="button" id="closeCaseModalBtn" class="p-1.5 text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
 
@@ -116,7 +116,7 @@
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">施工業者名</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">施工・福祉用具業者名</label>
             <input type="text" id="caseContractor" placeholder="例：〇〇福祉用具・工務店" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
 
@@ -131,18 +131,18 @@
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">施工年月・地域</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">施工・導入年月・地域</label>
             <input type="text" id="caseDateArea" placeholder="例：2026年11月 / 長崎市・坂道エリア" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-800 mb-1.5">改修場所</label>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">改修場所・設置場所</label>
           <div id="formPlacesBox" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-800 mb-1.5">工事種別（介護保険対象）</label>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">工事種別・福祉用具種別</label>
           <div id="formWorkTypesBox" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
         </div>
 
@@ -150,7 +150,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700">Before（改修前）写真</span>
+              <span class="text-xs font-bold text-slate-700">Before（改修・導入前）写真</span>
               <label class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-camera mr-1"></i>追加
                 <input type="file" id="beforePhotosInput" accept="image/*" multiple class="hidden" />
@@ -161,7 +161,7 @@
 
           <div class="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-emerald-800">After（改修後）写真</span>
+              <span class="text-xs font-bold text-emerald-800">After（改修・導入後）写真</span>
               <label class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-camera mr-1"></i>追加
                 <input type="file" id="afterPhotosInput" accept="image/*" multiple class="hidden" />
@@ -212,11 +212,12 @@
   <script>
     (function () {
       const CFG = window.CARENAVI_CONFIG || {};
+      const CASES_KEY = CFG.CASES_STORAGE_KEY || "carenavi_cases_v1";
       const SERVICE_ID = "jutaku_kaishu_jirei";
       const PLACES = ["玄関・アプローチ", "浴室・脱衣所", "トイレ", "廊下・階段", "寝室・居室", "勝手口・庭・外構", "その他"];
-      const WORK_TYPES = ["手すりの取付け", "段差の解消", "滑りの防止・移動の円滑化", "引き戸等への扉の取替え", "洋式便器等への便器の取替え", "付帯工事（下地補強等）", "福祉用具併用"];
+      const WORK_TYPES = ["手すりの取付け", "段差の解消", "滑りの防止・移動の円滑化", "引き戸等への扉の取替え", "洋式便器等への便器の取替え", "付帯工事（下地補強等）", "福祉用具貸与・販売"];
 
-      let allFacilities = [];
+      let allCases = [];
       let filterState = { keyword: "", favoriteOnly: false, places: [], workTypes: [] };
       let draftBeforePhotos = [];
       let draftAfterPhotos = [];
@@ -243,47 +244,6 @@
         }
       }
 
-      // 既存の全保存先（facilities_v2 / facilities_v1 / cases_v1 / 独自キー）から事例データを自動救出・統合
-      function loadFromLocalStorageAndMigrate() {
-        const f2 = safeReadJson(CFG.STORAGE_KEY || "carenavi_facilities_v2");
-        const f1 = safeReadJson(CFG.LEGACY_STORAGE_KEY || "carenavi_facilities_v1");
-        const oldCases = safeReadJson(CFG.CASES_STORAGE_KEY || "carenavi_cases_v1") || safeReadJson("carenavi_jirei_v1");
-
-        const merged = [];
-        if (Array.isArray(f2)) merged.push(...f2);
-        if (Array.isArray(f1)) {
-          f1.forEach(x => { if (!merged.some(m => m.id === x.id)) merged.push(x); });
-        }
-
-        if (Array.isArray(oldCases)) {
-          oldCases.forEach((c, idx) => {
-            const cid = c.id || `case_${Date.now()}_${idx}`;
-            if (!merged.some(m => m.id === cid)) {
-              merged.unshift({
-                id: cid,
-                serviceType: SERVICE_ID,
-                name: c.title || c.name || "名称未設定の改修事例",
-                corp: c.contractor || c.corp || "",
-                memo: c.memo || c.description || "",
-                favorite: Boolean(c.favorite),
-                updatedAt: c.updatedAt || new Date().toISOString().split("T")[0],
-                customData: {
-                  cost: c.cost || "",
-                  clientInfo: c.clientInfo || "",
-                  dateArea: c.dateArea || "",
-                  places: Array.isArray(c.places) ? c.places : (c.place ? [c.place] : []),
-                  workTypes: Array.isArray(c.workTypes) ? c.workTypes : (c.workType ? [c.workType] : []),
-                  beforePhotos: normalizePhotoList(c.beforePhotos || (c.beforePhoto ? [c.beforePhoto] : [])),
-                  afterPhotos: normalizePhotoList(c.afterPhotos || (c.afterPhoto ? [c.afterPhoto] : []))
-                }
-              });
-            }
-          });
-        }
-
-        allFacilities = merged;
-      }
-
       function normalizePhotoList(arr) {
         if (!Array.isArray(arr)) return [];
         return arr
@@ -291,19 +251,58 @@
           .filter(p => p && p.dataUrl);
       }
 
+      function normalizeCaseRecord(raw, idx = 0) {
+        const cd = raw.customData || {};
+        return {
+          id: raw.id || `case_${Date.now()}_${idx}`,
+          serviceType: SERVICE_ID,
+          name: raw.name || raw.title || "名称未設定の事例",
+          corp: raw.corp || raw.contractor || "",
+          memo: raw.memo || raw.description || "",
+          favorite: Boolean(raw.favorite),
+          updatedAt: raw.updatedAt || new Date().toISOString().split("T")[0],
+          customData: {
+            cost: cd.cost || raw.cost || "",
+            clientInfo: cd.clientInfo || raw.clientInfo || "",
+            dateArea: cd.dateArea || raw.dateArea || "",
+            places: Array.isArray(cd.places) ? cd.places : (Array.isArray(raw.places) ? raw.places : (raw.place ? [raw.place] : [])),
+            workTypes: Array.isArray(cd.workTypes) ? cd.workTypes : (Array.isArray(raw.workTypes) ? raw.workTypes : (raw.workType ? [raw.workType] : [])),
+            beforePhotos: normalizePhotoList(cd.beforePhotos || raw.beforePhotos || (raw.beforePhoto ? [raw.beforePhoto] : [])),
+            afterPhotos: normalizePhotoList(cd.afterPhotos || raw.afterPhotos || (raw.afterPhoto ? [raw.afterPhoto] : []))
+          }
+        };
+      }
+
       function isJireiRecord(f) {
         if (!f) return false;
         const st = String(f.serviceType || "").trim();
-        if (st === SERVICE_ID || st === "jirei" || st === "住宅改修事例" || st === "住宅改修・住環境整備 事例集") return true;
-        if (typeof CFG.resolveService === "function") {
-          const res = CFG.resolveService(st);
-          if (res && res.sub && res.sub.id === SERVICE_ID) return true;
-        }
-        return false;
+        return st === SERVICE_ID || st === "jirei" || st === "住宅改修事例" || st === "福祉用具事例" || st === "住宅改修・住環境整備 事例集";
       }
 
-      function getJireiList() {
-        return allFacilities.filter(isJireiRecord);
+      // 旧保存先（cases_v1 / jirei_v1 / facilities_v2 内に混在していた事例）を全救出
+      function loadFromLocalStorageAndMigrate() {
+        const primary = safeReadJson(CASES_KEY);
+        const legacyJirei = safeReadJson("carenavi_jirei_v1");
+        const f2 = safeReadJson(CFG.STORAGE_KEY || "carenavi_facilities_v2");
+        const f1 = safeReadJson(CFG.LEGACY_STORAGE_KEY || "carenavi_facilities_v1");
+
+        const merged = [];
+        const pushUnique = (list) => {
+          if (!Array.isArray(list)) return;
+          list.forEach((item, idx) => {
+            const norm = normalizeCaseRecord(item, idx);
+            if (!merged.some(m => m.id === norm.id)) {
+              merged.push(norm);
+            }
+          });
+        };
+
+        pushUnique(primary);
+        pushUnique(legacyJirei);
+        if (Array.isArray(f2)) pushUnique(f2.filter(isJireiRecord));
+        if (Array.isArray(f1)) pushUnique(f1.filter(isJireiRecord));
+
+        allCases = merged;
       }
 
       async function syncFromCloud(manual = false) {
@@ -312,49 +311,37 @@
           const res = await fetch(`${CFG.GAS_API_URL}?t=${Date.now()}`, { cache: "no-store" });
           const data = await res.json();
           if (data.status === "ok" || data.status === "success") {
+            const serverCasesRaw = Array.isArray(data.cases) ? data.cases : [];
             const serverFacilities = Array.isArray(data.facilities) ? data.facilities : [];
-            const serverCases = Array.isArray(data.cases) ? data.cases : [];
 
-            serverCases.forEach((c, idx) => {
-              const cid = c.id || `case_srv_${idx}`;
-              if (!serverFacilities.some(f => f.id === cid)) {
-                serverFacilities.unshift({
-                  id: cid,
-                  serviceType: SERVICE_ID,
-                  name: c.title || c.name || "改修事例",
-                  corp: c.contractor || c.corp || "",
-                  memo: c.memo || "",
-                  favorite: Boolean(c.favorite),
-                  updatedAt: c.updatedAt || "",
-                  customData: c.customData || {
-                    cost: c.cost || "",
-                    clientInfo: c.clientInfo || "",
-                    dateArea: c.dateArea || "",
-                    places: c.places || [],
-                    workTypes: c.workTypes || [],
-                    beforePhotos: normalizePhotoList(c.beforePhotos || []),
-                    afterPhotos: normalizePhotoList(c.afterPhotos || [])
-                  }
-                });
+            const serverCases = serverCasesRaw.map((c, idx) => normalizeCaseRecord(c, idx));
+
+            // もし1列目(facilities)側に紛れ込んでいた事例があればそれも取り込む
+            serverFacilities.filter(isJireiRecord).forEach((f, idx) => {
+              const norm = normalizeCaseRecord(f, idx);
+              if (!serverCases.some(sc => sc.id === norm.id)) {
+                serverCases.unshift(norm);
               }
             });
 
-            const localOnlyJirei = getJireiList().filter(lj => !serverFacilities.some(sf => sf.id === lj.id));
-            allFacilities = [...localOnlyJirei, ...serverFacilities];
+            // ローカルにしかない新規・未同期事例をマージ
+            const localOnly = allCases.filter(lc => !serverCases.some(sc => sc.id === lc.id));
+            allCases = [...localOnly, ...serverCases];
 
             try {
-              localStorage.setItem(CFG.STORAGE_KEY || "carenavi_facilities_v2", JSON.stringify(allFacilities));
+              localStorage.setItem(CASES_KEY, JSON.stringify(allCases));
             } catch (storageErr) {
-              console.warn("localStorage容量上限のためキャッシュ保存をスキップしました", storageErr);
+              console.warn("localStorage容量上限:", storageErr);
             }
 
-            if (localOnlyJirei.length > 0) {
+            // ローカル救出分や1列目からの移行分があれば3列目(cases)へ保存確定
+            if (localOnly.length > 0 || (serverCasesRaw.length === 0 && allCases.length > 0)) {
               await saveToCloud();
             }
 
             renderCases();
             setSyncBadge("ok", "クラウド同期済");
-            if (manual) showToast("最新の改修事例を読み込みました");
+            if (manual) showToast(`事例データを同期しました（全${allCases.length}件）`);
           }
         } catch (e) {
           console.error(e);
@@ -364,22 +351,28 @@
 
       async function saveToCloud() {
         try {
-          localStorage.setItem(CFG.STORAGE_KEY || "carenavi_facilities_v2", JSON.stringify(allFacilities));
+          localStorage.setItem(CASES_KEY, JSON.stringify(allCases));
         } catch (storageErr) {
           console.warn("localStorage容量上限:", storageErr);
         }
         if (!CFG.GAS_API_URL) return;
         setSyncBadge("loading", "保存中...");
         try {
-          await fetch(CFG.GAS_API_URL, {
+          const res = await fetch(CFG.GAS_API_URL, {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ facilities: allFacilities })
+            body: JSON.stringify({ cases: allCases })
           });
-          setSyncBadge("ok", "クラウド保存済");
+          const result = await res.json();
+          if (result.status === "ok") {
+            setSyncBadge("ok", "クラウド保存済");
+          } else {
+            throw new Error(result.message || "保存失敗");
+          }
         } catch (e) {
           console.error(e);
           setSyncBadge("error", "保存エラー");
+          showToast("クラウド保存でエラーが発生しました");
         }
       }
 
@@ -423,7 +416,7 @@
         `).join("");
       }
 
-      function compressImageToDataUrl(file, maxDim = 1024, quality = 0.72) {
+      function compressImageToDataUrl(file, maxDim = 960, quality = 0.7) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = ev => {
@@ -516,7 +509,7 @@
           const files = Array.from(e.target.files || []);
           for (const f of files) {
             try {
-              const dataUrl = await compressImageToDataUrl(f, 1024, 0.72);
+              const dataUrl = await compressImageToDataUrl(f, 960, 0.7);
               draftBeforePhotos.push({ name: f.name, dataUrl });
             } catch (err) { console.error(err); }
           }
@@ -528,7 +521,7 @@
           const files = Array.from(e.target.files || []);
           for (const f of files) {
             try {
-              const dataUrl = await compressImageToDataUrl(f, 1024, 0.72);
+              const dataUrl = await compressImageToDataUrl(f, 960, 0.7);
               draftAfterPhotos.push({ name: f.name, dataUrl });
             } catch (err) { console.error(err); }
           }
@@ -577,10 +570,10 @@
         draftAfterPhotos = [];
 
         if (editId) {
-          const item = allFacilities.find(f => f.id === editId);
+          const item = allCases.find(f => f.id === editId);
           if (!item) return;
           const cd = item.customData || {};
-          document.getElementById("caseModalTitle").textContent = "住宅改修事例 編集";
+          document.getElementById("caseModalTitle").textContent = "事例 編集";
           document.getElementById("caseTitle").value = item.name || "";
           document.getElementById("caseContractor").value = item.corp || "";
           document.getElementById("caseCost").value = cd.cost || "";
@@ -597,7 +590,7 @@
           draftBeforePhotos = normalizePhotoList(cd.beforePhotos).map(p => ({ ...p }));
           draftAfterPhotos = normalizePhotoList(cd.afterPhotos).map(p => ({ ...p }));
         } else {
-          document.getElementById("caseModalTitle").textContent = "住宅改修事例 新規登録";
+          document.getElementById("caseModalTitle").textContent = "事例 新規登録";
         }
 
         renderDraftPhotoPreviews();
@@ -631,26 +624,25 @@
         };
 
         if (editId) {
-          const idx = allFacilities.findIndex(f => f.id === editId);
+          const idx = allCases.findIndex(f => f.id === editId);
           if (idx !== -1) {
-            record.favorite = Boolean(allFacilities[idx].favorite);
-            allFacilities[idx] = { ...allFacilities[idx], ...record };
+            record.favorite = Boolean(allCases[idx].favorite);
+            allCases[idx] = { ...allCases[idx], ...record };
           }
         } else {
-          allFacilities.unshift(record);
+          allCases.unshift(record);
         }
 
         document.getElementById("caseModal").classList.add("hidden");
         renderCases();
         await saveToCloud();
-        showToast("改修事例を保存しました");
+        showToast("事例を保存しました");
       }
 
       function renderCases() {
-        const baseList = getJireiList();
         const kw = filterState.keyword.trim().toLowerCase();
 
-        const filtered = baseList.filter(item => {
+        const filtered = allCases.filter(item => {
           if (filterState.favoriteOnly && !item.favorite) return false;
           const cd = item.customData || {};
           const places = Array.isArray(cd.places) ? cd.places : [];
@@ -674,7 +666,7 @@
         });
 
         document.getElementById("resultCount").textContent = filtered.length;
-        document.getElementById("totalCount").textContent = baseList.length;
+        document.getElementById("totalCount").textContent = allCases.length;
 
         const container = document.getElementById("caseContainer");
         const empty = document.getElementById("emptyState");
@@ -732,10 +724,10 @@
                   <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">${escapeHtml(item.name)}</h3>
 
                   <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 text-xs grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <div><span class="text-slate-500">施工業者:</span> <strong class="text-slate-800">${escapeHtml(item.corp || "-")}</strong></div>
+                    <div><span class="text-slate-500">施工・福祉用具業者:</span> <strong class="text-slate-800">${escapeHtml(item.corp || "-")}</strong></div>
                     <div><span class="text-slate-500">費用目安:</span> <strong class="text-emerald-700">${escapeHtml(cd.cost || "-")}</strong></div>
                     <div class="sm:col-span-2"><span class="text-slate-500">対象者像:</span> <span class="text-slate-800">${escapeHtml(cd.clientInfo || "-")}</span></div>
-                    ${cd.dateArea ? `<div class="sm:col-span-2"><span class="text-slate-500">施工時期・地域:</span> <span class="text-slate-700">${escapeHtml(cd.dateArea)}</span></div>` : ""}
+                    ${cd.dateArea ? `<div class="sm:col-span-2"><span class="text-slate-500">時期・地域:</span> <span class="text-slate-700">${escapeHtml(cd.dateArea)}</span></div>` : ""}
                   </div>
 
                   ${item.memo ? `<div class="bg-amber-50/80 border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-700 whitespace-pre-line">${escapeHtml(item.memo)}</div>` : ""}
@@ -755,15 +747,15 @@
       }
 
       window.__openCaseLightbox = (id, phase, idx) => {
-        const item = allFacilities.find(f => f.id === id);
+        const item = allCases.find(f => f.id === id);
         if (!item) return;
         const cd = item.customData || {};
-        const befores = normalizePhotoList(cd.beforePhotos).map(p => ({ ...p, badge: "Before（改修前）" }));
-        const afters = normalizePhotoList(cd.afterPhotos).map(p => ({ ...p, badge: "After（改修後）" }));
+        const befores = normalizePhotoList(cd.beforePhotos).map(p => ({ ...p, badge: "Before（改修・導入前）" }));
+        const afters = normalizePhotoList(cd.afterPhotos).map(p => ({ ...p, badge: "After（改修・導入後）" }));
         const all = [...befores, ...afters];
         if (!all.length) return;
         const start = phase === "after" ? befores.length + idx : idx;
-        lightbox = { items: all, index: Math.max(0, Math.min(start, all.length - 1)), title: item.name || "改修事例写真" };
+        lightbox = { items: all, index: Math.max(0, Math.min(start, all.length - 1)), title: item.name || "事例写真" };
         renderLightbox();
         document.getElementById("photoLightbox").classList.remove("hidden");
       };
@@ -784,7 +776,7 @@
       }
 
       window.__toggleCaseFav = async id => {
-        const item = allFacilities.find(f => f.id === id);
+        const item = allCases.find(f => f.id === id);
         if (!item) return;
         item.favorite = !item.favorite;
         renderCases();
@@ -794,8 +786,8 @@
       window.__editCase = id => openCaseModal(id);
 
       window.__deleteCase = async id => {
-        if (!confirm("この改修事例を削除しますか？")) return;
-        allFacilities = allFacilities.filter(f => f.id !== id);
+        if (!confirm("この事例を削除しますか？")) return;
+        allCases = allCases.filter(f => f.id !== id);
         renderCases();
         await saveToCloud();
         showToast("削除しました");
