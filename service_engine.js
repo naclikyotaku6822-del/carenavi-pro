@@ -2027,4 +2027,288 @@
     });
 
     const driveBadgeHtml = typeof window.renderDriveTimeBadge === "function"
-      ? window.renderDriveTimeBadge(
+      ? window.renderDriveTimeBadge(item)
+      : "";
+
+    const normArea = normalizeItemArea(item);
+    const photos = normalizePhotos(item);
+    const attachments = normalizeAttachments(item);
+    const hpUrl = sanitizeUrl(item.homepage);
+
+    return `
+      <article onclick="window.__openFacDetail('${item.id}')" role="button" tabindex="0"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.__openFacDetail('${item.id}');}"
+        class="bg-white rounded-2xl border border-slate-200 hover:border-teal-500 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden cursor-pointer group/card">
+        <div>
+          <div class="h-1.5 w-full ${resolved.sub.bar}"></div>
+          ${renderPhotoSliderHtml(item, photos)}
+          <div class="p-4 sm:p-5">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2.5 py-0.5 rounded-md text-xs font-bold border ${resolved.sub.badge}">${escapeHtml(resolved.sub.name)}</span>
+                ${normArea ? `<span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded">包括: ${escapeHtml(normArea)}</span>` : ""}
+                ${driveBadgeHtml}
+              </div>
+              <button type="button" onclick="event.stopPropagation(); window.__toggleFav('${item.id}')" class="text-lg p-1 -m-1" title="お気に入り切替">
+                <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300 hover:text-amber-400'}"></i>
+              </button>
+            </div>
+            <div class="flex items-start justify-between gap-2 mb-0.5">
+              <h3 class="text-base sm:text-lg font-bold text-slate-900 group-hover/card:text-teal-700 transition">${escapeHtml(item.name)}</h3>
+              ${hpUrl ? `
+                <a href="${escapeHtml(hpUrl)}" target="_blank" rel="noopener noreferrer"
+                  onclick="event.stopPropagation()"
+                  class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold inline-flex items-center gap-1 shrink-0">
+                  <i class="fa-solid fa-globe"></i><span>HP</span>
+                </a>
+              ` : ""}
+            </div>
+            <div class="text-xs text-slate-500 mb-3">${escapeHtml(item.corp || "")} ${item.code ? `<span class="font-mono ml-2">${escapeHtml(item.code)}</span>` : ""}</div>
+
+            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 mb-3 text-xs grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div>TEL1: ${renderPhoneLink(item.phone)}</div>
+              ${item.phone2 ? `<div>TEL2: ${renderPhoneLink(item.phone2)}</div>` : ""}
+              <div>FAX: <strong class="font-mono text-sm text-slate-700">${escapeHtml(item.fax || "-")}</strong></div>
+              <div class="text-slate-600">窓口: ${escapeHtml(item.contact || "未設定")}</div>
+              <div class="sm:col-span-2 text-slate-600 truncate"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.address || "住所未登録")}</div>
+              ${item.areaText ? `<div class="sm:col-span-2 text-slate-600">対応エリア: ${escapeHtml(item.areaText)}</div>` : ""}
+              ${!hideHoursAndHolidays && item.hours ? `<div class="sm:col-span-2 text-slate-600">営業: ${escapeHtml(item.hours)}</div>` : ""}
+            </div>
+
+            ${badges.length ? `<div class="flex flex-wrap gap-1 mb-3">${badges.map(b => `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-teal-50 text-teal-800 border border-teal-200">${escapeHtml(b)}</span>`).join("")}</div>` : ""}
+
+            ${attachments.length ? `
+              <div class="mb-3 flex flex-wrap gap-1.5">
+                ${attachments.map((doc, idx) => {
+                  const isPdf = (doc.mimeType || "").includes("pdf") || (doc.name || "").toLowerCase().endsWith(".pdf");
+                  return `
+                    <button type="button" onclick="event.stopPropagation(); window.__openAttachment('${item.id}', ${idx})"
+                      class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 max-w-full">
+                      <i class="fa-solid ${isPdf ? 'fa-file-pdf text-rose-500' : 'fa-file-image text-sky-600'}"></i>
+                      <span class="truncate max-w-[180px]">${escapeHtml(doc.name || "資料")}</span>
+                    </button>
+                  `;
+                }).join("")}
+              </div>
+            ` : ""}
+
+            ${item.memo ? `<div class="bg-amber-50/80 border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-700">${escapeHtml(item.memo)}</div>` : ""}
+          </div>
+        </div>
+        <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+          <span class="text-[11px] text-slate-400">更新: ${escapeHtml(item.updatedAt || "-")}</span>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-teal-700 group-hover/card:underline inline-flex items-center gap-1 mr-1">
+              <span>詳細</span><i class="fa-solid fa-chevron-right text-[10px]"></i>
+            </span>
+            <button type="button" onclick="event.stopPropagation(); window.__deleteFac('${item.id}')" class="px-2.5 py-1 rounded text-xs text-rose-600 hover:bg-rose-50">削除</button>
+            <button type="button" onclick="event.stopPropagation(); window.__editFac('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:border-teal-500">編集する</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function openFormModal(editId = null) {
+    const schema = window.PAGE_SCHEMA;
+    document.getElementById("facilityForm").reset();
+    document.getElementById("formId").value = editId || "";
+    draftPhotos = [];
+    draftAttachments = [];
+    isAreaManuallyOverridden = false;
+
+    const autoBadge = document.getElementById("autoAreaBadge");
+    if (autoBadge) autoBadge.classList.add("hidden");
+
+    const hoursEl = document.getElementById("formHours");
+    const holidaysEl = document.getElementById("formHolidays");
+
+    if (editId) {
+      const item = allFacilities.find(f => f.id === editId);
+      if (!item) return;
+      document.getElementById("formModalTitle").textContent = `${CFG.resolveService(schema.serviceId).sub.name} 編集`;
+      document.getElementById("formName").value = item.name || "";
+      document.getElementById("formCorp").value = item.corp || "";
+      document.getElementById("formCode").value = item.code || "";
+      document.getElementById("formPhone").value = item.phone || "";
+      document.getElementById("formPhone2").value = item.phone2 || "";
+      document.getElementById("formFax").value = item.fax || "";
+      document.getElementById("formContact").value = item.contact || "";
+      document.getElementById("formAddress").value = item.address || "";
+
+      const normArea = normalizeItemArea(item);
+      if (normArea) {
+        document.getElementById("formArea").value = normArea;
+        isAreaManuallyOverridden = true;
+      } else if (item.address && typeof CFG.detectHoukatsuByAddress === "function") {
+        const matched = CFG.detectHoukatsuByAddress(item.address);
+        if (matched && CFG.AREAS.includes(matched)) {
+          document.getElementById("formArea").value = matched;
+          if (autoBadge) {
+            autoBadge.textContent = matched === "他" ? "該当なし（他）を自動選択" : "住所から自動判定";
+            autoBadge.classList.remove("hidden");
+          }
+        }
+      }
+
+      document.getElementById("formAreaText").value = item.areaText || (Array.isArray(item.areas) && item.areas.length > 1 ? item.areas.join("、") : "");
+      document.getElementById("formHomepage").value = item.homepage || "";
+      if (hoursEl) hoursEl.value = item.hours || "";
+      if (holidaysEl) holidaysEl.value = item.holidays || "";
+      document.getElementById("formMemo").value = item.memo || "";
+
+      draftPhotos = normalizePhotos(item).map(p => ({ ...p }));
+      draftAttachments = normalizeAttachments(item).map(a => ({ ...a }));
+
+      const customData = item.customData || {};
+      (schema.formFields || []).forEach(field => {
+        if (field.type === "checkboxes") {
+          const rawVals = Array.isArray(customData[field.key]) ? customData[field.key] : (customData[field.key] ? [customData[field.key]] : []);
+          const vals = expandLegacyWeekendValues(rawVals);
+          document.querySelectorAll(`input[data-custom-field="${field.key}"]`).forEach(c => c.checked = vals.includes(c.value));
+        } else {
+          const el = document.querySelector(`[data-custom-input="${field.key}"]`);
+          if (el) el.value = customData[field.key] || "";
+        }
+      });
+    } else {
+      document.getElementById("formModalTitle").textContent = `${CFG.resolveService(schema.serviceId).sub.name} 新規登録`;
+      document.getElementById("formArea").value = "";
+    }
+
+    renderDraftPhotosPreview();
+    renderDraftDocsPreview();
+    document.getElementById("formModal").classList.remove("hidden");
+  }
+
+  async function saveFacility(e) {
+    e.preventDefault();
+    const schema = window.PAGE_SCHEMA;
+    const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const id = document.getElementById("formId").value;
+    const addrVal = document.getElementById("formAddress").value.trim();
+    let mainArea = document.getElementById("formArea").value;
+
+    if (!mainArea && addrVal && typeof CFG.detectHoukatsuByAddress === "function") {
+      mainArea = CFG.detectHoukatsuByAddress(addrVal) || "他";
+    }
+
+    const areaText = document.getElementById("formAreaText").value.trim();
+    const hoursEl = document.getElementById("formHours");
+    const holidaysEl = document.getElementById("formHolidays");
+
+    const customData = {};
+    (schema.formFields || []).forEach(field => {
+      if (field.type === "checkboxes") {
+        customData[field.key] = Array.from(document.querySelectorAll(`input[data-custom-field="${field.key}"]:checked`)).map(c => c.value);
+      } else {
+        const el = document.querySelector(`[data-custom-input="${field.key}"]`);
+        customData[field.key] = el ? el.value.trim() : "";
+      }
+    });
+
+    const record = {
+      id: id || generateAutoId(0),
+      serviceType: schema.serviceId,
+      name: document.getElementById("formName").value.trim(),
+      corp: document.getElementById("formCorp").value.trim(),
+      code: document.getElementById("formCode").value.trim(),
+      phone: document.getElementById("formPhone").value.trim(),
+      phone2: document.getElementById("formPhone2").value.trim(),
+      fax: document.getElementById("formFax").value.trim(),
+      contact: document.getElementById("formContact").value.trim(),
+      area: mainArea,
+      areas: mainArea ? [mainArea] : [],
+      areaText: areaText,
+      homepage: document.getElementById("formHomepage").value.trim(),
+      address: addrVal,
+      hours: hideHoursAndHolidays ? "" : (hoursEl ? hoursEl.value.trim() : ""),
+      holidays: hideHoursAndHolidays ? "" : (holidaysEl ? holidaysEl.value.trim() : ""),
+      memo: document.getElementById("formMemo").value.trim(),
+      photos: draftPhotos,
+      attachments: draftAttachments,
+      customData,
+      favorite: false,
+      updatedAt: new Date().toISOString().split("T")[0]
+    };
+
+    if (id) {
+      const idx = allFacilities.findIndex(f => f.id === id);
+      if (idx !== -1) {
+        record.favorite = allFacilities[idx].favorite;
+        allFacilities[idx] = { ...allFacilities[idx], ...record };
+      }
+    } else {
+      allFacilities.unshift(record);
+    }
+
+    cardSlideIndex[record.id] = 0;
+    document.getElementById("formModal").classList.add("hidden");
+    applyFilters();
+    if (currentDetailId === record.id) {
+      renderDetailModal(record.id, false);
+    }
+    await saveToCloud();
+    showToast("保存しました");
+  }
+
+  function resetAllFilters() {
+    filterState = { keyword: "", favoriteOnly: false, mainAreas: [], customFilters: {} };
+    document.getElementById("searchInput").value = "";
+    const mobileQuickSearchInput = document.getElementById("mobileQuickSearchInput");
+    if (mobileQuickSearchInput) mobileQuickSearchInput.value = "";
+    document.getElementById("favoriteOnlyToggle").checked = false;
+    const mobileQuickFavBtn = document.getElementById("mobileQuickFavBtn");
+    const mobileQuickFavIcon = document.getElementById("mobileQuickFavIcon");
+    if (mobileQuickFavBtn) {
+      mobileQuickFavBtn.classList.remove("bg-amber-50", "border-amber-300", "text-amber-800");
+      mobileQuickFavBtn.classList.add("bg-slate-50", "border-slate-200", "text-slate-700");
+    }
+    if (mobileQuickFavIcon) mobileQuickFavIcon.className = "fa-regular fa-star text-amber-500";
+
+    (window.PAGE_SCHEMA.filterGroups || []).forEach(g => updateCustomChipUI(g.key));
+    document.querySelectorAll(".main-area-chip").forEach(b => {
+      b.setAttribute("aria-pressed", "false");
+      b.classList.remove("bg-teal-600", "text-white", "border-teal-600");
+      b.classList.add("bg-white", "text-slate-700");
+      const chk = b.querySelector(".area-check");
+      if (chk) chk.classList.add("hidden");
+    });
+    if (typeof window.resetDriveTimeFilter === "function") window.resetDriveTimeFilter();
+    applyFilters();
+  }
+
+  window.__toggleFav = async id => {
+    const f = allFacilities.find(x => x.id === id);
+    if (!f) return;
+    f.favorite = !f.favorite;
+    applyFilters();
+    if (currentDetailId === id) {
+      renderDetailModal(id, false);
+    }
+    await saveToCloud();
+  };
+  window.__editFac = id => openFormModal(id);
+  window.__deleteFac = async id => {
+    if (!confirm("この事業所を削除しますか？")) return;
+    allFacilities = allFacilities.filter(x => x.id !== id);
+    if (currentDetailId === id) {
+      closeDetailModal(true);
+    }
+    applyFilters();
+    await saveToCloud();
+    showToast("削除しました");
+  };
+
+  function showToast(msg) {
+    const el = document.createElement("div");
+    el.className = "bg-teal-800 text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium";
+    el.textContent = msg;
+    document.getElementById("toastContainer").appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  function escapeHtml(s) {
+    return s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+})();
