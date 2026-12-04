@@ -3,48 +3,105 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro | 訪問看護 専用検索・管理</title>
+  <title>訪問看護ステーション | ケアナビ Pro 長崎市</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
   <script>
     window.PAGE_SCHEMA = {
       serviceId: "houmon_kango",
       filterGroups: [
         {
-          key: "medicalCares",
-          label: "対応可能な医療処置（AND検索）",
+          key: "systemType",
+          label: "体制・専門対応",
           mode: "AND",
-          options: ["インスリン注射", "在宅酸素療法", "たん吸引", "胃ろう・経管栄養", "尿道カテーテル", "ストーマ", "褥瘡処置", "中心静脈栄養(IVH)", "気管切開管理", "人工呼吸器管理", "看取り・ターミナル"]
+          options: [
+            "緊急時訪問看護加算（24時間対応）",
+            "ターミナルケア（看取り対応）",
+            "精神科訪問看護対応",
+            "小児訪問看護対応",
+            "難病・重度障害対応",
+            "理学療法士（PT）在籍",
+            "作業療法士（OT）在籍",
+            "言語聴覚士（ST）在籍",
+            "土曜営業",
+            "日祝営業"
+          ]
         },
         {
-          key: "system",
-          label: "緊急体制・専門対応",
+          key: "medicalSupport",
+          label: "対応可能な医療処置・管理",
           mode: "AND",
-          options: ["24時間緊急対応", "土日祝の定期訪問可", "精神科訪問看護対応", "小児・難病対応", "リハビリ職(PT/OT/ST)在籍"]
+          options: [
+            "人工呼吸器管理",
+            "気管切開・カニューレ管理",
+            "中心静脈栄養（IVH・ポート）",
+            "胃ろう・経鼻経管栄養",
+            "在宅酸素療法（HOT）",
+            "インスリン・血糖管理",
+            "導尿・膀胱留置カテーテル・腎ろう",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）・創傷処置",
+            "麻薬（PCAポンプ等）疼痛管理"
+          ]
         }
       ],
       formFields: [
         {
-          key: "medicalCares",
-          label: "対応可能な医療処置",
+          key: "systemType",
+          label: "体制・専門対応",
           type: "checkboxes",
-          options: ["インスリン注射", "在宅酸素療法", "たん吸引", "胃ろう・経管栄養", "尿道カテーテル", "ストーマ", "褥瘡処置", "中心静脈栄養(IVH)", "気管切開管理", "人工呼吸器管理", "看取り・ターミナル"]
+          options: [
+            "緊急時訪問看護加算（24時間対応）",
+            "ターミナルケア（看取り対応）",
+            "精神科訪問看護対応",
+            "小児訪問看護対応",
+            "難病・重度障害対応",
+            "理学療法士（PT）在籍",
+            "作業療法士（OT）在籍",
+            "言語聴覚士（ST）在籍",
+            "土曜営業",
+            "日祝営業"
+          ]
         },
         {
-          key: "system",
-          label: "緊急体制・専門対応",
+          key: "medicalSupport",
+          label: "対応可能な医療処置・管理",
           type: "checkboxes",
-          options: ["24時間緊急対応", "土日祝の定期訪問可", "精神科訪問看護対応", "小児・難病対応", "リハビリ職(PT/OT/ST)在籍"]
+          options: [
+            "人工呼吸器管理",
+            "気管切開・カニューレ管理",
+            "中心静脈栄養（IVH・ポート）",
+            "胃ろう・経鼻経管栄養",
+            "在宅酸素療法（HOT）",
+            "インスリン・血糖管理",
+            "導尿・膀胱留置カテーテル・腎ろう",
+            "ストーマ（人工肛門・膀胱）",
+            "褥瘡（床ずれ）・創傷処置",
+            "麻薬（PCAポンプ等）疼痛管理"
+          ]
         },
-        { key: "nurseCount", label: "看護師・リハ職の在籍人数", shortLabel: "職員体制", type: "text", placeholder: "例：看護師 6名 / PT 2名" }
+        {
+          key: "staffingNote",
+          label: "スタッフ体制・専門看護師等の補足",
+          shortLabel: "スタッフ体制",
+          type: "text",
+          placeholder: "例：看護師8名（緩和ケア認定看護師1名）、PT2名・OT1名在籍"
+        },
+        {
+          key: "vacancyNote",
+          label: "新規受入・空き状況目安",
+          shortLabel: "受入状況",
+          type: "text",
+          placeholder: "例：平日午前・午後とも新規受入可、リハ枠は火・木空きあり"
+        }
       ]
     };
   </script>
-  <script src="service_engine.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
 </body>
 </html>
