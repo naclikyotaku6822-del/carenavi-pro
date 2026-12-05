@@ -1,158 +1,114 @@
-window.PAGE_SCHEMA = {
-  serviceId: "byoin_shinryojo", // ※config.jsのサービスIDに合わせてください
-  filterGroups: [
-    {
-      key: "facilityCategory",
-      label: "種別・開設主体",
-      mode: "OR",
-      options: ["病院", "医科診療所", "歯科診療所", "有床診療所", "医療法人", "個人", "社会福祉法人", "公的機関・その他"]
-    },
-    {
-      key: "homeMedical",
-      label: "在宅医療・往診対応",
-      mode: "AND",
-      options: ["訪問診療可", "往診可", "訪問歯科診療可", "24時間連絡・往診体制", "看取り対応可"]
-    },
-    {
-      key: "departments",
-      label: "標榜診療科（メイン）",
-      mode: "OR",
-      options: [
-        "内科",
-        "呼吸器内科",
-        "循環器内科",
-        "消化器内科（胃腸科）",
-        "脳神経内科",
-        "心療内科",
-        "精神科",
-        "外科",
-        "整形外科",
-        "脳神経外科",
-        "皮膚科",
-        "泌尿器科",
-        "眼科",
-        "耳鼻いんこう科",
-        "リハビリテーション科",
-        "婦人科・産婦人科",
-        "小児科",
-        "アレルギー科",
-        "リウマチ科",
-        "肛門外科",
-        "形成外科",
-        "放射線科",
-        "麻酔科（ペイン）",
-        "歯科",
-        "小児歯科",
-        "矯正歯科",
-        "歯科口腔外科"
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>病院・診療所（訪問診療） | ケアナビ Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    window.PAGE_SCHEMA = {
+      serviceId: "byouin_shinryojo",
+      filterGroups: [
+        {
+          key: "medicalSystem",
+          label: "診療体制・受入機能",
+          mode: "AND",
+          options: [
+            "定期訪問診療（月2回等）",
+            "緊急時24時間往診対応",
+            "在宅看取り・ターミナル対応",
+            "機能強化型在宅療養支援病院・診療所",
+            "在宅療養支援病院・診療所",
+            "居宅療養管理指導（医師）",
+            "居宅療養管理指導（管理栄養士）",
+            "土曜診療・往診対応",
+            "新規患者受入可"
+          ]
+        },
+        {
+          key: "medicalProcedures",
+          label: "対応可能な医療処置・疾患",
+          mode: "AND",
+          options: [
+            "在宅酸素療法（HOT）",
+            "胃ろう・腸ろう管理",
+            "経鼻経管栄養",
+            "中心静脈栄養（IVH・CVポート）",
+            "医療用麻薬・疼痛緩和（PCAポンプ）",
+            "尿道カテーテル・膀胱ろう管理",
+            "人工呼吸器管理",
+            "気管切開管理",
+            "褥瘡・創傷処置",
+            "認知症・精神疾患対応"
+          ]
+        }
+      ],
+      formFields: [
+        {
+          key: "medicalSystem",
+          label: "診療体制・受入機能（複数選択可）",
+          shortLabel: "診療体制",
+          type: "checkboxes",
+          options: [
+            "定期訪問診療（月2回等）",
+            "緊急時24時間往診対応",
+            "在宅看取り・ターミナル対応",
+            "機能強化型在宅療養支援病院・診療所",
+            "在宅療養支援病院・診療所",
+            "居宅療養管理指導（医師）",
+            "居宅療養管理指導（管理栄養士）",
+            "土曜診療・往診対応",
+            "新規患者受入可"
+          ]
+        },
+        {
+          key: "medicalProcedures",
+          label: "対応可能な医療処置・疾患（複数選択可）",
+          shortLabel: "医療処置",
+          type: "checkboxes",
+          options: [
+            "在宅酸素療法（HOT）",
+            "胃ろう・腸ろう管理",
+            "経鼻経管栄養",
+            "中心静脈栄養（IVH・CVポート）",
+            "医療用麻薬・疼痛緩和（PCAポンプ）",
+            "尿道カテーテル・膀胱ろう管理",
+            "人工呼吸器管理",
+            "気管切開管理",
+            "褥瘡・創傷処置",
+            "認知症・精神疾患対応"
+          ]
+        },
+        {
+          key: "departments",
+          label: "標榜診療科・専門分野",
+          shortLabel: "診療科",
+          type: "text",
+          placeholder: "例：内科、消化器内科、緩和ケア内科、神経内科"
+        },
+        {
+          key: "visitDays",
+          label: "訪問診療の実施曜日・時間帯",
+          shortLabel: "訪問曜日",
+          type: "text",
+          placeholder: "例：月・火・木・金の午後（13:30〜17:30）"
+        },
+        {
+          key: "hospitalCollaboration",
+          label: "後方支援病院・連携体制・紹介手順",
+          shortLabel: "連携・紹介",
+          type: "text",
+          placeholder: "例：長崎みなとメディカルセンター連携、地域連携室へ事前FAX要"
+        }
       ]
-    }
-  ],
-  formFields: [
-    {
-      key: "facilityCategory",
-      label: "医療機関区分・開設主体",
-      shortLabel: "区分",
-      type: "checkboxes",
-      options: ["病院", "医科診療所", "歯科診療所", "有床診療所", "医療法人", "個人", "社会福祉法人", "公的機関・その他"]
-    },
-    {
-      key: "directorName",
-      label: "管理者名",
-      shortLabel: "管理者",
-      type: "text",
-      placeholder: "例：長崎 太郎"
-    },
-    {
-      key: "homeMedical",
-      label: "在宅医療・往診対応",
-      shortLabel: "在宅対応",
-      type: "checkboxes",
-      options: ["訪問診療可", "往診可", "訪問歯科診療可", "24時間連絡・往診体制", "看取り対応可"]
-    },
-    {
-      key: "departments",
-      label: "標榜診療科（メイン・複数選択可）",
-      shortLabel: "診療科",
-      type: "checkboxes",
-      options: [
-        "内科",
-        "呼吸器内科",
-        "循環器内科",
-        "消化器内科（胃腸科）",
-        "脳神経内科",
-        "心療内科",
-        "精神科",
-        "外科",
-        "整形外科",
-        "脳神経外科",
-        "皮膚科",
-        "泌尿器科",
-        "眼科",
-        "耳鼻いんこう科",
-        "リハビリテーション科",
-        "婦人科・産婦人科",
-        "小児科",
-        "アレルギー科",
-        "リウマチ科",
-        "肛門外科",
-        "形成外科",
-        "放射線科",
-        "麻酔科（ペイン）",
-        "歯科",
-        "小児歯科",
-        "矯正歯科",
-        "歯科口腔外科"
-      ]
-    },
-    {
-      key: "otherDepartments",
-      label: "その他の診療科目・専門外来（自由記入）",
-      shortLabel: "他診療科",
-      type: "text",
-      placeholder: "例：糖尿病内科、腎臓内科、人工透析、緩和ケア内科、睡眠障害、乳腺外科、美容皮膚科 など"
-    },
-    {
-      key: "bedsGeneral",
-      label: "一般病床",
-      shortLabel: "一般病床",
-      type: "text",
-      placeholder: "例：19床（無床は0または空欄）"
-    },
-    {
-      key: "bedsRecovery",
-      label: "回復期リハビリテーション病床",
-      shortLabel: "回復期リハ",
-      type: "text",
-      placeholder: "例：45床"
-    },
-    {
-      key: "bedsCommunityCare",
-      label: "地域包括ケア病床",
-      shortLabel: "地域包括ケア",
-      type: "text",
-      placeholder: "例：40床"
-    },
-    {
-      key: "bedsChronic",
-      label: "療養病床",
-      shortLabel: "療養病床",
-      type: "text",
-      placeholder: "例：12床"
-    },
-    {
-      key: "bedsPsychiatric",
-      label: "精神病床",
-      shortLabel: "精神病床",
-      type: "text",
-      placeholder: "例：50床"
-    },
-    {
-      key: "bedsTotal",
-      label: "病床数合計",
-      shortLabel: "総病床数",
-      type: "text",
-      placeholder: "例：19床"
-    }
-  ]
-};
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <div id="appRoot"></div>
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
+  <script src="service_engine.js"></script>
+</body>
+</html>
