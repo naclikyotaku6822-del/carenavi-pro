@@ -420,4 +420,14 @@
   };
   window.CARE_NAVI_CONFIG = window.CARENAVI_CONFIG;
   window.GAS_URL = GAS_URL_VALUE;
+    // ▼ 元の config.js の末尾（}; の直前）にこの2つだけ追加してください
+  getBucketByServiceId(serviceId) {
+    const resolved = this.resolveService(serviceId);
+    return (resolved && resolved.major && resolved.major.id) ? resolved.major.id : "sonota";
+  },
+
+  getBucketStorageKey(bucket) {
+    return `carenavi_facilities_v3_${bucket || "sonota"}`;
+  }
+
 })();
