@@ -4,6 +4,15 @@
 (function () {
   const GAS_URL_VALUE = "https://script.google.com/macros/s/AKfycbw6E2nuGsNkNoCXZ4zxiGgVpcjsYtoD-6_YzZnlLYDdVFYLIwOB1h-LdeNOMqtJ9Bga9g/exec";
 
+  const BUCKETS = [
+    "kyotaku",
+    "shisetsu",
+    "iryo_byoin",
+    "sonota",
+    "fukushi_yougu",
+    "jirei"
+  ];
+
   const MAJOR_CATEGORIES = [
     {
       id: "kyotaku",
@@ -100,7 +109,6 @@
     "day_care": "tsusho_rehab", "通所リハビリ": "tsusho_rehab", "通所リハビリ（デイケア）": "tsusho_rehab",
     "shokibo": "shokibo_kantaki", "kan_shokibo": "shokibo_kantaki", "小規模多機能": "shokibo_kantaki", "看護小規模多機能": "shokibo_kantaki",
     "kyotaku_shien": "kyotaku_shien", "居宅介護支援": "kyotaku_shien", "居宅介護支援事業所": "kyotaku_shien",
-    // 旧・居宅療養管理指導データは原則「薬局（yakkyoku）」へ自動振り分け
     "medical_guidance": "yakkyoku", "kyotaku_ryoyo": "yakkyoku", "居宅療養管理指導": "yakkyoku",
     "yakkyoku": "yakkyoku", "薬局": "yakkyoku", "在宅対応薬局": "yakkyoku", "薬局（在宅訪問・居宅療養管理指導）": "yakkyoku",
     "byouin_shinryojo": "byouin_shinryojo", "訪問診療": "byouin_shinryojo", "往診": "byouin_shinryojo", "病院・診療所": "byouin_shinryojo", "病院・診療所（訪問診療・往診）": "byouin_shinryojo",
@@ -351,9 +359,26 @@
       }
     }
     return {
-      major: MAJOR_CATEGORIES[2],
-      sub: MAJOR_CATEGORIES[2].services[2]
+      major: MAJOR_CATEGORIES[0],
+      sub: MAJOR_CATEGORIES[0].services[0]
     };
+  }
+
+  // GAS側の SERVICE_TO_BUCKET と完全一致させるバケット判定
+  function getBucketByServiceId(serviceId) {
+    const raw = String(serviceId || "").trim();
+    const mappedId = LEGACY_MAP[raw] || raw;
+    if (mappedId === "byouin_shinryojo" || mappedId === "shika") {
+      return "iryo_byoin";
+    }
+    const resolved = resolveService(mappedId);
+    const majorId = resolved && resolved.major ? resolved.major.id : "sonota";
+    return BUCKETS.includes(majorId) ? majorId : "sonota";
+  }
+
+  function getBucketStorageKey(bucket) {
+    const b = BUCKETS.includes(bucket) ? bucket : "sonota";
+    return `carenavi_facilities_v3_${b}`;
   }
 
   window.CARENAVI_CONFIG = {
@@ -363,6 +388,7 @@
     LEGACY_STORAGE_KEY: "carenavi_facilities_v1",
     CASES_STORAGE_KEY: "carenavi_cases_v1",
     FONT_SIZE_KEY: "carenavi_fontsize_v1",
+    BUCKETS,
     MAJOR_CATEGORIES,
     LEGACY_MAP,
     AREAS,
@@ -370,7 +396,9 @@
     TOWN_TO_HOUKATSU,
     normalizeAreaName,
     detectHoukatsuByAddress,
-    resolveService
+    resolveService,
+    getBucketByServiceId,
+    getBucketStorageKey
   };
   window.CARE_NAVI_CONFIG = window.CARENAVI_CONFIG;
   window.GAS_URL = GAS_URL_VALUE;
