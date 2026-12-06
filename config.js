@@ -1,13 +1,13 @@
 // =========================================================================
-// ケアナビ Pro 共通設定・5大分類＆サービス種別マスター定義 (config.js)
+// ケアナビ Pro 共通設定・6大分類＆サービス種別マスター定義 (config.js)
 // =========================================================================
 (function () {
   const GAS_URL_VALUE = "https://script.google.com/macros/s/AKfycbw6E2nuGsNkNoCXZ4zxiGgVpcjsYtoD-6_YzZnlLYDdVFYLIwOB1h-LdeNOMqtJ9Bga9g/exec";
 
   const BUCKETS = [
     "kyotaku",
-    "shisetsu",
     "iryo_byoin",
+    "shisetsu",
     "sonota",
     "fukushi_yougu",
     "jirei"
@@ -31,10 +31,22 @@
         { id: "tsusho_kaigo", name: "通所介護（デイサービス）", desc: "一般型・地域密着型・認知症対応・機械浴・個別機能訓練", page: "tsusho_kaigo.html", icon: "fa-sun", bar: "bg-emerald-500", badge: "bg-emerald-100 text-emerald-800 border-emerald-200" },
         { id: "tsusho_rehab", name: "通所リハビリ（デイケア）", desc: "短時間リハ・定員規模・入浴設備・PT/OT/ST・看護師", page: "tsusho_rehab.html", icon: "fa-dumbbell", bar: "bg-green-600", badge: "bg-green-100 text-green-800 border-green-200" },
         { id: "shokibo_kantaki", name: "小規模多機能・看多機", desc: "通い・泊まり・訪問の柔軟対応・医療ニーズ受入", page: "shokibo_kantaki.html", icon: "fa-arrows-spin", bar: "bg-orange-500", badge: "bg-orange-100 text-orange-800 border-orange-200" },
-        { id: "kyotaku_shien", name: "居宅介護支援事業所", desc: "特定事業所加算・主任ケアマネ・新規受入・看取り実績", page: "kyotaku_shien.html", icon: "fa-clipboard-user", bar: "bg-teal-600", badge: "bg-teal-100 text-teal-800 border-teal-200" },
-        { id: "byouin_shinryojo", name: "病院・診療所（訪問診療・往診）", desc: "定期訪問診療・緊急往診・24時間体制・在宅看取り・医療処置", page: "byouin_shinryojo.html", icon: "fa-stethoscope", bar: "bg-blue-600", badge: "bg-blue-100 text-blue-800 border-blue-200" },
-        { id: "yakkyoku", name: "薬局（在宅訪問・居宅療養管理指導）", desc: "在宅訪問服薬指導・無菌調剤・麻薬対応・一包化・カレンダー配薬", page: "yakkyoku.html", icon: "fa-prescription-bottle-medical", bar: "bg-emerald-600", badge: "bg-emerald-100 text-emerald-800 border-emerald-200" },
-        { id: "shika", name: "歯科（訪問歯科・口腔ケア）", desc: "ポータブル機器往診・嚥下内視鏡（VE）・義歯作製修理・口腔リハ", page: "shika.html", icon: "fa-tooth", bar: "bg-cyan-600", badge: "bg-cyan-100 text-cyan-800 border-cyan-200" }
+        { id: "kyotaku_shien", name: "居宅介護支援事業所", desc: "特定事業所加算・主任ケアマネ・新規受入・看取り実績", page: "kyotaku_shien.html", icon: "fa-clipboard-user", bar: "bg-teal-600", badge: "bg-teal-100 text-teal-800 border-teal-200" }
+      ]
+    },
+    {
+      id: "iryo_byoin",
+      title: "医療機関・歯科・薬局",
+      subtitle: "病院・診療所・訪問診療・訪問歯科・在宅対応薬局",
+      icon: "fa-stethoscope",
+      colorBg: "bg-blue-50",
+      colorText: "text-blue-700",
+      colorBorder: "border-blue-500",
+      badgeBg: "bg-blue-600",
+      services: [
+        { id: "byouin_shinryojo", name: "病院・診療所（訪問診療・往診）", desc: "定期訪問診療・緊急往診・24時間体制・在宅看取り・病床情報", page: "byouin_shinryojo.html", icon: "fa-stethoscope", bar: "bg-blue-600", badge: "bg-blue-100 text-blue-800 border-blue-200" },
+        { id: "shika", name: "歯科（訪問歯科・口腔ケア）", desc: "ポータブル機器往診・嚥下内視鏡（VE）・義歯作製修理・口腔リハ", page: "shika.html", icon: "fa-tooth", bar: "bg-cyan-600", badge: "bg-cyan-100 text-cyan-800 border-cyan-200" },
+        { id: "yakkyoku", name: "薬局（在宅訪問・居宅療養管理指導）", desc: "在宅訪問服薬指導・無菌調剤・麻薬対応・一包化・カレンダー配薬", page: "yakkyoku.html", icon: "fa-prescription-bottle-medical", bar: "bg-emerald-600", badge: "bg-emerald-100 text-emerald-800 border-emerald-200" }
       ]
     },
     {
@@ -106,17 +118,17 @@
     "home_rehab": "houmon_rehab", "訪問リハビリ": "houmon_rehab", "訪問リハビリテーション": "houmon_rehab",
     "home_bathing": "houmon_nyuyoku", "houmon_nyuyoku": "houmon_nyuyoku", "訪問入浴": "houmon_nyuyoku", "訪問入浴介護": "houmon_nyuyoku",
     "day_service": "tsusho_kaigo", "通所介護": "tsusho_kaigo", "通所介護（デイサービス）※地密含む": "tsusho_kaigo",
-    "day_care": "tsusho_rehab", "通所リハビリ": "tsusho_rehab", "通所リハビリ（デイケア）": "tsusho_rehab",
+    "day_care": "tsusho_rehab", "day_rehab": "tsusho_rehab", "通所リハビリ": "tsusho_rehab", "通所リハビリ（デイケア）": "tsusho_rehab",
     "shokibo": "shokibo_kantaki", "kan_shokibo": "shokibo_kantaki", "小規模多機能": "shokibo_kantaki", "看護小規模多機能": "shokibo_kantaki",
     "kyotaku_shien": "kyotaku_shien", "居宅介護支援": "kyotaku_shien", "居宅介護支援事業所": "kyotaku_shien",
+    "byoin_shinryojo": "byouin_shinryojo", "hospital": "byouin_shinryojo", "clinic": "byouin_shinryojo", "訪問診療": "byouin_shinryojo", "往診": "byouin_shinryojo", "病院": "byouin_shinryojo", "診療所": "byouin_shinryojo", "病院・診療所": "byouin_shinryojo", "病院・診療所（訪問診療・往診）": "byouin_shinryojo",
+    "shika": "shika", "dental": "shika", "訪問歯科": "shika", "歯科": "shika", "歯科（訪問歯科・口腔ケア）": "shika",
     "medical_guidance": "yakkyoku", "kyotaku_ryoyo": "yakkyoku", "居宅療養管理指導": "yakkyoku",
-    "yakkyoku": "yakkyoku", "薬局": "yakkyoku", "在宅対応薬局": "yakkyoku", "薬局（在宅訪問・居宅療養管理指導）": "yakkyoku",
-    "byouin_shinryojo": "byouin_shinryojo", "訪問診療": "byouin_shinryojo", "往診": "byouin_shinryojo", "病院・診療所": "byouin_shinryojo", "病院・診療所（訪問診療・往診）": "byouin_shinryojo",
-    "shika": "shika", "訪問歯科": "shika", "歯科": "shika", "歯科（訪問歯科・口腔ケア）": "shika",
+    "yakkyoku": "yakkyoku", "pharmacy": "yakkyoku", "薬局": "yakkyoku", "調剤薬局": "yakkyoku", "在宅対応薬局": "yakkyoku", "薬局（在宅訪問・居宅療養管理指導）": "yakkyoku",
     "tokuyou": "tokuyou", "特別養護老人ホーム": "tokuyou",
     "rouken": "rouken", "老健": "rouken", "介護老人保健施設": "rouken",
     "kaigo_iryoin": "kaigo_iryoin", "介護医療院": "kaigo_iryoin", "Ⅰ型介護医療院": "kaigo_iryoin", "Ⅱ型介護医療院": "kaigo_iryoin",
-    "yuuryou_home": "yuuryou_home", "有料老人ホーム": "yuuryou_home", "住宅型有料老人ホーム": "yuuryou_home", "介護付き有料老人ホーム": "yuuryou_home",
+    "yuuryou_home": "yuuryou_home", "yuryo_rojin": "yuuryou_home", "有料老人ホーム": "yuuryou_home", "住宅型有料老人ホーム": "yuuryou_home", "介護付き有料老人ホーム": "yuuryou_home", "サ高住": "yuuryou_home",
     "group_home": "group_home", "グループホーム": "group_home",
     "care_house": "care_keihi", "keihi_home": "care_keihi", "yougo_home": "care_keihi", "seikatsu_shien_house": "care_keihi", "ケアハウス": "care_keihi", "軽費老人ホーム": "care_keihi", "養護老人ホーム": "care_keihi",
     "short_stay_life": "tanki_seikatsu", "tanki_seikatsu": "tanki_seikatsu", "短期入所生活介護": "tanki_seikatsu", "ショートステイ": "tanki_seikatsu",
@@ -364,14 +376,8 @@
     };
   }
 
-  // GAS側の SERVICE_TO_BUCKET と完全一致させるバケット判定
   function getBucketByServiceId(serviceId) {
-    const raw = String(serviceId || "").trim();
-    const mappedId = LEGACY_MAP[raw] || raw;
-    if (mappedId === "byouin_shinryojo" || mappedId === "shika") {
-      return "iryo_byoin";
-    }
-    const resolved = resolveService(mappedId);
+    const resolved = resolveService(serviceId);
     const majorId = resolved && resolved.major ? resolved.major.id : "sonota";
     return BUCKETS.includes(majorId) ? majorId : "sonota";
   }
