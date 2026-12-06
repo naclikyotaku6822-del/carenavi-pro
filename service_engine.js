@@ -1,10 +1,11 @@
 // =========================================================================
 // ケアナビ Pro サービス種別専用ページ共通エンジン (service_engine.js)
-// ※ 大分類バケット別クラウド保存（DB_kyotaku / DB_shisetsu / DB_iryo_byoin 等）対応・完全版
+// ※ 大分類バケット別クラウド保存 ＋ サービス別一覧表示項目マスタ対応・完全版
 // =========================================================================
 (function () {
   const CFG = window.CARENAVI_CONFIG;
   let allFacilities = [];
+  let bucketMasters = {};
   let filterState = {
     keyword: "",
     favoriteOnly: false,
@@ -14,6 +15,7 @@
 
   let draftPhotos = [];
   let draftAttachments = [];
+  let draftDisplayItems = [];
   let isAreaManuallyOverridden = false;
   let parsedCsvRows = [];
   let currentDetailId = null;
@@ -42,6 +44,10 @@
     return `carenavi_facilities_v3_${bucket}`;
   }
 
+  function getCurrentMastersStorageKey() {
+    return `carenavi_masters_v1_${getCurrentBucket()}`;
+  }
+
   function resolveBucketForItem(item) {
     if (!item) return "sonota";
     if (typeof CFG.getBucketByServiceId === "function") {
@@ -51,7 +57,7 @@
     return (resolved && resolved.major && resolved.major.id) ? resolved.major.id : "sonota";
   }
 
-  // 旧「居宅療養管理指導」データを薬局（yakkyoku）へ自動移行する正規化処理
+  // 旧「居宅療養管理指導」や表記ゆれを正規化する処理
   function migrateFacilitiesList(list) {
     if (!Array.isArray(list)) return { list: [], changed: false };
     let changed = false;
@@ -62,13 +68,13 @@
         changed = true;
         return { ...item, serviceType: "yakkyoku" };
       }
-      if (rawType === "訪問診療" || rawType === "往診") {
+      if (rawType === "byoin_shinryojo" || rawType === "訪問診療" || rawType === "往診") {
         changed = true;
-        return { ...item, serviceType: "byoin_shinryojo" };
+        return { ...item, serviceType: "byouin_shinryojo" };
       }
       if (rawType === "訪問歯科" || rawType === "訪問歯科診療") {
         changed = true;
-        return { ...item, serviceType: "byoin_shinryojo" };
+        return { ...item, serviceType: "shika" };
       }
       return item;
     });
@@ -110,6 +116,166 @@
     const s = String(label || "");
     if (!s.includes("空室状況") || s.includes("情報更新日時点")) return s;
     return s.replace("空室状況", "空室状況（※情報更新日時点）");
+  }
+
+  // =========================================================================
+  // サービス別「一覧表示項目マスタ」定義・取得・編集ロジック
+  // =========================================================================
+  function getAvailableDisplayCatalog(schema) {
+    const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const baseItems = [
+      { id: "base:corp_code", label: "運営法人名・事業所番号", group: "基本情報", defaultVisible: true },
+      { id: "base:phone", label: "電話番号 1（代表）", group: "基本情報", defaultVisible: true },
+      { id: "base:phone2", label: "電話番号 2（直通・携帯）", group: "基本情報", defaultVisible: true },
+      { id: "base:fax", label: "FAX番号", group: "基本情報", defaultVisible: true },
+      { id: "base:contact", label: "窓口担当者", group: "基本情報", defaultVisible: true },
+      { id: "base:address", label: "所在地（住所）", group: "基本情報", defaultVisible: true },
+      { id: "base:areaText", label: "対応エリア（記述）", group: "基本情報", defaultVisible: true },
+      ...(hideHoursAndHolidays ? [] : [
+        { id: "base:hours", label: "営業時間", group: "基本情報", defaultVisible: true },
+        { id: "base:holidays", label: "定休日", group: "基本情報", defaultVisible: false }
+      ]),
+      { id: "base:attachments", label: "パンフレット・添付資料ボタン", group: "基本情報", defaultVisible: true },
+      { id: "base:memo", label: "ケアマネ共有メモ", group: "基本情報", defaultVisible: true }
+    ];
+
+    const customItems = (schema.formFields || []).map(f => ({
+      id: `custom:${f.key}`,
+      fieldKey: f.key,
+      label: formatSchemaLabel(f.label),
+      shortLabel: f.shortLabel || f.label,
+      fieldType: f.type,
+      group: "サービス専用項目",
+      defaultVisible: true
+    }));
+
+    return [...baseItems, ...customItems];
+  }
+
+  function getResolvedDisplayConfig(schema) {
+    const catalog = getAvailableDisplayCatalog(schema);
+    const serviceId = schema.serviceId;
+    const savedMap = (bucketMasters && bucketMasters.listDisplayConfig) || {};
+    const savedList = Array.isArray(savedMap[serviceId]) ? savedMap[serviceId] : null;
+
+    if (!savedList || savedList.length === 0) {
+      return catalog.map(c => ({ ...c, visible: c.defaultVisible }));
+    }
+
+    const catalogById = {};
+    catalog.forEach(c => { catalogById[c.id] = c; });
+
+    const ordered = [];
+    const seen = new Set();
+
+    savedList.forEach(entry => {
+      const id = typeof entry === "string" ? entry : entry.id;
+      const visible = typeof entry === "string" ? true : Boolean(entry.visible);
+      if (catalogById[id] && !seen.has(id)) {
+        seen.add(id);
+        ordered.push({ ...catalogById[id], visible });
+      }
+    });
+
+    // スキーマに後から追加された新規項目は末尾にデフォルト状態で補完
+    catalog.forEach(c => {
+      if (!seen.has(c.id)) {
+        ordered.push({ ...c, visible: c.defaultVisible });
+      }
+    });
+
+    return ordered;
+  }
+
+  function openDisplayMasterModal() {
+    const schema = window.PAGE_SCHEMA;
+    draftDisplayItems = getResolvedDisplayConfig(schema);
+    renderDisplayMasterList();
+    document.getElementById("displayMasterModal").classList.remove("hidden");
+  }
+
+  function renderDisplayMasterList() {
+    const container = document.getElementById("displayMasterList");
+    if (!container) return;
+
+    container.innerHTML = draftDisplayItems.map((item, idx) => {
+      const isBase = item.id.startsWith("base:");
+      return `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${item.visible ? 'bg-white border-slate-200' : 'bg-slate-50/80 border-slate-200/70 opacity-65'}">
+          <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer select-none">
+            <input type="checkbox" ${item.visible ? "checked" : ""}
+              onchange="window.__toggleDisplayMasterItem(${idx}, this.checked)"
+              class="w-4 h-4 rounded text-teal-600 shrink-0" />
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${isBase ? 'bg-slate-100 text-slate-600' : 'bg-teal-50 text-teal-700 border border-teal-200'}">
+              ${isBase ? "基本" : "専用"}
+            </span>
+            <span class="text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(item.label)}</span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="window.__moveDisplayMasterItem(${idx}, -1)" ${idx === 0 ? "disabled" : ""}
+              title="上へ移動"
+              class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-30 text-slate-600 text-xs flex items-center justify-center">
+              <i class="fa-solid fa-arrow-up"></i>
+            </button>
+            <button type="button" onclick="window.__moveDisplayMasterItem(${idx}, 1)" ${idx === draftDisplayItems.length - 1 ? "disabled" : ""}
+              title="下へ移動"
+              class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-30 text-slate-600 text-xs flex items-center justify-center">
+              <i class="fa-solid fa-arrow-down"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  window.__toggleDisplayMasterItem = (idx, checked) => {
+    if (!draftDisplayItems[idx]) return;
+    draftDisplayItems[idx].visible = Boolean(checked);
+    renderDisplayMasterList();
+  };
+
+  window.__moveDisplayMasterItem = (idx, delta) => {
+    const targetIdx = idx + delta;
+    if (targetIdx < 0 || targetIdx >= draftDisplayItems.length) return;
+    const temp = draftDisplayItems[idx];
+    draftDisplayItems[idx] = draftDisplayItems[targetIdx];
+    draftDisplayItems[targetIdx] = temp;
+    renderDisplayMasterList();
+  };
+
+  function resetDisplayMasterDraft() {
+    const schema = window.PAGE_SCHEMA;
+    draftDisplayItems = getAvailableDisplayCatalog(schema).map(c => ({
+      ...c,
+      visible: c.defaultVisible
+    }));
+    renderDisplayMasterList();
+    showToast("初期設定に戻しました（「保存する」で確定します）");
+  }
+
+  async function saveDisplayMasterConfig() {
+    const schema = window.PAGE_SCHEMA;
+    const serviceId = schema.serviceId;
+    if (!bucketMasters || typeof bucketMasters !== "object") {
+      bucketMasters = {};
+    }
+    if (!bucketMasters.listDisplayConfig || typeof bucketMasters.listDisplayConfig !== "object") {
+      bucketMasters.listDisplayConfig = {};
+    }
+
+    bucketMasters.listDisplayConfig[serviceId] = draftDisplayItems.map(item => ({
+      id: item.id,
+      visible: Boolean(item.visible)
+    }));
+
+    try {
+      localStorage.setItem(getCurrentMastersStorageKey(), JSON.stringify(bucketMasters));
+    } catch (e) {}
+
+    document.getElementById("displayMasterModal").classList.add("hidden");
+    applyFilters();
+    await saveMastersToCloud();
+    showToast(`「${CFG.resolveService(serviceId).sub.name}」の一覧表示項目を保存しました`);
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
@@ -216,6 +382,15 @@
     const bucket = getCurrentBucket();
     const bucketKey = getCurrentBucketStorageKey();
     try {
+      const mRaw = localStorage.getItem(getCurrentMastersStorageKey());
+      if (mRaw) {
+        bucketMasters = JSON.parse(mRaw) || {};
+      }
+    } catch (e) {
+      bucketMasters = {};
+    }
+
+    try {
       const v3 = localStorage.getItem(bucketKey);
       if (v3) {
         const parsed = JSON.parse(v3);
@@ -249,6 +424,12 @@
       const res = await fetch(`${CFG.GAS_API_URL}?bucket=${encodeURIComponent(bucket)}&t=${Date.now()}`, { cache: "no-store" });
       const data = await res.json();
       if (data.status === "ok" || data.status === "success") {
+        if (data.masters && typeof data.masters === "object") {
+          bucketMasters = data.masters;
+          try {
+            localStorage.setItem(getCurrentMastersStorageKey(), JSON.stringify(bucketMasters));
+          } catch (e) {}
+        }
         if (Array.isArray(data.facilities)) {
           const migrated = migrateFacilitiesList(data.facilities);
           allFacilities = migrated.list.filter(x => resolveBucketForItem(x) === bucket);
@@ -309,6 +490,31 @@
     }
   }
 
+  async function saveMastersToCloud() {
+    const bucket = getCurrentBucket();
+    if (!CFG.GAS_API_URL) return;
+    setSyncBadge("loading", "マスタ保存中...");
+    try {
+      const res = await fetch(CFG.GAS_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          bucket: bucket,
+          masters: bucketMasters
+        })
+      });
+      const result = await res.json();
+      if (result.status === "ok") {
+        setSyncBadge("ok", "クラウド保存済");
+      } else {
+        setSyncBadge("error", "マスタ保存エラー");
+      }
+    } catch (e) {
+      console.error("マスタ通信エラー:", e);
+      setSyncBadge("error", "マスタ保存エラー");
+    }
+  }
+
   function setSyncBadge(state, text) {
     const icon = document.getElementById("syncStatusIcon");
     const label = document.getElementById("syncStatusText");
@@ -362,7 +568,7 @@
   }
 
   // =========================================================================
-  // サービス専用 CSV エクスポート＆上書き修正インポート（全入力項目対応）
+  // サービス専用 CSV エクスポート＆上書き修正インポート
   // =========================================================================
   function toCsvCell(val) {
     const s = val == null ? "" : String(val);
@@ -876,6 +1082,10 @@
               <i id="syncStatusIcon" class="fa-solid fa-cloud text-slate-400"></i>
               <span id="syncStatusText" class="hidden xl:inline">確認中...</span>
             </button>
+            <button type="button" id="openDisplayMasterBtn" class="px-2.5 py-1.5 sm:py-2 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold flex items-center gap-1" title="一覧カードに表示する項目・並び順をマスタ設定">
+              <i class="fa-solid fa-table-list text-indigo-600"></i>
+              <span class="hidden sm:inline">表示項目</span>
+            </button>
             <button type="button" id="serviceCsvExportBtn" class="px-2.5 py-1.5 sm:py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1" title="${escapeHtml(sub.name)}の全項目CSV出力">
               <i class="fa-solid fa-file-export text-teal-600"></i>
               <span class="hidden sm:inline">CSV出力</span>
@@ -1007,6 +1217,34 @@
 
       <div id="detailModal" class="hidden fixed inset-0 z-40 overflow-y-auto bg-slate-100">
         <div id="detailModalBody"></div>
+      </div>
+
+      <!-- 一覧表示項目マスタ設定モーダル -->
+      <div id="displayMasterModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-table-list text-indigo-600"></i>
+              <span>${escapeHtml(sub.name)} 一覧表示項目マスタ</span>
+            </h2>
+            <button type="button" id="closeDisplayMasterBtn" class="p-1.5 text-slate-400 hover:text-slate-700">
+              <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+          </div>
+          <div class="px-5 py-3 bg-indigo-50/70 border-b border-indigo-100 text-xs text-indigo-900 flex items-center justify-between gap-2 shrink-0">
+            <span>一覧カードに表示する項目（チェックON）と表示順（↑↓）を設定します。設定はクラウドで全端末に共有されます。</span>
+            <button type="button" id="resetDisplayMasterBtn" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-bold shrink-0 hover:bg-indigo-100">
+              初期状態に戻す
+            </button>
+          </div>
+          <div id="displayMasterList" class="p-4 overflow-y-auto flex-1 space-y-1.5"></div>
+          <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2 shrink-0">
+            <button type="button" id="cancelDisplayMasterBtn" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm">キャンセル</button>
+            <button type="button" id="saveDisplayMasterBtn" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">
+              この表示設定を保存する
+            </button>
+          </div>
+        </div>
       </div>
 
       <div id="serviceCsvModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-3 sm:p-5">
@@ -1188,6 +1426,12 @@
     document.getElementById("closeFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
     document.getElementById("cancelFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
 
+    document.getElementById("openDisplayMasterBtn").onclick = openDisplayMasterModal;
+    document.getElementById("closeDisplayMasterBtn").onclick = () => document.getElementById("displayMasterModal").classList.add("hidden");
+    document.getElementById("cancelDisplayMasterBtn").onclick = () => document.getElementById("displayMasterModal").classList.add("hidden");
+    document.getElementById("resetDisplayMasterBtn").onclick = resetDisplayMasterDraft;
+    document.getElementById("saveDisplayMasterBtn").onclick = saveDisplayMasterConfig;
+
     document.getElementById("serviceCsvExportBtn").onclick = exportCurrentServiceCsv;
     document.getElementById("openServiceCsvModalBtn").onclick = () => {
       document.getElementById("serviceCsvModal").classList.remove("hidden");
@@ -1293,6 +1537,11 @@
         const lb = document.getElementById("photoLightbox");
         if (lb && !lb.classList.contains("hidden")) {
           closePhotoLightbox();
+          return;
+        }
+        const dm = document.getElementById("displayMasterModal");
+        if (dm && !dm.classList.contains("hidden")) {
+          dm.classList.add("hidden");
           return;
         }
         const fm = document.getElementById("formModal");
@@ -1624,7 +1873,8 @@
       return;
     }
     empty.classList.add("hidden");
-    container.innerHTML = filtered.map(item => renderCard(item, schema)).join("");
+    const displayConfig = getResolvedDisplayConfig(schema);
+    container.innerHTML = filtered.map(item => renderCard(item, schema, displayConfig)).join("");
   }
 
   function normalizePhotos(item) {
@@ -2100,15 +2350,56 @@
     document.body.classList.add("overflow-hidden");
   }
 
-  function renderCard(item, schema) {
+  function renderCard(item, schema, displayConfig) {
     const resolved = CFG.resolveService(schema.serviceId);
-    const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const customData = item.customData || {};
+    const visibleSet = new Set(displayConfig.filter(d => d.visible).map(d => d.id));
+
+    // 1. 基本情報グリッドの動的構築（設定順・表示ONのみ）
+    const baseCells = [];
+    displayConfig.forEach(cfgItem => {
+      if (!cfgItem.visible || !cfgItem.id.startsWith("base:")) return;
+      switch (cfgItem.id) {
+        case "base:phone":
+          baseCells.push(`<div>TEL1: ${renderPhoneLink(item.phone)}</div>`);
+          break;
+        case "base:phone2":
+          if (item.phone2) baseCells.push(`<div>TEL2: ${renderPhoneLink(item.phone2)}</div>`);
+          break;
+        case "base:fax":
+          baseCells.push(`<div>FAX: <strong class="font-mono text-sm text-slate-700">${escapeHtml(item.fax || "-")}</strong></div>`);
+          break;
+        case "base:contact":
+          baseCells.push(`<div class="text-slate-600">窓口: ${escapeHtml(item.contact || "未設定")}</div>`);
+          break;
+        case "base:address":
+          baseCells.push(`<div class="sm:col-span-2 text-slate-600 truncate"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.address || "住所未登録")}</div>`);
+          break;
+        case "base:areaText":
+          if (item.areaText) baseCells.push(`<div class="sm:col-span-2 text-slate-600">対応エリア: ${escapeHtml(item.areaText)}</div>`);
+          break;
+        case "base:hours":
+          if (item.hours) baseCells.push(`<div class="sm:col-span-2 text-slate-600">営業: ${escapeHtml(item.hours)}</div>`);
+          break;
+        case "base:holidays":
+          if (item.holidays) baseCells.push(`<div class="sm:col-span-2 text-slate-600">定休日: ${escapeHtml(item.holidays)}</div>`);
+          break;
+      }
+    });
+
+    // 2. サービス専用項目バッジの動的構築（設定順・表示ONのみ）
+    const fieldMap = {};
+    (schema.formFields || []).forEach(f => { fieldMap[f.key] = f; });
+
     const badges = [];
-    (schema.formFields || []).forEach(f => {
+    displayConfig.forEach(cfgItem => {
+      if (!cfgItem.visible || !cfgItem.id.startsWith("custom:")) return;
+      const f = fieldMap[cfgItem.fieldKey];
+      if (!f) return;
       const val = customData[f.key];
-      if (Array.isArray(val)) expandLegacyWeekendValues(val).forEach(v => badges.push(v));
-      else if (val) {
+      if (Array.isArray(val)) {
+        expandLegacyWeekendValues(val).forEach(v => badges.push(v));
+      } else if (val) {
         const rawBadgeLabel = f.shortLabel || f.label;
         const badgeLabel = f.key === "vacancy" ? "空室（※情報更新日時点）" : formatSchemaLabel(rawBadgeLabel);
         badges.push(`${badgeLabel}: ${val}`);
@@ -2123,6 +2414,10 @@
     const photos = normalizePhotos(item);
     const attachments = normalizeAttachments(item);
     const hpUrl = sanitizeUrl(item.homepage);
+
+    const showCorpCode = visibleSet.has("base:corp_code") && (item.corp || item.code);
+    const showAttachments = visibleSet.has("base:attachments") && attachments.length > 0;
+    const showMemo = visibleSet.has("base:memo") && Boolean(item.memo);
 
     return `
       <article onclick="window.__openFacDetail('${item.id}')" role="button" tabindex="0"
@@ -2142,7 +2437,7 @@
                 <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300 hover:text-amber-400'}"></i>
               </button>
             </div>
-            <div class="flex items-start justify-between gap-2 mb-0.5">
+            <div class="flex items-start justify-between gap-2 ${showCorpCode ? 'mb-0.5' : 'mb-3'}">
               <h3 class="text-base sm:text-lg font-bold text-slate-900 group-hover/card:text-teal-700 transition">${escapeHtml(item.name)}</h3>
               ${hpUrl ? `
                 <a href="${escapeHtml(hpUrl)}" target="_blank" rel="noopener noreferrer"
@@ -2152,21 +2447,17 @@
                 </a>
               ` : ""}
             </div>
-            <div class="text-xs text-slate-500 mb-3">${escapeHtml(item.corp || "")} ${item.code ? `<span class="font-mono ml-2">${escapeHtml(item.code)}</span>` : ""}</div>
+            ${showCorpCode ? `<div class="text-xs text-slate-500 mb-3">${escapeHtml(item.corp || "")} ${item.code ? `<span class="font-mono ml-2">${escapeHtml(item.code)}</span>` : ""}</div>` : ""}
 
-            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 mb-3 text-xs grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-              <div>TEL1: ${renderPhoneLink(item.phone)}</div>
-              ${item.phone2 ? `<div>TEL2: ${renderPhoneLink(item.phone2)}</div>` : ""}
-              <div>FAX: <strong class="font-mono text-sm text-slate-700">${escapeHtml(item.fax || "-")}</strong></div>
-              <div class="text-slate-600">窓口: ${escapeHtml(item.contact || "未設定")}</div>
-              <div class="sm:col-span-2 text-slate-600 truncate"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.address || "住所未登録")}</div>
-              ${item.areaText ? `<div class="sm:col-span-2 text-slate-600">対応エリア: ${escapeHtml(item.areaText)}</div>` : ""}
-              ${!hideHoursAndHolidays && item.hours ? `<div class="sm:col-span-2 text-slate-600">営業: ${escapeHtml(item.hours)}</div>` : ""}
-            </div>
+            ${baseCells.length ? `
+              <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 mb-3 text-xs grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                ${baseCells.join("")}
+              </div>
+            ` : ""}
 
             ${badges.length ? `<div class="flex flex-wrap gap-1 mb-3">${badges.map(b => `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-teal-50 text-teal-800 border border-teal-200">${escapeHtml(b)}</span>`).join("")}</div>` : ""}
 
-            ${attachments.length ? `
+            ${showAttachments ? `
               <div class="mb-3 flex flex-wrap gap-1.5">
                 ${attachments.map((doc, idx) => {
                   const isPdf = (doc.mimeType || "").includes("pdf") || (doc.name || "").toLowerCase().endsWith(".pdf");
@@ -2181,7 +2472,7 @@
               </div>
             ` : ""}
 
-            ${item.memo ? `<div class="bg-amber-50/80 border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-700">${escapeHtml(item.memo)}</div>` : ""}
+            ${showMemo ? `<div class="bg-amber-50/80 border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-700">${escapeHtml(item.memo)}</div>` : ""}
           </div>
         </div>
         <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
