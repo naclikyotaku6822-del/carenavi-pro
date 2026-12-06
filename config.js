@@ -111,7 +111,7 @@
     "day_care": "tsusho_rehab", "通所リハビリ": "tsusho_rehab", "通所リハビリ（デイケア）": "tsusho_rehab",
     "shokibo": "shokibo_kantaki", "kan_shokibo": "shokibo_kantaki", "小規模多機能": "shokibo_kantaki", "看護小規模多機能": "shokibo_kantaki",
     "kyotaku_shien": "kyotaku_shien", "居宅介護支援": "kyotaku_shien", "居宅介護支援事業所": "kyotaku_shien",
-    "medical_guidance": "kyotaku_ryoyo", "kyotaku_ryoyo": "kyotaku_ryoyo", "居宅療養管理指導": "kyotaku_ryoyo", "訪問診療": "kyotaku_ryoyo", "訪問歯科": "kyotaku_ryoyo", "薬局": "kyotaku_ryoyo",
+    "medical_guidance": "kyotaku_ryoyo", "kyotaku_ryoyo": "kyotaku_ryoyo", "居宅療養管理指導": "kyotaku_ryoyo", "訪問診療": "kyotaku_ryoyo", "訪問歯科": "kyotaku_ryoyo", "薬局": "kyotaku_ryoyo", "yakkyoku": "kyotaku_ryoyo", "pharmacy": "kyotaku_ryoyo", "在宅対応薬局": "kyotaku_ryoyo",
     "tokuyou": "tokuyou", "特別養護老人ホーム": "tokuyou",
     "rouken": "rouken", "老健": "rouken", "介護老人保健施設": "rouken",
     "kaigo_iryoin": "kaigo_iryoin", "介護医療院": "kaigo_iryoin", "Ⅰ型介護医療院": "kaigo_iryoin", "Ⅱ型介護医療院": "kaigo_iryoin",
