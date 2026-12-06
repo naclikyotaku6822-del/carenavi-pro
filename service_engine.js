@@ -1,5 +1,6 @@
 // =========================================================================
 // ケアナビ Pro サービス種別専用ページ共通エンジン (service_engine.js)
+// ※ 大分類バケット別クラウド保存（DB_kyotaku / DB_shisetsu / DB_iryo_byoin 等）対応・完全版
 // =========================================================================
 (function () {
   const CFG = window.CARENAVI_CONFIG;
@@ -24,6 +25,32 @@
     title: ""
   };
 
+  function getCurrentBucket() {
+    const schema = window.PAGE_SCHEMA || {};
+    if (typeof CFG.getBucketByServiceId === "function") {
+      return CFG.getBucketByServiceId(schema.serviceId);
+    }
+    const resolved = CFG.resolveService(schema.serviceId);
+    return (resolved && resolved.major && resolved.major.id) ? resolved.major.id : "sonota";
+  }
+
+  function getCurrentBucketStorageKey() {
+    const bucket = getCurrentBucket();
+    if (typeof CFG.getBucketStorageKey === "function") {
+      return CFG.getBucketStorageKey(bucket);
+    }
+    return `carenavi_facilities_v3_${bucket}`;
+  }
+
+  function resolveBucketForItem(item) {
+    if (!item) return "sonota";
+    if (typeof CFG.getBucketByServiceId === "function") {
+      return CFG.getBucketByServiceId(item.serviceType);
+    }
+    const resolved = CFG.resolveService(item.serviceType);
+    return (resolved && resolved.major && resolved.major.id) ? resolved.major.id : "sonota";
+  }
+
   // 旧「居宅療養管理指導」データを薬局（yakkyoku）へ自動移行する正規化処理
   function migrateFacilitiesList(list) {
     if (!Array.isArray(list)) return { list: [], changed: false };
@@ -37,11 +64,11 @@
       }
       if (rawType === "訪問診療" || rawType === "往診") {
         changed = true;
-        return { ...item, serviceType: "byouin_shinryojo" };
+        return { ...item, serviceType: "byoin_shinryojo" };
       }
       if (rawType === "訪問歯科" || rawType === "訪問歯科診療") {
         changed = true;
-        return { ...item, serviceType: "shika" };
+        return { ...item, serviceType: "byoin_shinryojo" };
       }
       return item;
     });
@@ -186,33 +213,47 @@
   }
 
   function loadLocalCache() {
+    const bucket = getCurrentBucket();
+    const bucketKey = getCurrentBucketStorageKey();
     try {
+      const v3 = localStorage.getItem(bucketKey);
+      if (v3) {
+        const parsed = JSON.parse(v3);
+        const migrated = migrateFacilitiesList(parsed);
+        allFacilities = migrated.list.filter(x => resolveBucketForItem(x) === bucket);
+        return;
+      }
+
       const f2 = localStorage.getItem(CFG.STORAGE_KEY);
       const f1 = localStorage.getItem(CFG.LEGACY_STORAGE_KEY);
       const merged = [];
       if (f2) merged.push(...JSON.parse(f2));
       if (f1) JSON.parse(f1).forEach(x => { if (!merged.some(m => m.id === x.id)) merged.push(x); });
       const migrated = migrateFacilitiesList(merged);
-      allFacilities = migrated.list;
-      if (migrated.changed) {
+      allFacilities = migrated.list.filter(x => resolveBucketForItem(x) === bucket);
+      if (allFacilities.length > 0) {
         try {
-          localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify(allFacilities));
+          localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
         } catch (e) {}
       }
-    } catch (e) { allFacilities = []; }
+    } catch (e) {
+      allFacilities = [];
+    }
   }
 
   async function syncFromCloud(manual = false) {
+    const bucket = getCurrentBucket();
+    const bucketKey = getCurrentBucketStorageKey();
     setSyncBadge("loading", "同期中...");
     try {
-      const res = await fetch(`${CFG.GAS_API_URL}?t=${Date.now()}`, { cache: "no-store" });
+      const res = await fetch(`${CFG.GAS_API_URL}?bucket=${encodeURIComponent(bucket)}&t=${Date.now()}`, { cache: "no-store" });
       const data = await res.json();
       if (data.status === "ok" || data.status === "success") {
         if (Array.isArray(data.facilities)) {
           const migrated = migrateFacilitiesList(data.facilities);
-          allFacilities = migrated.list;
+          allFacilities = migrated.list.filter(x => resolveBucketForItem(x) === bucket);
           try {
-            localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify(allFacilities));
+            localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
           } catch (storageErr) {
             console.warn("localStorage容量上限のためキャッシュ保存をスキップしました", storageErr);
           }
@@ -235,21 +276,35 @@
   }
 
   async function saveToCloud() {
+    const bucket = getCurrentBucket();
+    const bucketKey = getCurrentBucketStorageKey();
+    const bucketOnlyList = allFacilities.filter(x => resolveBucketForItem(x) === bucket);
+
     try {
-      localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify(allFacilities));
+      localStorage.setItem(bucketKey, JSON.stringify(bucketOnlyList));
     } catch (storageErr) {
       console.warn("localStorage容量上限:", storageErr);
     }
     if (!CFG.GAS_API_URL) return;
     setSyncBadge("loading", "保存中...");
     try {
-      await fetch(CFG.GAS_API_URL, {
+      const res = await fetch(CFG.GAS_API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ facilities: allFacilities })
+        body: JSON.stringify({
+          bucket: bucket,
+          facilities: bucketOnlyList
+        })
       });
-      setSyncBadge("ok", "クラウド保存済");
+      const result = await res.json();
+      if (result.status === "ok") {
+        setSyncBadge("ok", "クラウド保存済");
+      } else {
+        console.error("GAS保存エラー:", result);
+        setSyncBadge("error", "保存エラー");
+      }
     } catch (e) {
+      console.error("通信エラー:", e);
       setSyncBadge("error", "保存エラー");
     }
   }
