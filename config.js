@@ -121,7 +121,7 @@
     "day_care": "tsusho_rehab", "day_rehab": "tsusho_rehab", "通所リハビリ": "tsusho_rehab", "通所リハビリ（デイケア）": "tsusho_rehab",
     "shokibo": "shokibo_kantaki", "kan_shokibo": "shokibo_kantaki", "小規模多機能": "shokibo_kantaki", "看護小規模多機能": "shokibo_kantaki",
     "kyotaku_shien": "kyotaku_shien", "居宅介護支援": "kyotaku_shien", "居宅介護支援事業所": "kyotaku_shien",
-    "byoin_shinryojo": "byouin_shinryojo", "hospital": "byouin_shinryojo", "clinic": "byouin_shinryojo", "訪問診療": "byouin_shinryojo", "往診": "byouin_shinryojo", "病院": "byouin_shinryojo", "診療所": "byouin_shinryojo", "病院・診療所": "byouin_shinryojo", "病院・診療所（訪問診療・往診）": "byouin_shinryojo",
+    "byoin_shinryojo": "byouin_shinryojo", "byouin_shinryojo": "byouin_shinryojo", "hospital": "byouin_shinryojo", "clinic": "byouin_shinryojo", "訪問診療": "byouin_shinryojo", "往診": "byouin_shinryojo", "病院": "byouin_shinryojo", "診療所": "byouin_shinryojo", "病院・診療所": "byouin_shinryojo", "病院・診療所（訪問診療・往診）": "byouin_shinryojo",
     "shika": "shika", "dental": "shika", "訪問歯科": "shika", "歯科": "shika", "歯科（訪問歯科・口腔ケア）": "shika",
     "medical_guidance": "yakkyoku", "kyotaku_ryoyo": "yakkyoku", "居宅療養管理指導": "yakkyoku",
     "yakkyoku": "yakkyoku", "pharmacy": "yakkyoku", "薬局": "yakkyoku", "調剤薬局": "yakkyoku", "在宅対応薬局": "yakkyoku", "薬局（在宅訪問・居宅療養管理指導）": "yakkyoku",
