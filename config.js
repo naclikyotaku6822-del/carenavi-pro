@@ -1,5 +1,5 @@
 // =========================================================================
-// ケアナビ Pro 共通設定・5大分類＆サービス種別マスター定義 (config.js)
+// ケアナビ Pro 共通設定・6大分類＆サービス種別マスター定義 (config.js)
 // =========================================================================
 (function () {
   const GAS_URL_VALUE = "https://script.google.com/macros/s/AKfycbw6E2nuGsNkNoCXZ4zxiGgVpcjsYtoD-6_YzZnlLYDdVFYLIwOB1h-LdeNOMqtJ9Bga9g/exec";
@@ -15,7 +15,7 @@
       colorBorder: "border-teal-500",
       badgeBg: "bg-teal-600",
       services: [
-        { id: "houmon_kaigo", name: "訪問介護", desc: "早朝夜間・夜間対応型・定期巡回型・土日祝営業・自費料金", page: "houmon_kaigo.html", icon: "fa-hands-holding-child", bar: "bg-sky-500", badge: "bg-sky-100 text-sky-800 border-sky-200" },
+        { id: "houmon_kaigo", name: "訪問介護", desc: "早朝夜間対応・土日祝営業・ヘルパー体制・自費料金", page: "houmon_kaigo.html", icon: "fa-hands-holding-child", bar: "bg-sky-500", badge: "bg-sky-100 text-sky-800 border-sky-200" },
         { id: "houmon_kango", name: "訪問看護", desc: "医療処置・24時間緊急対応・看取り・精神科訪問看護", page: "houmon_kango.html", icon: "fa-user-nurse", bar: "bg-rose-500", badge: "bg-rose-100 text-rose-800 border-rose-200" },
         { id: "houmon_rehab", name: "訪問リハビリ", desc: "PT/OT/ST配置・退院直後集中リハ・指示書連携", page: "houmon_rehab.html", icon: "fa-person-walking-with-cane", bar: "bg-indigo-500", badge: "bg-indigo-100 text-indigo-800 border-indigo-200" },
         { id: "houmon_nyuyoku", name: "訪問入浴", desc: "特殊浴槽・看護職員同行・シーツ貸出・医療処置対応", page: "houmon_nyuyoku.html", icon: "fa-bath", bar: "bg-cyan-600", badge: "bg-cyan-100 text-cyan-800 border-cyan-200" },
@@ -23,9 +23,7 @@
         { id: "tsusho_rehab", name: "通所リハビリ（デイケア）", desc: "短時間リハ・定員規模・入浴設備・PT/OT/ST・看護師", page: "tsusho_rehab.html", icon: "fa-dumbbell", bar: "bg-green-600", badge: "bg-green-100 text-green-800 border-green-200" },
         { id: "shokibo_kantaki", name: "小規模多機能・看多機", desc: "通い・泊まり・訪問の柔軟対応・医療ニーズ受入", page: "shokibo_kantaki.html", icon: "fa-arrows-spin", bar: "bg-orange-500", badge: "bg-orange-100 text-orange-800 border-orange-200" },
         { id: "kyotaku_shien", name: "居宅介護支援事業所", desc: "特定事業所加算・主任ケアマネ・新規受入・看取り実績", page: "kyotaku_shien.html", icon: "fa-clipboard-user", bar: "bg-teal-600", badge: "bg-teal-100 text-teal-800 border-teal-200" },
-        { id: "byouin_shinryojo", name: "病院・診療所（訪問診療・往診）", desc: "定期訪問診療・緊急往診・24時間体制・在宅看取り・医療処置", page: "byouin_shinryojo.html", icon: "fa-stethoscope", bar: "bg-blue-600", badge: "bg-blue-100 text-blue-800 border-blue-200" },
-        { id: "yakkyoku", name: "薬局（在宅訪問・居宅療養管理指導）", desc: "在宅訪問服薬指導・無菌調剤・麻薬対応・一包化・カレンダー配薬", page: "yakkyoku.html", icon: "fa-prescription-bottle-medical", bar: "bg-emerald-600", badge: "bg-emerald-100 text-emerald-800 border-emerald-200" },
-        { id: "shika", name: "歯科（訪問歯科・口腔ケア）", desc: "ポータブル機器往診・嚥下内視鏡（VE）・義歯作製修理・口腔リハ", page: "shika.html", icon: "fa-tooth", bar: "bg-cyan-600", badge: "bg-cyan-100 text-cyan-800 border-cyan-200" }
+        { id: "kyotaku_ryoyo", name: "居宅療養管理指導", desc: "訪問診療（往診）・訪問歯科・在宅対応薬局・管理栄養士", page: "kyotaku_ryoyo.html", icon: "fa-stethoscope", bar: "bg-blue-600", badge: "bg-blue-100 text-blue-800 border-blue-200" }
       ]
     },
     {
@@ -46,6 +44,19 @@
         { id: "care_keihi", name: "ケアハウス・軽費・養護・生活支援", desc: "特定施設/一般型・軽費・養護老人ホーム・所得階層別料金", page: "care_keihi.html", icon: "fa-house-chimney", bar: "bg-amber-500", badge: "bg-amber-100 text-amber-900 border-amber-300" },
         { id: "tanki_seikatsu", name: "短期入所生活介護（ショートステイ）", desc: "単独型/併設型・ユニット個室/従来型・居室内トイレ・緊急受入・送迎対応", page: "tanki_seikatsu.html", icon: "fa-bed", bar: "bg-violet-600", badge: "bg-violet-100 text-violet-900 border-violet-300" },
         { id: "tanki_ryoyo", name: "短期入所療養介護（医療型ショート）", desc: "老健/病院/診療所/介護医療院・医療処置・リハビリ・居室内トイレ・緊急受入", page: "tanki_ryoyo.html", icon: "fa-bed-pulse", bar: "bg-pink-600", badge: "bg-pink-100 text-pink-900 border-pink-300" }
+      ]
+    },
+    {
+      id: "iryo_byoin",
+      title: "医療機関",
+      subtitle: "病院・医科診療所・歯科診療所の標榜科・病床・在宅対応",
+      icon: "fa-hospital",
+      colorBg: "bg-blue-50",
+      colorText: "text-blue-700",
+      colorBorder: "border-blue-500",
+      badgeBg: "bg-blue-600",
+      services: [
+        { id: "byoin_shinryojo", name: "病院・診療所", desc: "医科・歯科診療所・病院の標榜診療科・専門外来・病床数・往診対応", page: "byoin_shinryojo.html", icon: "fa-hospital", bar: "bg-blue-600", badge: "bg-blue-100 text-blue-800 border-blue-200" }
       ]
     },
     {
@@ -100,11 +111,7 @@
     "day_care": "tsusho_rehab", "通所リハビリ": "tsusho_rehab", "通所リハビリ（デイケア）": "tsusho_rehab",
     "shokibo": "shokibo_kantaki", "kan_shokibo": "shokibo_kantaki", "小規模多機能": "shokibo_kantaki", "看護小規模多機能": "shokibo_kantaki",
     "kyotaku_shien": "kyotaku_shien", "居宅介護支援": "kyotaku_shien", "居宅介護支援事業所": "kyotaku_shien",
-    // 旧・居宅療養管理指導データは原則「薬局（yakkyoku）」へ自動振り分け
-    "medical_guidance": "yakkyoku", "kyotaku_ryoyo": "yakkyoku", "居宅療養管理指導": "yakkyoku",
-    "yakkyoku": "yakkyoku", "薬局": "yakkyoku", "在宅対応薬局": "yakkyoku", "薬局（在宅訪問・居宅療養管理指導）": "yakkyoku",
-    "byouin_shinryojo": "byouin_shinryojo", "訪問診療": "byouin_shinryojo", "往診": "byouin_shinryojo", "病院・診療所": "byouin_shinryojo", "病院・診療所（訪問診療・往診）": "byouin_shinryojo",
-    "shika": "shika", "訪問歯科": "shika", "歯科": "shika", "歯科（訪問歯科・口腔ケア）": "shika",
+    "medical_guidance": "kyotaku_ryoyo", "kyotaku_ryoyo": "kyotaku_ryoyo", "居宅療養管理指導": "kyotaku_ryoyo", "訪問診療": "kyotaku_ryoyo", "訪問歯科": "kyotaku_ryoyo", "薬局": "kyotaku_ryoyo",
     "tokuyou": "tokuyou", "特別養護老人ホーム": "tokuyou",
     "rouken": "rouken", "老健": "rouken", "介護老人保健施設": "rouken",
     "kaigo_iryoin": "kaigo_iryoin", "介護医療院": "kaigo_iryoin", "Ⅰ型介護医療院": "kaigo_iryoin", "Ⅱ型介護医療院": "kaigo_iryoin",
@@ -113,6 +120,7 @@
     "care_house": "care_keihi", "keihi_home": "care_keihi", "yougo_home": "care_keihi", "seikatsu_shien_house": "care_keihi", "ケアハウス": "care_keihi", "軽費老人ホーム": "care_keihi", "養護老人ホーム": "care_keihi",
     "short_stay_life": "tanki_seikatsu", "tanki_seikatsu": "tanki_seikatsu", "短期入所生活介護": "tanki_seikatsu", "ショートステイ": "tanki_seikatsu",
     "short_stay_medical": "tanki_ryoyo", "tanki_ryoyo": "tanki_ryoyo", "短期入所療養介護": "tanki_ryoyo", "医療型ショートステイ": "tanki_ryoyo",
+    "byoin_shinryojo": "byoin_shinryojo", "hospital": "byoin_shinryojo", "clinic": "byoin_shinryojo", "病院": "byoin_shinryojo", "診療所": "byoin_shinryojo", "病院・診療所": "byoin_shinryojo",
     "transport_support": "isou_taxi", "isou_shien": "isou_taxi", "kaigo_fukushi_taxi": "isou_taxi", "移送支援": "isou_taxi", "介護福祉タクシー": "isou_taxi",
     "meal_delivery": "haishoku", "配食サービス": "haishoku", "配食": "haishoku",
     "shopping_delivery": "kaimono_jihi", "self_pay_proxy": "kaimono_jihi", "買い物支援": "kaimono_jihi", "自費代行サービス": "kaimono_jihi",
@@ -189,24 +197,30 @@
   }
 
   const TOWN_TO_HOUKATSU = {
+    // あ
     "相生町": "大浦", "相川町": "小江原・式見", "青山町": "緑が丘", "赤首町": "三重・外海",
     "赤迫": "岩屋", "秋月町": "西部", "飽の浦町": "西部", "曙町": "淵",
     "旭町": "西部", "畝刈町": "三重・外海", "畦別当町": "西浦上・三川", "畦町": "三重・外海",
     "愛宕": "小島・茂木", "網場町": "日見・橘", "油木町": "緑が丘", "油屋町": "桜馬場",
+    // い
     "家野町": "江平・山里", "伊王島町": "深堀・香焼", "飯香浦町": "小島・茂木", "以下宿町": "南部",
     "池島町": "三重・外海", "石神町": "江平・山里", "泉町": "西浦上・三川", "泉": "西浦上・三川",
     "出雲": "大浦", "伊勢町": "桜馬場", "磯道町": "土井首", "稲佐町": "淵",
     "稲田町": "大浦", "今博多町": "片淵・長崎", "伊良林": "桜馬場", "入船町": "西部",
     "岩川町": "江平・山里", "岩瀬道町": "西部", "岩見町": "淵", "岩屋町": "岩屋",
+    // う
     "上田町": "大浦", "上野町": "江平・山里", "魚の町": "桜馬場", "現川町": "東長崎",
     "馬町": "片淵・長崎", "梅香崎町": "大浦", "上町": "片淵・長崎",
+    // え
     "江川町": "土井首", "江戸町": "桜馬場", "江の浦町": "西部", "恵美須町": "片淵・長崎",
     "江平": "江平・山里", "エミネント葉山町": "岩屋", "江里町": "緑が丘",
+    // お
     "扇町": "江平・山里", "大井手町": "片淵・長崎", "大浦東町": "大浦", "大浦町": "大浦",
     "大籠町": "深堀・香焼", "大崎町": "小島・茂木", "大園町": "滑石・横尾", "太田尾町": "小島・茂木",
     "大谷町": "西部", "大手": "西浦上・三川", "大鳥町": "西部", "大橋町": "江平・山里",
     "大浜町": "西部", "大宮町": "滑石・横尾", "大山町": "戸町・小ヶ倉", "岡町": "江平・山里",
     "桶屋町": "片淵・長崎", "音無町": "緑が丘", "尾上町": "片淵・長崎", "御船蔵町": "片淵・長崎",
+    // か
     "かき道": "日見・橘", "柿泊町": "小江原・式見", "籠町": "大浦", "風頭町": "桜馬場",
     "樫山町": "三重・外海", "鍛冶屋町": "桜馬場", "春日町": "日見・橘", "片淵": "片淵・長崎",
     "勝山町": "片淵・長崎", "金堀町": "緑が丘", "金屋町": "片淵・長崎", "鹿尾町": "土井首",
@@ -215,11 +229,15 @@
     "上西山町": "片淵・長崎", "神ノ島町": "西部", "蚊焼町": "南部", "川内町": "日見・橘",
     "川上町": "大浦", "川口町": "江平・山里", "川平町": "西浦上・三川", "川原町": "南部",
     "館内町": "大浦",
+    // き
     "北浦町": "小島・茂木", "木鉢町": "西部", "京太郎町": "土井首", "京泊": "三重・外海",
     "琴海大平町": "琴海", "琴海尾戸町": "琴海", "琴海形上町": "琴海", "琴海戸根町": "琴海",
     "琴海戸根原町": "琴海", "琴海村松町": "琴海", "銀屋町": "桜馬場",
+    // く
     "草住町": "土井首", "黒浜町": "南部",
+    // け
     "毛井首町": "土井首", "けやき台町": "西浦上・三川",
+    // こ
     "麹屋町": "桜馬場", "興善町": "片淵・長崎", "神浦江川町": "三重・外海", "神浦扇山町": "三重・外海",
     "神浦上大中尾町": "三重・外海", "神浦北大中尾町": "三重・外海", "神浦下大中尾町": "三重・外海",
     "神浦上道徳町": "三重・外海", "神浦下道徳町": "三重・外海", "神浦口福町": "三重・外海",
@@ -228,10 +246,12 @@
     "国分町": "戸町・小ヶ倉", "小菅町": "戸町・小ヶ倉", "小瀬戸町": "西部", "小曽根町": "大浦",
     "五島町": "片淵・長崎", "木場町": "片淵・長崎", "小峰町": "江平・山里", "米山町": "土井首",
     "小江町": "西部", "小江原": "小江原・式見", "香焼町": "深堀・香焼",
+    // さ
     "幸町": "江平・山里", "界": "日見・橘", "栄町": "桜馬場", "竿浦町": "土井首",
     "坂本": "江平・山里", "桜木町": "小島・茂木", "さくらの里": "三重・外海",
     "桜馬場": "桜馬場", "桜町": "片淵・長崎", "三京町": "三重・外海", "三景台町": "小島・茂木",
     "三和町": "土井首",
+    // し
     "椎の木町": "大浦", "塩浜町": "西部", "潮見町": "日見・橘", "式見町": "小江原・式見",
     "下町": "大浦", "清水町": "緑が丘", "下大野町": "三重・外海", "下黒崎町": "三重・外海",
     "下西山町": "片淵・長崎", "宿町": "日見・橘", "昭和": "西浦上・三川", "白鳥町": "緑が丘",
@@ -239,62 +259,88 @@
     "新大工町": "桜馬場", "新戸町": "戸町・小ヶ倉", "ダイヤランド": "戸町・小ヶ倉",
     "新地町": "大浦", "新中川町": "桜馬場", "十人町": "大浦", "城栄町": "淵",
     "新牧野町": "三重・外海",
+    // す
     "末石町": "土井首", "芒塚町": "日見・橘", "住吉台町": "西浦上・三川", "住吉町": "西浦上・三川",
     "諏訪町": "桜馬場",
+    // せ
     "銭座町": "江平・山里",
+    // そ
     "園田町": "小江原・式見",
+    // た
     "大黒町": "片淵・長崎", "多以良町": "三重・外海", "高丘": "大浦", "高尾町": "江平・山里",
     "高島町": "深堀・香焼", "高城台": "東長崎", "高浜町": "南部", "高平町": "小島・茂木",
     "田上": "小島・茂木", "宝町": "江平・山里", "竹の久保町": "淵", "立岩町": "緑が丘",
     "立山": "片淵・長崎", "田手原町": "小島・茂木", "田中町": "東長崎", "玉園町": "片淵・長崎",
     "為石町": "南部",
+    // ち
     "筑後町": "片淵・長崎", "千々町": "小島・茂木", "千歳町": "西浦上・三川",
+    // つ
     "築町": "桜馬場", "辻町": "江平・山里", "つつじが丘": "東長崎", "椿が丘町": "南部",
     "鶴の尾町": "東長崎", "鶴見台": "土井首",
+    // て
     "出来大工町": "片淵・長崎", "手熊町": "小江原・式見", "出島町": "桜馬場",
     "寺町": "桜馬場", "天神町": "江平・山里",
+    // と
     "戸石町": "日見・橘", "土井首町": "土井首", "銅座町": "桜馬場", "藤田尾町": "南部",
     "常盤町": "大浦", "戸町": "戸町・小ヶ倉",
+    // な
     "中川": "桜馬場", "中小島": "大浦", "中新町": "大浦", "中園町": "西浦上・三川",
     "中里町": "東長崎", "永田町": "三重・外海", "中町": "片淵・長崎", "長浦町": "琴海",
     "浪の平町": "大浦", "鳴滝": "桜馬場", "鳴見台": "三重・外海", "鳴見町": "三重・外海",
     "南越町": "南部",
+    // に
     "賑町": "桜馬場", "西町": "緑が丘", "西海町": "琴海", "虹が丘町": "岩屋",
     "錦": "緑が丘", "西北町": "岩屋", "西小島": "大浦", "西琴平町": "大浦",
     "西坂町": "片淵・長崎", "西出津町": "三重・外海", "西立神町": "西部", "西泊町": "西部",
     "西山台": "西浦上・三川", "西山本町": "片淵・長崎", "西山": "片淵・長崎",
+    // ぬ
     "布巻町": "南部",
+    // の
     "野母崎樺島町": "南部", "野母町": "南部",
+    // は
     "橋口町": "江平・山里", "八郎岳町": "土井首", "八景町": "大浦", "花丘町": "西浦上・三川",
     "花園町": "緑が丘", "浜町": "桜馬場", "浜口町": "江平・山里", "浜平": "片淵・長崎",
     "早坂町": "小島・茂木", "葉山": "岩屋", "春木町": "淵", "晴海台町": "南部",
+    // ひ
     "東町": "東長崎", "東小島町": "小島・茂木", "東琴平": "大浦", "東出津町": "三重・外海",
     "東立神町": "淵", "東古川町": "桜馬場", "東山手町": "大浦", "東山町": "大浦",
     "彦見町": "小島・茂木", "光町": "大浦", "日の出町": "土井首", "平瀬町": "西部",
     "平野町": "江平・山里", "平間町": "東長崎", "平山台": "土井首", "平山町": "土井首",
+    // ふ
     "夫婦川町": "片淵・長崎", "深堀町": "深堀・香焼", "福田本町": "西部", "富士見町": "淵",
     "淵町": "淵", "船石町": "東長崎", "船大工町": "大浦", "古町": "片淵・長崎",
     "古川町": "桜馬場", "古河町": "大浦", "古道町": "土井首", "文教町": "西浦上・三川",
+    // へ
     "平和町": "江平・山里", "弁天町": "淵",
+    // ほ
     "宝栄町": "淵", "豊洋台": "三重・外海", "北栄町": "滑石・横尾", "北陽町": "滑石・横尾",
     "星取": "大浦", "本河内": "桜馬場",
+    // ま
     "牧島町": "日見・橘", "牧野町": "小江原・式見", "松が枝町": "大浦", "松崎町": "三重・外海",
     "松原町": "東長崎", "松山町": "淵", "丸尾町": "西部", "丸山町": "大浦",
     "万才町": "片淵・長崎",
+    // み
     "三重町": "三重・外海", "三重田町": "三重・外海", "三川町": "西浦上・三川",
     "見崎町": "小江原・式見", "水の浦町": "西部", "三ツ山町": "西浦上・三川",
     "緑町": "江平・山里", "緑が丘町": "緑が丘", "みなと坂": "西部", "南町": "大浦",
     "南が丘町": "大浦", "南山手町": "大浦", "三原": "西浦上・三川", "宮崎町": "南部",
     "宮摺町": "小島・茂木", "三芳町": "緑が丘",
+    // む
     "向町": "小江原・式見",
+    // め
     "目覚町": "江平・山里", "女の都": "西浦上・三川",
+    // も
     "茂木町": "小島・茂木", "元町": "大浦", "本尾町": "江平・山里", "本石灰町": "大浦",
     "本原町": "江平・山里", "元船町": "片淵・長崎", "茂里町": "江平・山里",
+    // や
     "八百屋町": "片淵・長崎", "矢上町": "東長崎", "八千代町": "片淵・長崎", "八つ尾町": "東長崎",
     "梁川町": "江平・山里", "柳谷町": "岩屋", "柳田町": "小島・茂木", "矢の平": "桜馬場",
     "八幡町": "片淵・長崎", "弥生町": "小島・茂木",
+    // よ
     "横尾": "滑石・横尾", "四杖町": "小江原・式見", "寄合町": "大浦", "万屋町": "桜馬場",
+    // ろ
     "炉粕町": "片淵・長崎",
+    // わ
     "若草町": "緑が丘", "若竹町": "岩屋", "若葉町": "西浦上・三川", "脇岬町": "南部"
   };
 
@@ -324,7 +370,7 @@
       }
     }
 
-    const body = addr.replace(/^長崎県/, "").replace(/^長崎市/, "");
+    const body = addr.replace(/^〒?\d{3}-?\d{4}/, "").replace(/^長崎県/, "").replace(/^長崎市/, "");
     const sortedTowns = Object.keys(TOWN_TO_HOUKATSU).sort((a, b) => b.length - a.length);
 
     for (const town of sortedTowns) {
@@ -351,8 +397,8 @@
       }
     }
     return {
-      major: MAJOR_CATEGORIES[2],
-      sub: MAJOR_CATEGORIES[2].services[2]
+      major: MAJOR_CATEGORIES[3],
+      sub: MAJOR_CATEGORIES[3].services[2]
     };
   }
 
