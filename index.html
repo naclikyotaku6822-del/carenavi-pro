@@ -1,217 +1,73 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro 長崎市 | 介護・医療・地域資源データベース</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
-    }
-  </style>
-</head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
-  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-2xs">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs">
-          <i class="fa-solid fa-compass text-lg"></i>
-        </div>
+<!-- 全事業所 横断検索セクション -->
+<section id="globalSearchSection" class="max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-2">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-magnifying-glass text-sm"></i>
+        </span>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">ケアナビ Pro</h1>
-            <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold">長崎市版</span>
-          </div>
-          <p class="hidden sm:block text-xs text-slate-500">居宅・施設・医療機関・薬局・地域資源 統合検索システム</p>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">全事業所 横断検索</h2>
+          <p class="text-[11px] text-slate-500">在宅・施設・病院・薬局など登録済みの全事業所を一括検索できます</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <button type="button" id="migrateLegacyBtn"
-          class="px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5"
-          title="旧DBシートに残っているデータを各大分類シートへ自動振り分けします">
-          <i class="fa-solid fa-database text-amber-600"></i>
-          <span class="hidden md:inline">旧DBデータ振り分け</span>
-        </button>
-        <button type="button" id="refreshSummaryBtn"
-          class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5">
-          <i id="summarySyncIcon" class="fa-solid fa-arrows-rotate text-teal-600"></i>
-          <span>件数更新</span>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="globalSearchDbStatus" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium">
+          <i class="fa-solid fa-database text-teal-600 mr-1"></i>読込中...
+        </span>
+        <button type="button" id="globalSearchSyncBtn" title="最新データに更新"
+          class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold flex items-center gap-1">
+          <i class="fa-solid fa-arrows-rotate text-teal-600"></i>
+          <span class="hidden sm:inline">最新同期</span>
         </button>
       </div>
     </div>
-  </header>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
-    <!-- 大分類クイックジャンプバー -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="text-xs font-bold text-slate-500 flex items-center gap-1.5">
-          <i class="fa-solid fa-layer-group text-teal-600"></i>
-          <span>大分類から選ぶ（データはカテゴリ別に独立保存されます）</span>
-        </div>
-        <div class="text-xs text-slate-500">
-          全登録事業所数: <strong id="grandTotalCount" class="text-base font-mono text-teal-700">-</strong> 件
-        </div>
+    <!-- 検索入力バー＆大分類フィルタ -->
+    <div class="flex flex-col sm:flex-row gap-2">
+      <div class="relative flex-1">
+        <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input type="text" id="globalSearchInput"
+          placeholder="事業所名・電話番号・住所・担当包括・診療科・特徴・メモを横断検索（スペース区切りでAND検索）..."
+          class="w-full pl-10 pr-9 py-2.5 bg-slate-50 focus:bg-white border border-slate-300 focus:border-teal-600 focus:outline-none rounded-xl text-sm transition" />
+        <button type="button" id="globalSearchClearBtn"
+          class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-xs flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
       </div>
-      <div id="majorQuickLinks" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
-    </section>
 
-    <!-- 6大分類ごとのサービス一覧セクション -->
-    <div id="categoriesRoot" class="space-y-8"></div>
-  </main>
+      <div class="flex items-center gap-1.5 shrink-0 overflow-x-auto">
+        <select id="globalSearchBucketSelect"
+          class="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-700">
+          <option value="all">すべて種別</option>
+          <option value="zaitaku">在宅系のみ</option>
+          <option value="shisetsu">施設系のみ</option>
+          <option value="sonota">病院・薬局・他のみ</option>
+        </select>
 
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+        <button type="button" id="globalSearchFavBtn"
+          class="px-3 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-amber-50 text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-1 shrink-0">
+          <i id="globalSearchFavIcon" class="fa-regular fa-star text-amber-500"></i>
+          <span>お気に入り</span>
+        </button>
+      </div>
+    </div>
 
-  <script src="config.js"></script>
-  <script>
-    (function () {
-      const CFG = window.CARENAVI_CONFIG;
-      let typeCounts = {};
-      let bucketCounts = {};
+    <!-- 検索結果エリア（入力時またはお気に入り絞り込み時に展開） -->
+    <div id="globalSearchResultWrapper" class="hidden pt-2 border-t border-slate-200 space-y-2.5">
+      <div class="flex items-center justify-between text-xs">
+        <div>
+          <span class="font-bold text-teal-700 text-base font-mono" id="globalSearchHitCount">0</span>
+          <span class="text-slate-600 font-medium"> 件ヒット</span>
+          <span class="text-slate-400 ml-1" id="globalSearchLimitNote"></span>
+        </div>
+        <button type="button" id="globalSearchCloseResultsBtn" class="text-slate-500 hover:text-slate-800 font-bold">
+          <i class="fa-solid fa-chevron-up mr-1"></i>検索結果を閉じる
+        </button>
+      </div>
 
-      function showToast(msg) {
-        const el = document.createElement("div");
-        el.className = "bg-teal-800 text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium";
-        el.textContent = msg;
-        document.getElementById("toastContainer").appendChild(el);
-        setTimeout(() => el.remove(), 3500);
-      }
-
-      function escapeHtml(s) {
-        return s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-      }
-
-      function renderTopPage() {
-        const quickEl = document.getElementById("majorQuickLinks");
-        quickEl.innerHTML = CFG.MAJOR_CATEGORIES.map(m => {
-          const bCount = bucketCounts[m.id];
-          return `
-            <a href="#sec_${escapeHtml(m.id)}"
-              class="p-3 rounded-xl border ${m.colorBorder} ${m.colorBg} hover:opacity-90 transition flex flex-col justify-between gap-1.5">
-              <div class="flex items-center justify-between">
-                <span class="w-8 h-8 rounded-lg ${m.badgeBg} text-white flex items-center justify-center text-sm">
-                  <i class="fa-solid ${m.icon}"></i>
-                </span>
-                <span class="text-xs font-mono font-bold ${m.colorText}">
-                  ${typeof bCount === "number" ? `${bCount}件` : "-"}
-                </span>
-              </div>
-              <div class="font-bold text-xs sm:text-sm text-slate-900">${escapeHtml(m.title)}</div>
-            </a>
-          `;
-        }).join("");
-
-        const root = document.getElementById("categoriesRoot");
-        root.innerHTML = CFG.MAJOR_CATEGORIES.map(major => {
-          const bCount = bucketCounts[major.id];
-          return `
-            <section id="sec_${escapeHtml(major.id)}" class="scroll-mt-20 space-y-3.5">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 ${major.colorBorder} pb-2">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl ${major.badgeBg} text-white flex items-center justify-center shadow-2xs">
-                    <i class="fa-solid ${major.icon}"></i>
-                  </div>
-                  <div>
-                    <h2 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(major.title)}</h2>
-                    <p class="text-xs text-slate-500">${escapeHtml(major.subtitle)}</p>
-                  </div>
-                </div>
-                <div class="flex items-center gap-2">
-                  <span class="px-2.5 py-1 rounded-lg ${major.colorBg} ${major.colorText} text-xs font-bold font-mono">
-                    カテゴリ計: ${typeof bCount === "number" ? `${bCount} 件` : "読込中..."}
-                  </span>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                ${major.services.map(sub => {
-                  const cnt = typeCounts[sub.id];
-                  return `
-                    <a href="${escapeHtml(sub.page)}"
-                      class="group bg-white rounded-2xl border border-slate-200 hover:border-teal-500 shadow-2xs hover:shadow-md transition-all overflow-hidden flex flex-col justify-between">
-                      <div>
-                        <div class="h-1.5 w-full ${sub.bar}"></div>
-                        <div class="p-4 space-y-2">
-                          <div class="flex items-start justify-between gap-2">
-                            <div class="w-10 h-10 rounded-xl ${major.colorBg} ${major.colorText} flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition">
-                              <i class="fa-solid ${sub.icon}"></i>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-mono font-bold">
-                              ${typeof cnt === "number" ? `${cnt} 件` : "-"}
-                            </span>
-                          </div>
-                          <h3 class="font-bold text-base text-slate-900 group-hover:text-teal-700 transition">${escapeHtml(sub.name)}</h3>
-                          <p class="text-xs text-slate-500 leading-relaxed">${escapeHtml(sub.desc)}</p>
-                        </div>
-                      </div>
-                      <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs font-bold ${major.colorText}">
-                        <span>一覧・絞り込みを開く</span>
-                        <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
-                      </div>
-                    </a>
-                  `;
-                }).join("")}
-              </div>
-            </section>
-          `;
-        }).join("");
-
-        const total = Object.values(bucketCounts).reduce((sum, n) => sum + (typeof n === "number" ? n : 0), 0);
-        document.getElementById("grandTotalCount").textContent = Object.keys(bucketCounts).length ? total : "-";
-      }
-
-      async function fetchSummary(manual = false) {
-        const icon = document.getElementById("summarySyncIcon");
-        if (icon) icon.classList.add("fa-spin");
-        try {
-          const res = await fetch(`${CFG.GAS_API_URL}?action=summary&t=${Date.now()}`, { cache: "no-store" });
-          const data = await res.json();
-          if (data.status === "ok") {
-            bucketCounts = data.bucketCounts || {};
-            typeCounts = data.typeCounts || {};
-            renderTopPage();
-            if (manual) showToast("最新の登録件数を取得しました");
-          }
-        } catch (e) {
-          console.error(e);
-          if (manual) showToast("件数の取得に失敗しました");
-        } finally {
-          if (icon) icon.classList.remove("fa-spin");
-        }
-      }
-
-      async function migrateLegacyDb() {
-        if (!confirm("旧「DB」シートに残っている全データを、居宅・施設・医療機関・その他支援・福祉用具・事例集の各専用シートへ自動振り分けしますか？")) return;
-        try {
-          showToast("旧DBデータの振り分けを実行中です...");
-          const res = await fetch(CFG.GAS_API_URL, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ action: "migrateLegacyDb" })
-          });
-          const data = await res.json();
-          if (data.status === "ok") {
-            showToast(`振り分け完了（計 ${data.migrated || 0} 件を各大分類シートへ保存しました）`);
-            await fetchSummary(false);
-          } else {
-            showToast("振り分けエラー: " + (data.message || ""));
-          }
-        } catch (e) {
-          console.error(e);
-          showToast("通信エラーが発生しました");
-        }
-      }
-
-      document.addEventListener("DOMContentLoaded", () => {
-        renderTopPage();
-        fetchSummary(false);
-        document.getElementById("refreshSummaryBtn").onclick = () => fetchSummary(true);
-        document.getElementById("migrateLegacyBtn").onclick = migrateLegacyDb;
-      });
-    })();
-  </script>
-</body>
-</html>
+      <div id="globalSearchResultList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[65vh] overflow-y-auto pr-0.5"></div>
+    </div>
+  </div>
+</section>
