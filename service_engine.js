@@ -1,6 +1,6 @@
 // =========================================================================
 // ケアナビ Pro サービス種別専用ページ共通エンジン (service_engine.js)
-// ※ 大分類バケット別クラウド保存 ＋ サービス別一覧表示項目マスタ対応・完全版
+// ※ 大分類バケット別クラウド保存 ＋ サービス別一覧表示項目マスタ ＋ 診療時間表対応・完全版
 // =========================================================================
 (function () {
   const CFG = window.CARENAVI_CONFIG;
@@ -26,6 +26,8 @@
     index: 0,
     title: ""
   };
+
+  const WEEKDAYS = ["月", "火", "水", "木", "金", "土"];
 
   function getCurrentBucket() {
     const schema = window.PAGE_SCHEMA || {};
@@ -112,6 +114,12 @@
     return resolved && resolved.major && resolved.major.id === "shisetsu";
   }
 
+  // 診療時間マトリクス表を使用するサービス種別判定（病院・診療所、歯科診療所）
+  function usesClinicScheduleTable(serviceId) {
+    const id = String(serviceId || "").trim();
+    return id === "byouin_shinryojo" || id === "shika";
+  }
+
   function formatSchemaLabel(label) {
     const s = String(label || "");
     if (!s.includes("空室状況") || s.includes("情報更新日時点")) return s;
@@ -119,10 +127,135 @@
   }
 
   // =========================================================================
+  // 診療時間・休診日マトリクス表 ヘルパー＆HTML描画
+  // =========================================================================
+  function getEmptyClinicSchedule() {
+    return {
+      amTime: "",
+      amReception: "",
+      amDays: ["", "", "", "", "", ""],
+      pmTime: "",
+      pmReception: "",
+      pmDays: ["", "", "", "", "", ""],
+      notes: ""
+    };
+  }
+
+  function normalizeClinicSchedule(raw) {
+    const base = getEmptyClinicSchedule();
+    if (!raw || typeof raw !== "object") return base;
+    return {
+      amTime: String(raw.amTime || "").trim(),
+      amReception: String(raw.amReception || "").trim(),
+      amDays: Array.isArray(raw.amDays)
+        ? WEEKDAYS.map((_, i) => String(raw.amDays[i] || "").trim())
+        : base.amDays,
+      pmTime: String(raw.pmTime || "").trim(),
+      pmReception: String(raw.pmReception || "").trim(),
+      pmDays: Array.isArray(raw.pmDays)
+        ? WEEKDAYS.map((_, i) => String(raw.pmDays[i] || "").trim())
+        : base.pmDays,
+      notes: String(raw.notes || "").trim()
+    };
+  }
+
+  function hasClinicScheduleData(raw) {
+    const sc = normalizeClinicSchedule(raw);
+    if (sc.amTime || sc.amReception || sc.pmTime || sc.pmReception || sc.notes) return true;
+    if (sc.amDays.some(d => d !== "") || sc.pmDays.some(d => d !== "")) return true;
+    return false;
+  }
+
+  function formatScheduleCellHtml(val) {
+    const v = String(val || "").trim();
+    if (!v) return `<span class="text-slate-300">-</span>`;
+    if (v === "休診" || v === "休" || v === "×" || v === "／" || v === "/") {
+      return `<span class="text-slate-600 font-medium">${escapeHtml(v)}</span>`;
+    }
+    // 「◯ ※1」や「予約 ※2」のように注釈番号が付いている場合は2段表示にする
+    const m = v.match(/^([^\s※]+)\s*(※.+)$/);
+    if (m) {
+      return `
+        <div class="leading-tight">
+          <div class="font-bold text-slate-900">${escapeHtml(m[1])}</div>
+          <div class="text-[11px] font-bold text-rose-700 mt-0.5">${escapeHtml(m[2])}</div>
+        </div>
+      `;
+    }
+    return `<span class="font-bold text-slate-900">${escapeHtml(v)}</span>`;
+  }
+
+  function renderClinicScheduleTableHtml(raw, compact = false) {
+    const sc = normalizeClinicSchedule(raw);
+    if (!hasClinicScheduleData(sc)) return "";
+
+    const cellPad = compact ? "px-1.5 py-1.5" : "px-2 sm:px-3 py-2.5";
+    const timeColWidth = compact ? "w-[115px] sm:w-[135px]" : "w-[130px] sm:w-[175px]";
+    const fontSize = compact ? "text-[11px] sm:text-xs" : "text-xs sm:text-sm";
+
+    // 終日休診（午前・午後ともに「休診」かつ時間欄が空）の曜日は縦結合（rowspan=2）して添付画像と同じ見た目に整える
+    const isFullDayClosed = WEEKDAYS.map((_, i) => {
+      const a = sc.amDays[i];
+      const p = sc.pmDays[i];
+      return (a === "休診" && p === "休診") || (a === "休診" && !p && !sc.pmTime);
+    });
+
+    const amCellsHtml = WEEKDAYS.map((_, i) => {
+      if (isFullDayClosed[i]) {
+        return `<td rowspan="2" class="border border-slate-700 ${cellPad} text-center align-middle bg-slate-50/70 font-medium text-slate-700">休診</td>`;
+      }
+      return `<td class="border border-slate-700 ${cellPad} text-center align-middle bg-white">${formatScheduleCellHtml(sc.amDays[i])}</td>`;
+    }).join("");
+
+    const pmCellsHtml = WEEKDAYS.map((_, i) => {
+      if (isFullDayClosed[i]) return "";
+      return `<td class="border border-slate-700 ${cellPad} text-center align-middle bg-white">${formatScheduleCellHtml(sc.pmDays[i])}</td>`;
+    }).join("");
+
+    return `
+      <div class="space-y-1.5">
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-700 ${fontSize} text-slate-900">
+            <thead>
+              <tr class="bg-fuchsia-100/90 text-slate-900">
+                <th class="border border-slate-700 ${cellPad} ${timeColWidth} text-center font-bold">診療時間</th>
+                ${WEEKDAYS.map(d => `<th class="border border-slate-700 ${cellPad} text-center font-bold w-10 sm:w-12">${d}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="border border-slate-700 ${cellPad} text-center align-middle bg-white">
+                  <div class="font-bold font-mono tracking-tight text-slate-900">${escapeHtml(sc.amTime || "午前")}</div>
+                  ${sc.amReception ? `<div class="text-[10px] sm:text-[11px] text-slate-700 font-medium mt-0.5">${escapeHtml(sc.amReception)}</div>` : ""}
+                </td>
+                ${amCellsHtml}
+              </tr>
+              <tr>
+                <td class="border border-slate-700 ${cellPad} text-center align-middle bg-white">
+                  <div class="font-bold font-mono tracking-tight text-slate-900">${escapeHtml(sc.pmTime || "午後")}</div>
+                  ${sc.pmReception ? `<div class="text-[10px] sm:text-[11px] text-slate-700 font-medium mt-0.5">${escapeHtml(sc.pmReception)}</div>` : ""}
+                </td>
+                ${pmCellsHtml}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        ${sc.notes ? `
+          <div class="${compact ? 'text-[11px]' : 'text-xs sm:text-sm'} text-slate-800 whitespace-pre-line leading-relaxed px-0.5 font-medium">
+            ${escapeHtml(sc.notes)}
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }
+
+  // =========================================================================
   // サービス別「一覧表示項目マスタ」定義・取得・編集ロジック
   // =========================================================================
   function getAvailableDisplayCatalog(schema) {
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const useScheduleTable = usesClinicScheduleTable(schema.serviceId);
+
     const baseItems = [
       { id: "base:corp_code", label: "運営法人名・事業所番号", group: "基本情報", defaultVisible: true },
       { id: "base:phone", label: "電話番号 1（代表）", group: "基本情報", defaultVisible: true },
@@ -131,10 +264,13 @@
       { id: "base:contact", label: "窓口担当者", group: "基本情報", defaultVisible: true },
       { id: "base:address", label: "所在地（住所）", group: "基本情報", defaultVisible: true },
       { id: "base:areaText", label: "対応エリア（記述）", group: "基本情報", defaultVisible: true },
-      ...(hideHoursAndHolidays ? [] : [
-        { id: "base:hours", label: "営業時間", group: "基本情報", defaultVisible: true },
-        { id: "base:holidays", label: "定休日", group: "基本情報", defaultVisible: false }
-      ]),
+      ...(useScheduleTable
+        ? [{ id: "base:clinicSchedule", label: "診療時間・休診日表", group: "基本情報", defaultVisible: true }]
+        : (hideHoursAndHolidays ? [] : [
+            { id: "base:hours", label: "営業時間", group: "基本情報", defaultVisible: true },
+            { id: "base:holidays", label: "定休日", group: "基本情報", defaultVisible: false }
+          ])
+      ),
       { id: "base:attachments", label: "パンフレット・添付資料ボタン", group: "基本情報", defaultVisible: true },
       { id: "base:memo", label: "ケアマネ共有メモ", group: "基本情報", defaultVisible: true }
     ];
@@ -177,7 +313,6 @@
       }
     });
 
-    // スキーマに後から追加された新規項目は末尾にデフォルト状態で補完
     catalog.forEach(c => {
       if (!seen.has(c.id)) {
         ordered.push({ ...c, visible: c.defaultVisible });
@@ -358,7 +493,12 @@
       }
 
       if (kw) {
-        const blob = [item.name, item.corp, item.phone, item.phone2, item.fax, item.address, normArea, item.areaText, item.homepage, item.contact, item.memo, JSON.stringify(customData)].join(" ").toLowerCase();
+        const blob = [
+          item.name, item.corp, item.phone, item.phone2, item.fax,
+          item.address, normArea, item.areaText, item.homepage, item.contact,
+          item.memo, JSON.stringify(customData),
+          item.clinicSchedule ? JSON.stringify(item.clinicSchedule) : ""
+        ].join(" ").toLowerCase();
         if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
       }
       return true;
@@ -630,6 +770,15 @@
     const list = getServiceFacilities();
     const customFields = Array.isArray(schema.formFields) ? schema.formFields : [];
     const isFacility = isFacilityMajorCategory(schema.serviceId);
+    const useScheduleTable = usesClinicScheduleTable(schema.serviceId);
+
+    const scheduleHeaders = useScheduleTable
+      ? [
+          "午前診療時間", "午前受付", "午前_月", "午前_火", "午前_水", "午前_木", "午前_金", "午前_土",
+          "午後診療時間", "午後受付", "午後_月", "午後_火", "午後_水", "午後_木", "午後_金", "午後_土",
+          "診療時間注釈・休診日"
+        ]
+      : (isFacility ? [] : ["営業時間", "定休日"]);
 
     const baseHeaders = [
       "ID",
@@ -646,7 +795,7 @@
       "主担当エリア",
       "対応エリア",
       "ホームページ",
-      ...(isFacility ? [] : ["営業時間", "定休日"]),
+      ...scheduleHeaders,
       ...customFields.map(f => getCustomFieldCsvHeader(f)),
       "お気に入り",
       "メモ",
@@ -658,6 +807,15 @@
     list.forEach(item => {
       const customData = item.customData || {};
       const customCells = customFields.map(f => formatCustomFieldForCsv(customData, f));
+      const sc = normalizeClinicSchedule(item.clinicSchedule);
+
+      const scheduleCells = useScheduleTable
+        ? [
+            sc.amTime, sc.amReception, ...sc.amDays,
+            sc.pmTime, sc.pmReception, ...sc.pmDays,
+            sc.notes
+          ]
+        : (isFacility ? [] : [item.hours || "", item.holidays || ""]);
 
       const row = [
         item.id || "",
@@ -674,7 +832,7 @@
         normalizeItemArea(item) || "",
         item.areaText || "",
         item.homepage || "",
-        ...(isFacility ? [] : [item.hours || "", item.holidays || ""]),
+        ...scheduleCells,
         ...customCells,
         item.favorite ? "1" : "",
         item.memo || "",
@@ -927,6 +1085,7 @@
     const serviceId = schema.serviceId;
     const customFields = Array.isArray(schema.formFields) ? schema.formFields : [];
     const isFacility = isFacilityMajorCategory(serviceId);
+    const useScheduleTable = usesClinicScheduleTable(serviceId);
     const today = new Date().toISOString().split("T")[0];
 
     let updatedCount = 0;
@@ -947,8 +1106,8 @@
       const rawArea = pickColumn(obj, ["主担当エリア", "地域包括", "担当包括", "エリア", "area"]);
       const areaText = pickColumn(obj, ["対応エリア", "サービス提供地域", "実施地域", "areaText"]);
       const homepage = pickColumn(obj, ["ホームページ", "ホームページアドレス", "URL", "HP", "homepage"]);
-      const hours = isFacility ? "" : pickColumn(obj, ["営業時間", "営業日・時間", "対応時間帯", "hours"]);
-      const holidays = isFacility ? "" : pickColumn(obj, ["定休日", "休業日", "休日", "holidays"]);
+      const hours = (isFacility || useScheduleTable) ? "" : pickColumn(obj, ["営業時間", "営業日・時間", "対応時間帯", "hours"]);
+      const holidays = (isFacility || useScheduleTable) ? "" : pickColumn(obj, ["定休日", "休業日", "休日", "holidays"]);
       const memo = pickColumn(obj, ["メモ", "備考", "特記事項", "共有メモ", "memo"]);
       const favRaw = pickColumn(obj, ["お気に入り", "favorite", "fav"]);
 
@@ -960,6 +1119,29 @@
       const existingIdx = findExistingFacilityIndex(serviceId, rawId, code, name);
       const prev = existingIdx !== -1 ? allFacilities[existingIdx] : null;
       const nextCustomData = { ...(prev && prev.customData ? prev.customData : {}) };
+
+      // 診療時間マトリクス表のCSV取り込み
+      let nextClinicSchedule = prev && prev.clinicSchedule ? normalizeClinicSchedule(prev.clinicSchedule) : getEmptyClinicSchedule();
+      if (useScheduleTable) {
+        const amTime = pickColumn(obj, ["午前診療時間", "午前時間"]);
+        const amRec = pickColumn(obj, ["午前受付", "午前受付時間"]);
+        const pmTime = pickColumn(obj, ["午後診療時間", "午後時間"]);
+        const pmRec = pickColumn(obj, ["午後受付", "午後受付時間"]);
+        const scNotes = pickColumn(obj, ["診療時間注釈・休診日", "診療時間注釈", "休診日備考"]);
+
+        if (amTime) nextClinicSchedule.amTime = amTime;
+        if (amRec) nextClinicSchedule.amReception = amRec;
+        if (pmTime) nextClinicSchedule.pmTime = pmTime;
+        if (pmRec) nextClinicSchedule.pmReception = pmRec;
+        if (scNotes) nextClinicSchedule.notes = scNotes;
+
+        WEEKDAYS.forEach((d, i) => {
+          const amVal = pickColumn(obj, [`午前_${d}`, `午前${d}`]);
+          const pmVal = pickColumn(obj, [`午後_${d}`, `午後${d}`]);
+          if (amVal) nextClinicSchedule.amDays[i] = amVal;
+          if (pmVal) nextClinicSchedule.pmDays[i] = pmVal;
+        });
+      }
 
       customFields.forEach(field => {
         const picked = pickCustomFieldColumn(obj, field);
@@ -999,8 +1181,9 @@
           areas: (mainArea || prev.area) ? [mainArea || prev.area] : [],
           areaText: areaText !== "" ? areaText : (prev.areaText || ""),
           homepage: homepage !== "" ? homepage : (prev.homepage || ""),
-          hours: isFacility ? "" : (hours !== "" ? hours : (prev.hours || "")),
-          holidays: isFacility ? "" : (holidays !== "" ? holidays : (prev.holidays || "")),
+          hours: (isFacility || useScheduleTable) ? "" : (hours !== "" ? hours : (prev.hours || "")),
+          holidays: (isFacility || useScheduleTable) ? "" : (holidays !== "" ? holidays : (prev.holidays || "")),
+          ...(useScheduleTable ? { clinicSchedule: nextClinicSchedule } : {}),
           memo: memo !== "" ? memo : (prev.memo || ""),
           favorite: favRaw !== "" ? parsedFav : Boolean(prev.favorite),
           customData: nextCustomData,
@@ -1025,6 +1208,7 @@
           homepage,
           hours,
           holidays,
+          ...(useScheduleTable ? { clinicSchedule: nextClinicSchedule } : {}),
           memo,
           photos: [],
           attachments: [],
@@ -1046,11 +1230,123 @@
     showToast(`全項目CSV取込完了（修正: ${updatedCount}件 / 新規: ${insertedCount}件）`);
   }
 
+  function renderClinicScheduleFormHtml() {
+    const presetOptions = ["", "◯", "休診", "予約", "※1", "※2", "◯ ※1", "予約 ※2"];
+    const datalistHtml = `
+      <datalist id="clinicCellPresets">
+        ${presetOptions.filter(Boolean).map(opt => `<option value="${opt}">`).join("")}
+      </datalist>
+    `;
+
+    const buildDayInputs = (period) => WEEKDAYS.map((day, idx) => `
+      <td class="border border-slate-300 p-1 bg-white">
+        <input type="text" id="sc_${period}_day_${idx}" list="clinicCellPresets" placeholder="◯/休診"
+          class="w-full px-1 py-1.5 text-center text-xs font-bold border border-slate-200 rounded bg-slate-50 focus:bg-white focus:border-teal-500" />
+      </td>
+    `).join("");
+
+    return `
+      <div class="sm:col-span-2 bg-fuchsia-50/40 border border-fuchsia-200 rounded-xl p-3.5 space-y-3">
+        ${datalistHtml}
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-calendar-days text-fuchsia-700"></i>
+            <span>診療時間・休診日表（月〜土 マトリクス入力）</span>
+          </label>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="fillClinicScheduleSampleBtn"
+              class="px-2.5 py-1 rounded-lg bg-white hover:bg-fuchsia-50 border border-fuchsia-300 text-[11px] font-bold text-fuchsia-800">
+              ひな形を入力
+            </button>
+            <button type="button" id="clearClinicScheduleBtn"
+              class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-300 text-[11px] font-medium text-slate-600">
+              表をクリア
+            </button>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-600">
+          各曜日の枠は <strong>◯ / 休診 / 予約 / ◯ ※1</strong> などを選択または直接入力できます。午前・午後ともに「休診」にすると表表示時に自動で縦結合されます。
+        </p>
+
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-400 text-xs min-w-[540px]">
+            <thead>
+              <tr class="bg-fuchsia-100 text-slate-900">
+                <th class="border border-slate-400 px-2 py-1.5 w-40 text-center font-bold">診療時間・受付</th>
+                ${WEEKDAYS.map(d => `<th class="border border-slate-400 px-1 py-1.5 text-center font-bold w-14">${d}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="border border-slate-400 p-1.5 bg-white space-y-1">
+                  <input type="text" id="sc_amTime" placeholder="例：9:00〜12:30"
+                    class="w-full px-2 py-1 border border-slate-300 rounded text-xs font-mono font-bold text-center" />
+                  <input type="text" id="sc_amReception" placeholder="例：【受付 12:00まで】"
+                    class="w-full px-2 py-1 border border-slate-200 rounded text-[11px] text-center bg-slate-50" />
+                </td>
+                ${buildDayInputs("am")}
+              </tr>
+              <tr>
+                <td class="border border-slate-400 p-1.5 bg-white space-y-1">
+                  <input type="text" id="sc_pmTime" placeholder="例：14:30〜19:00"
+                    class="w-full px-2 py-1 border border-slate-300 rounded text-xs font-mono font-bold text-center" />
+                  <input type="text" id="sc_pmReception" placeholder="例：【受付 18:30まで】"
+                    class="w-full px-2 py-1 border border-slate-200 rounded text-[11px] text-center bg-slate-50" />
+                </td>
+                ${buildDayInputs("pm")}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">注釈・休診日補足（表の下に表示されます）</label>
+          <textarea id="sc_notes" rows="3"
+            placeholder="例：&#10;※1 18:00〜19:00（女性外来）&#10;※2 13:00〜16:00（受付 15:30まで）&#10;水曜（午後）・金曜・日曜・祝日休診"
+            class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-xs"></textarea>
+        </div>
+      </div>
+    `;
+  }
+
+  function setClinicScheduleFormValues(raw) {
+    const sc = normalizeClinicSchedule(raw);
+    const amTimeEl = document.getElementById("sc_amTime");
+    if (!amTimeEl) return;
+    amTimeEl.value = sc.amTime;
+    document.getElementById("sc_amReception").value = sc.amReception;
+    document.getElementById("sc_pmTime").value = sc.pmTime;
+    document.getElementById("sc_pmReception").value = sc.pmReception;
+    document.getElementById("sc_notes").value = sc.notes;
+    WEEKDAYS.forEach((_, i) => {
+      const amDayEl = document.getElementById(`sc_am_day_${i}`);
+      const pmDayEl = document.getElementById(`sc_pm_day_${i}`);
+      if (amDayEl) amDayEl.value = sc.amDays[i] || "";
+      if (pmDayEl) pmDayEl.value = sc.pmDays[i] || "";
+    });
+  }
+
+  function readClinicScheduleFormValues() {
+    const amTimeEl = document.getElementById("sc_amTime");
+    if (!amTimeEl) return null;
+    return normalizeClinicSchedule({
+      amTime: amTimeEl.value,
+      amReception: document.getElementById("sc_amReception")?.value || "",
+      amDays: WEEKDAYS.map((_, i) => document.getElementById(`sc_am_day_${i}`)?.value || ""),
+      pmTime: document.getElementById("sc_pmTime")?.value || "",
+      pmReception: document.getElementById("sc_pmReception")?.value || "",
+      pmDays: WEEKDAYS.map((_, i) => document.getElementById(`sc_pm_day_${i}`)?.value || ""),
+      notes: document.getElementById("sc_notes")?.value || ""
+    });
+  }
+
   function renderPageShell(schema) {
     const resolved = CFG.resolveService(schema.serviceId);
     const major = resolved.major;
     const sub = resolved.sub;
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const useScheduleTable = usesClinicScheduleTable(schema.serviceId);
 
     const siblingTabs = major.services.map(s => {
       const active = s.id === sub.id;
@@ -1323,14 +1619,14 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">所在地（住所 ※入力すると主担当エリアの地域包括を自動判定します）</label>
                 <input type="text" id="formAddress" placeholder="例：長崎市〇〇町1-2-3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
               </div>
-              <div class="${hideHoursAndHolidays ? 'sm:col-span-2' : ''}">
+              <div class="${(hideHoursAndHolidays || useScheduleTable) ? 'sm:col-span-2' : ''}">
                 <div class="flex items-center justify-between mb-1">
                   <label class="block text-xs font-bold text-slate-700">主担当エリア（地域包括）</label>
                   <span id="autoAreaBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">住所から自動判定</span>
                 </div>
                 <select id="formArea" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
               </div>
-              ${hideHoursAndHolidays ? "" : `
+              ${(hideHoursAndHolidays || useScheduleTable) ? "" : `
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">営業時間</label>
                   <input type="text" id="formHours" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
@@ -1344,12 +1640,12 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">ホームページアドレス（URL）</label>
                 <input type="url" id="formHomepage" placeholder="https://example.jp/" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono" />
               </div>
-              ${hideHoursAndHolidays ? "" : `
+              ${useScheduleTable ? renderClinicScheduleFormHtml() : (hideHoursAndHolidays ? "" : `
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">定休日</label>
                   <input type="text" id="formHolidays" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
                 </div>
-              `}
+              `)}
             </div>
 
             <div id="customFormFieldsContainer" class="space-y-4 pt-2 border-t border-slate-200"></div>
@@ -1425,6 +1721,25 @@
     document.getElementById("openNewBtn").onclick = () => openFormModal();
     document.getElementById("closeFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
     document.getElementById("cancelFormBtn").onclick = () => document.getElementById("formModal").classList.add("hidden");
+
+    const fillSampleBtn = document.getElementById("fillClinicScheduleSampleBtn");
+    if (fillSampleBtn) {
+      fillSampleBtn.onclick = () => {
+        setClinicScheduleFormValues({
+          amTime: "9:00〜12:30",
+          amReception: "【受付 12:00まで】",
+          amDays: ["◯", "◯", "◯", "◯", "休診", "◯"],
+          pmTime: "14:30〜18:00",
+          pmReception: "【受付 17:30まで】",
+          pmDays: ["◯", "◯", "休診", "◯", "休診", "休診"],
+          notes: "水曜（午後）・土曜（午後）・金曜・日曜・祝日休診"
+        });
+      };
+    }
+    const clearScheduleBtn = document.getElementById("clearClinicScheduleBtn");
+    if (clearScheduleBtn) {
+      clearScheduleBtn.onclick = () => setClinicScheduleFormValues(getEmptyClinicSchedule());
+    }
 
     document.getElementById("openDisplayMasterBtn").onclick = openDisplayMasterModal;
     document.getElementById("closeDisplayMasterBtn").onclick = () => document.getElementById("displayMasterModal").classList.add("hidden");
@@ -2103,6 +2418,7 @@
     const major = resolved.major;
     const sub = resolved.sub;
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const useScheduleTable = usesClinicScheduleTable(schema.serviceId);
     const customData = item.customData || {};
     const normArea = normalizeItemArea(item);
     const photos = normalizePhotos(item);
@@ -2112,6 +2428,8 @@
     const driveBadgeHtml = typeof window.renderDriveTimeBadge === "function"
       ? window.renderDriveTimeBadge(item)
       : "";
+
+    const scheduleTableHtml = useScheduleTable ? renderClinicScheduleTableHtml(item.clinicSchedule, false) : "";
 
     const customRowsHtml = (schema.formFields || []).map(f => {
       const displayLabel = formatSchemaLabel(f.label);
@@ -2217,6 +2535,16 @@
           </div>
         </div>
 
+        ${useScheduleTable ? `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-6 space-y-3">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 border-b border-slate-200 pb-2.5 flex items-center gap-2">
+              <i class="fa-solid fa-calendar-days text-fuchsia-700"></i>
+              <span>診療時間・休診日</span>
+            </h3>
+            ${scheduleTableHtml || `<p class="text-xs text-slate-400">診療時間表は未登録です（「編集する」から入力できます）</p>`}
+          </div>
+        ` : ""}
+
         ${item.memo ? `
           <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 space-y-1.5">
             <div class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
@@ -2279,7 +2607,7 @@
                 </span>
               </div>
             ` : ""}
-            ${!hideHoursAndHolidays ? `
+            ${(!hideHoursAndHolidays && !useScheduleTable) ? `
               <div class="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
                 <span class="text-xs font-bold text-slate-500">営業時間</span>
                 <span class="sm:col-span-2 text-slate-800">${escapeHtml(item.hours || "-")}</span>
@@ -2354,6 +2682,7 @@
     const resolved = CFG.resolveService(schema.serviceId);
     const customData = item.customData || {};
     const visibleSet = new Set(displayConfig.filter(d => d.visible).map(d => d.id));
+    const useScheduleTable = usesClinicScheduleTable(schema.serviceId);
 
     // 1. 基本情報グリッドの動的構築（設定順・表示ONのみ）
     const baseCells = [];
@@ -2416,6 +2745,7 @@
     const hpUrl = sanitizeUrl(item.homepage);
 
     const showCorpCode = visibleSet.has("base:corp_code") && (item.corp || item.code);
+    const showClinicSchedule = useScheduleTable && visibleSet.has("base:clinicSchedule") && hasClinicScheduleData(item.clinicSchedule);
     const showAttachments = visibleSet.has("base:attachments") && attachments.length > 0;
     const showMemo = visibleSet.has("base:memo") && Boolean(item.memo);
 
@@ -2455,6 +2785,12 @@
               </div>
             ` : ""}
 
+            ${showClinicSchedule ? `
+              <div class="mb-3" onclick="event.stopPropagation()">
+                ${renderClinicScheduleTableHtml(item.clinicSchedule, true)}
+              </div>
+            ` : ""}
+
             ${badges.length ? `<div class="flex flex-wrap gap-1 mb-3">${badges.map(b => `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-teal-50 text-teal-800 border border-teal-200">${escapeHtml(b)}</span>`).join("")}</div>` : ""}
 
             ${showAttachments ? `
@@ -2491,6 +2827,7 @@
 
   function openFormModal(editId = null) {
     const schema = window.PAGE_SCHEMA;
+    const useScheduleTable = usesClinicScheduleTable(schema.serviceId);
     document.getElementById("facilityForm").reset();
     document.getElementById("formId").value = editId || "";
     draftPhotos = [];
@@ -2535,6 +2872,9 @@
       document.getElementById("formHomepage").value = item.homepage || "";
       if (hoursEl) hoursEl.value = item.hours || "";
       if (holidaysEl) holidaysEl.value = item.holidays || "";
+      if (useScheduleTable) {
+        setClinicScheduleFormValues(item.clinicSchedule);
+      }
       document.getElementById("formMemo").value = item.memo || "";
 
       draftPhotos = normalizePhotos(item).map(p => ({ ...p }));
@@ -2554,6 +2894,9 @@
     } else {
       document.getElementById("formModalTitle").textContent = `${CFG.resolveService(schema.serviceId).sub.name} 新規登録`;
       document.getElementById("formArea").value = "";
+      if (useScheduleTable) {
+        setClinicScheduleFormValues(getEmptyClinicSchedule());
+      }
     }
 
     renderDraftPhotosPreview();
@@ -2565,6 +2908,7 @@
     e.preventDefault();
     const schema = window.PAGE_SCHEMA;
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const useScheduleTable = usesClinicScheduleTable(schema.serviceId);
     const id = document.getElementById("formId").value;
     const addrVal = document.getElementById("formAddress").value.trim();
     let mainArea = document.getElementById("formArea").value;
@@ -2587,6 +2931,8 @@
       }
     });
 
+    const clinicScheduleData = useScheduleTable ? readClinicScheduleFormValues() : undefined;
+
     const record = {
       id: id || generateAutoId(0),
       serviceType: schema.serviceId,
@@ -2602,8 +2948,9 @@
       areaText: areaText,
       homepage: document.getElementById("formHomepage").value.trim(),
       address: addrVal,
-      hours: hideHoursAndHolidays ? "" : (hoursEl ? hoursEl.value.trim() : ""),
-      holidays: hideHoursAndHolidays ? "" : (holidaysEl ? holidaysEl.value.trim() : ""),
+      hours: (hideHoursAndHolidays || useScheduleTable) ? "" : (hoursEl ? hoursEl.value.trim() : ""),
+      holidays: (hideHoursAndHolidays || useScheduleTable) ? "" : (holidaysEl ? holidaysEl.value.trim() : ""),
+      ...(useScheduleTable ? { clinicSchedule: clinicScheduleData } : {}),
       memo: document.getElementById("formMemo").value.trim(),
       photos: draftPhotos,
       attachments: draftAttachments,
