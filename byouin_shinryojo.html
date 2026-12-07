@@ -30,6 +30,16 @@
       serviceId: "byouin_shinryojo",
       filterGroups: [
         {
+          key: "weekendOpen",
+          label: "土曜午後・日曜・祝日診療",
+          mode: "AND",
+          options: [
+            "土曜午後診療",
+            "日曜診療",
+            "祝日診療"
+          ]
+        },
+        {
           key: "facilityCategory",
           label: "医療機関区分・開設主体",
           mode: "OR",
@@ -92,6 +102,17 @@
         }
       ],
       formFields: [
+        {
+          key: "weekendOpen",
+          label: "土曜午後・日曜・祝日診療",
+          shortLabel: "土日祝",
+          type: "checkboxes",
+          options: [
+            "土曜午後診療",
+            "日曜診療",
+            "祝日診療"
+          ]
+        },
         {
           key: "facilityCategory",
           label: "医療機関区分・開設主体",
@@ -214,6 +235,84 @@
         }
       ]
     };
+
+    // 「午後_土」「診療時間注釈・休診日」から「土曜午後診療」「日曜診療」「祝日診療」を自動付与
+    (function autoTagClinicWeekendOpen() {
+      function computeWeekendTags(item) {
+        const c = item.customData || {};
+        const satPm = String(item.pm_sat ?? c['午後_土'] ?? c['pm_sat'] ?? '').trim();
+        const note = String(item.hoursNote ?? c['診療時間注釈・休診日'] ?? c['hoursNote'] ?? item.holidays ?? '').trim();
+
+        const existing = Array.isArray(c.weekendOpen)
+          ? [...c.weekendOpen]
+          : (typeof c.weekendOpen === 'string' && c.weekendOpen.trim()
+              ? c.weekendOpen.split(/[,、]/).map(s => s.trim()).filter(Boolean)
+              : []);
+        const tagSet = new Set(existing);
+
+        if (satPm !== '' && satPm !== '休診' && !satPm.startsWith('休')) {
+          tagSet.add('土曜午後診療');
+        }
+        if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(note)) {
+          tagSet.add('日曜診療');
+        }
+        if (/(?:祝日診療|祝曜診療|祝日午前|祝日午後|祝日[：:])/.test(note)) {
+          tagSet.add('祝日診療');
+        }
+        return Array.from(tagSet);
+      }
+
+      function patchStorage() {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          const raw = localStorage.getItem(key);
+          if (!raw || !raw.trim().startsWith('[')) continue;
+          try {
+            const arr = JSON.parse(raw);
+            if (!Array.isArray(arr) || arr.length === 0 || typeof arr[0] !== 'object') continue;
+            let changed = false;
+            arr.forEach(item => {
+              const st = item.serviceType || item.serviceId || '';
+              if (st !== 'byouin_shinryojo') return;
+              if (!item.customData) item.customData = {};
+              const tags = computeWeekendTags(item);
+              const prev = JSON.stringify(item.customData.weekendOpen || []);
+              if (JSON.stringify(tags) !== prev) {
+                item.customData.weekendOpen = tags;
+                changed = true;
+              }
+            });
+            if (changed) {
+              localStorage.setItem(key, JSON.stringify(arr));
+            }
+          } catch (e) {}
+        }
+      }
+
+      // ページ起動時（service_engine.js 実行直前）に自動付与
+      patchStorage();
+
+      // CSV取込やクラウド同期で localStorage が更新された際も自動付与
+      const origSetItem = localStorage.setItem.bind(localStorage);
+      localStorage.setItem = function(key, value) {
+        if (typeof value === 'string' && value.trim().startsWith('[') && value.includes('byouin_shinryojo')) {
+          try {
+            const arr = JSON.parse(value);
+            if (Array.isArray(arr)) {
+              arr.forEach(item => {
+                const st = item.serviceType || item.serviceId || '';
+                if (st === 'byouin_shinryojo') {
+                  if (!item.customData) item.customData = {};
+                  item.customData.weekendOpen = computeWeekendTags(item);
+                }
+              });
+              value = JSON.stringify(arr);
+            }
+          } catch (e) {}
+        }
+        return origSetItem(key, value);
+      };
+    })();
   </script>
   <script src="service_engine.js"></script>
 </body>
