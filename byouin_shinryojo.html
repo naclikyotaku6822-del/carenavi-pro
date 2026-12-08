@@ -107,21 +107,6 @@
       ],
       formFields: [
         {
-          key: "openSchedule",
-          label: "診療曜日・時間帯",
-          shortLabel: "診療曜日",
-          type: "checkboxes",
-          options: [
-            "月曜午前", "月曜午後",
-            "火曜午前", "火曜午後",
-            "水曜午前", "水曜午後",
-            "木曜午前", "木曜午後",
-            "金曜午前", "金曜午後",
-            "土曜午前", "土曜午後",
-            "日曜診療", "祝日診療"
-          ]
-        },
-        {
           key: "facilityCategory",
           label: "医療機関区分・開設主体",
           shortLabel: "区分",
@@ -244,47 +229,58 @@
       ]
     };
 
-    // 入力済の「午前_月〜土」「午後_月〜土」「診療時間注釈・休診日」から各曜日の営業タグを自動生成
-    (function autoTagClinicSchedules() {
+    // 診療時間ビルダー・各曜日項目・休診注釈から絞り込み用インデックスを自動生成（編集画面のチェック不要）
+    (function autoIndexClinicSchedules() {
       const SLOT_MAP = [
-        { label: "月曜午前", keys: ["am_mon", "午前_月"] },
-        { label: "月曜午後", keys: ["pm_mon", "午後_月"] },
-        { label: "火曜午前", keys: ["am_tue", "午前_火"] },
-        { label: "火曜午後", keys: ["pm_tue", "午後_火"] },
-        { label: "水曜午前", keys: ["am_wed", "午前_水"] },
-        { label: "水曜午後", keys: ["pm_wed", "午後_水"] },
-        { label: "木曜午前", keys: ["am_thu", "午前_木"] },
-        { label: "木曜午後", keys: ["pm_thu", "午後_木"] },
-        { label: "金曜午前", keys: ["am_fri", "午前_金"] },
-        { label: "金曜午後", keys: ["pm_fri", "午後_金"] },
-        { label: "土曜午前", keys: ["am_sat", "午前_土"] },
-        { label: "土曜午後", keys: ["pm_sat", "午後_土"] }
+        { label: "月曜午前", keys: ["am_mon", "午前_月", "mon_am", "月午前"] },
+        { label: "月曜午後", keys: ["pm_mon", "午後_月", "mon_pm", "月午後"] },
+        { label: "火曜午前", keys: ["am_tue", "午前_火", "tue_am", "火午前"] },
+        { label: "火曜午後", keys: ["pm_tue", "午後_火", "tue_pm", "火午後"] },
+        { label: "水曜午前", keys: ["am_wed", "午前_水", "wed_am", "水午前"] },
+        { label: "水曜午後", keys: ["pm_wed", "午後_水", "wed_pm", "水午後"] },
+        { label: "木曜午前", keys: ["am_thu", "午前_木", "thu_am", "木午前"] },
+        { label: "木曜午後", keys: ["pm_thu", "午後_木", "thu_pm", "木午後"] },
+        { label: "金曜午前", keys: ["am_fri", "午前_金", "fri_am", "金午前"] },
+        { label: "金曜午後", keys: ["pm_fri", "午後_金", "fri_pm", "金午後"] },
+        { label: "土曜午前", keys: ["am_sat", "午前_土", "sat_am", "土午前"] },
+        { label: "土曜午後", keys: ["pm_sat", "午後_土", "sat_pm", "土午後"] }
       ];
 
       function isOpenValue(val) {
+        if (val === true) return true;
         const s = String(val ?? "").trim();
-        return s !== "" && s !== "休診" && s !== "-" && s !== "×" && !s.startsWith("休");
+        return s !== "" && s !== "false" && s !== "休診" && s !== "休み" && s !== "-" && s !== "ー" && s !== "×" && !s.startsWith("休");
       }
 
       function computeScheduleTags(item) {
         const c = item.customData || {};
-        const existing = Array.isArray(c.openSchedule)
-          ? [...c.openSchedule]
-          : (typeof c.openSchedule === "string" && c.openSchedule.trim()
-              ? c.openSchedule.split(/[,、]/).map(s => s.trim()).filter(Boolean)
-              : []);
-        const tagSet = new Set(existing);
+        const h = (typeof item.hours === "object" && item.hours !== null) ? item.hours : {};
+        const tagSet = new Set();
 
-        // 月〜土の午前・午後判定
+        // 1. ビルダー項目（item直下 / customData / hoursオブジェクト）の月〜土 午前・午後を判定
         for (const slot of SLOT_MAP) {
-          const rawVal = slot.keys.map(k => item[k] ?? c[k]).find(v => v !== undefined && String(v).trim() !== "");
-          if (isOpenValue(rawVal)) {
+          const found = slot.keys.some(k => isOpenValue(item[k]) || isOpenValue(c[k]) || isOpenValue(h[k]));
+          if (found) {
             tagSet.add(slot.label);
           }
         }
 
-        // 日曜・祝日判定
-        const note = String(item.hoursNote ?? c["診療時間注釈・休診日"] ?? c["hoursNote"] ?? item.holidays ?? "").trim();
+        // 2. 日曜・祝日の判定（ビルダー項目または注釈・休診日テキストから判定）
+        if (isOpenValue(item.am_sun) || isOpenValue(item.pm_sun) || isOpenValue(c["午前_日"]) || isOpenValue(c["午後_日"]) || isOpenValue(h.am_sun) || isOpenValue(h.pm_sun)) {
+          tagSet.add("日曜診療");
+        }
+        if (isOpenValue(item.am_hol) || isOpenValue(item.pm_hol) || isOpenValue(c["午前_祝"]) || isOpenValue(c["午後_祝"]) || isOpenValue(h.am_hol) || isOpenValue(h.pm_hol)) {
+          tagSet.add("祝日診療");
+        }
+
+        const note = [
+          item.hoursNote,
+          c["診療時間注釈・休診日"],
+          c["hoursNote"],
+          item.holidays,
+          typeof item.hours === "string" ? item.hours : ""
+        ].filter(Boolean).join("\n");
+
         if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(note)) {
           tagSet.add("日曜診療");
         }
@@ -298,6 +294,7 @@
       function applyToRecords(arr) {
         let changed = false;
         arr.forEach(item => {
+          if (!item || typeof item !== "object") return;
           const st = item.serviceType || item.serviceId || "";
           if (st !== "byouin_shinryojo") return;
           if (!item.customData) item.customData = {};
@@ -320,16 +317,12 @@
             const arr = JSON.parse(raw);
             if (!Array.isArray(arr) || arr.length === 0 || typeof arr[0] !== "object") continue;
             if (applyToRecords(arr)) {
-              localStorage.setItem(key, JSON.stringify(arr));
+              origSetItem(key, JSON.stringify(arr));
             }
           } catch (e) {}
         }
       }
 
-      // ページ起動時に自動変換
-      patchStorage();
-
-      // CSV取込・クラウド同期時にも自動変換を維持
       const origSetItem = localStorage.setItem.bind(localStorage);
       localStorage.setItem = function(key, value) {
         if (typeof value === "string" && value.trim().startsWith("[") && value.includes("byouin_shinryojo")) {
@@ -343,6 +336,38 @@
         }
         return origSetItem(key, value);
       };
+
+      // GASクラウド同期（fetch応答）経由で取得されたデータにも自動反映
+      if (window.fetch) {
+        const origFetch = window.fetch.bind(window);
+        window.fetch = async function(...args) {
+          const res = await origFetch(...args);
+          try {
+            const cloned = res.clone();
+            const text = await cloned.text();
+            if (text && text.includes("byouin_shinryojo")) {
+              const parsed = JSON.parse(text);
+              let modified = false;
+              if (Array.isArray(parsed)) {
+                modified = applyToRecords(parsed);
+              } else if (parsed && Array.isArray(parsed.data)) {
+                modified = applyToRecords(parsed.data);
+              }
+              if (modified) {
+                return new Response(JSON.stringify(parsed), {
+                  status: res.status,
+                  statusText: res.statusText,
+                  headers: res.headers
+                });
+              }
+            }
+          } catch (e) {}
+          return res;
+        };
+      }
+
+      // ページ起動時に即時実行
+      patchStorage();
     })();
   </script>
   <script src="service_engine.js"></script>
