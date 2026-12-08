@@ -30,13 +30,17 @@
       serviceId: "byouin_shinryojo",
       filterGroups: [
         {
-          key: "weekendOpen",
-          label: "土曜午後・日曜・祝日診療",
+          key: "openSchedule",
+          label: "診療曜日・時間帯（複数選択でAND絞り込み）",
           mode: "AND",
           options: [
-            "土曜午後診療",
-            "日曜診療",
-            "祝日診療"
+            "月曜午前", "月曜午後",
+            "火曜午前", "火曜午後",
+            "水曜午前", "水曜午後",
+            "木曜午前", "木曜午後",
+            "金曜午前", "金曜午後",
+            "土曜午前", "土曜午後",
+            "日曜診療", "祝日診療"
           ]
         },
         {
@@ -103,14 +107,18 @@
       ],
       formFields: [
         {
-          key: "weekendOpen",
-          label: "土曜午後・日曜・祝日診療",
-          shortLabel: "土日祝",
+          key: "openSchedule",
+          label: "診療曜日・時間帯",
+          shortLabel: "診療曜日",
           type: "checkboxes",
           options: [
-            "土曜午後診療",
-            "日曜診療",
-            "祝日診療"
+            "月曜午前", "月曜午後",
+            "火曜午前", "火曜午後",
+            "水曜午前", "水曜午後",
+            "木曜午前", "木曜午後",
+            "金曜午前", "金曜午後",
+            "土曜午前", "土曜午後",
+            "日曜診療", "祝日診療"
           ]
         },
         {
@@ -236,76 +244,99 @@
       ]
     };
 
-    // 「午後_土」「診療時間注釈・休診日」から「土曜午後診療」「日曜診療」「祝日診療」を自動付与
-    (function autoTagClinicWeekendOpen() {
-      function computeWeekendTags(item) {
-        const c = item.customData || {};
-        const satPm = String(item.pm_sat ?? c['午後_土'] ?? c['pm_sat'] ?? '').trim();
-        const note = String(item.hoursNote ?? c['診療時間注釈・休診日'] ?? c['hoursNote'] ?? item.holidays ?? '').trim();
+    // 入力済の「午前_月〜土」「午後_月〜土」「診療時間注釈・休診日」から各曜日の営業タグを自動生成
+    (function autoTagClinicSchedules() {
+      const SLOT_MAP = [
+        { label: "月曜午前", keys: ["am_mon", "午前_月"] },
+        { label: "月曜午後", keys: ["pm_mon", "午後_月"] },
+        { label: "火曜午前", keys: ["am_tue", "午前_火"] },
+        { label: "火曜午後", keys: ["pm_tue", "午後_火"] },
+        { label: "水曜午前", keys: ["am_wed", "午前_水"] },
+        { label: "水曜午後", keys: ["pm_wed", "午後_水"] },
+        { label: "木曜午前", keys: ["am_thu", "午前_木"] },
+        { label: "木曜午後", keys: ["pm_thu", "午後_木"] },
+        { label: "金曜午前", keys: ["am_fri", "午前_金"] },
+        { label: "金曜午後", keys: ["pm_fri", "午後_金"] },
+        { label: "土曜午前", keys: ["am_sat", "午前_土"] },
+        { label: "土曜午後", keys: ["pm_sat", "午後_土"] }
+      ];
 
-        const existing = Array.isArray(c.weekendOpen)
-          ? [...c.weekendOpen]
-          : (typeof c.weekendOpen === 'string' && c.weekendOpen.trim()
-              ? c.weekendOpen.split(/[,、]/).map(s => s.trim()).filter(Boolean)
+      function isOpenValue(val) {
+        const s = String(val ?? "").trim();
+        return s !== "" && s !== "休診" && s !== "-" && s !== "×" && !s.startsWith("休");
+      }
+
+      function computeScheduleTags(item) {
+        const c = item.customData || {};
+        const existing = Array.isArray(c.openSchedule)
+          ? [...c.openSchedule]
+          : (typeof c.openSchedule === "string" && c.openSchedule.trim()
+              ? c.openSchedule.split(/[,、]/).map(s => s.trim()).filter(Boolean)
               : []);
         const tagSet = new Set(existing);
 
-        if (satPm !== '' && satPm !== '休診' && !satPm.startsWith('休')) {
-          tagSet.add('土曜午後診療');
+        // 月〜土の午前・午後判定
+        for (const slot of SLOT_MAP) {
+          const rawVal = slot.keys.map(k => item[k] ?? c[k]).find(v => v !== undefined && String(v).trim() !== "");
+          if (isOpenValue(rawVal)) {
+            tagSet.add(slot.label);
+          }
         }
+
+        // 日曜・祝日判定
+        const note = String(item.hoursNote ?? c["診療時間注釈・休診日"] ?? c["hoursNote"] ?? item.holidays ?? "").trim();
         if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(note)) {
-          tagSet.add('日曜診療');
+          tagSet.add("日曜診療");
         }
         if (/(?:祝日診療|祝曜診療|祝日午前|祝日午後|祝日[：:])/.test(note)) {
-          tagSet.add('祝日診療');
+          tagSet.add("祝日診療");
         }
+
         return Array.from(tagSet);
+      }
+
+      function applyToRecords(arr) {
+        let changed = false;
+        arr.forEach(item => {
+          const st = item.serviceType || item.serviceId || "";
+          if (st !== "byouin_shinryojo") return;
+          if (!item.customData) item.customData = {};
+          const tags = computeScheduleTags(item);
+          const prev = JSON.stringify(item.customData.openSchedule || []);
+          if (JSON.stringify(tags) !== prev) {
+            item.customData.openSchedule = tags;
+            changed = true;
+          }
+        });
+        return changed;
       }
 
       function patchStorage() {
         for (let i = 0; i < localStorage.length; i++) {
           const key = localStorage.key(i);
           const raw = localStorage.getItem(key);
-          if (!raw || !raw.trim().startsWith('[')) continue;
+          if (!raw || !raw.trim().startsWith("[")) continue;
           try {
             const arr = JSON.parse(raw);
-            if (!Array.isArray(arr) || arr.length === 0 || typeof arr[0] !== 'object') continue;
-            let changed = false;
-            arr.forEach(item => {
-              const st = item.serviceType || item.serviceId || '';
-              if (st !== 'byouin_shinryojo') return;
-              if (!item.customData) item.customData = {};
-              const tags = computeWeekendTags(item);
-              const prev = JSON.stringify(item.customData.weekendOpen || []);
-              if (JSON.stringify(tags) !== prev) {
-                item.customData.weekendOpen = tags;
-                changed = true;
-              }
-            });
-            if (changed) {
+            if (!Array.isArray(arr) || arr.length === 0 || typeof arr[0] !== "object") continue;
+            if (applyToRecords(arr)) {
               localStorage.setItem(key, JSON.stringify(arr));
             }
           } catch (e) {}
         }
       }
 
-      // ページ起動時（service_engine.js 実行直前）に自動付与
+      // ページ起動時に自動変換
       patchStorage();
 
-      // CSV取込やクラウド同期で localStorage が更新された際も自動付与
+      // CSV取込・クラウド同期時にも自動変換を維持
       const origSetItem = localStorage.setItem.bind(localStorage);
       localStorage.setItem = function(key, value) {
-        if (typeof value === 'string' && value.trim().startsWith('[') && value.includes('byouin_shinryojo')) {
+        if (typeof value === "string" && value.trim().startsWith("[") && value.includes("byouin_shinryojo")) {
           try {
             const arr = JSON.parse(value);
             if (Array.isArray(arr)) {
-              arr.forEach(item => {
-                const st = item.serviceType || item.serviceId || '';
-                if (st === 'byouin_shinryojo') {
-                  if (!item.customData) item.customData = {};
-                  item.customData.weekendOpen = computeWeekendTags(item);
-                }
-              });
+              applyToRecords(arr);
               value = JSON.stringify(arr);
             }
           } catch (e) {}
