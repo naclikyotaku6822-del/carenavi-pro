@@ -229,127 +229,69 @@
       ]
     };
 
-    // ビルダー内のあらゆる形式（オブジェクト・JSON文字列・各曜日キー）から営業曜日タグを自動抽出
+    // item.clinicSchedule (amDays / pmDays / notes) から営業曜日タグを自動生成
     (function autoIndexClinicSchedules() {
-      const DAYS = [
-        { ja: "月", en: "mon" },
-        { ja: "火", en: "tue" },
-        { ja: "水", en: "wed" },
-        { ja: "木", en: "thu" },
-        { ja: "金", en: "fri" },
-        { ja: "土", en: "sat" }
-      ];
+      const DAY_NAMES = ["月", "火", "水", "木", "金", "土"];
 
-      function isOpen(val) {
-        if (val === true) return true;
-        if (!val || typeof val === "object") return false;
-        const s = String(val).trim();
-        return s !== "" && s !== "false" && s !== "null" && s !== "undefined" &&
-               s !== "休診" && s !== "休み" && s !== "-" && s !== "ー" && s !== "×" && !s.startsWith("休");
-      }
-
-      function tryParseObj(v) {
-        if (v && typeof v === "object") return v;
-        if (typeof v === "string" && v.trim().startsWith("{")) {
-          try { return JSON.parse(v); } catch (e) {}
+      function isCellOpen(val) {
+        const s = String(val ?? "").trim();
+        if (!s) return false;
+        if (s === "休診" || s === "休" || s === "休み" || s === "×" || s === "-" || s === "ー" || s === "／" || s === "/") {
+          return false;
         }
-        return null;
+        if (s.startsWith("休")) return false;
+        return true;
       }
 
       function computeScheduleTags(item) {
-        const c = item.customData || {};
+        const sc = (item && item.clinicSchedule && typeof item.clinicSchedule === "object")
+          ? item.clinicSchedule
+          : {};
+        const amDays = Array.isArray(sc.amDays) ? sc.amDays : [];
+        const pmDays = Array.isArray(sc.pmDays) ? sc.pmDays : [];
+        const notes = String(sc.notes || "").trim();
+
         const tagSet = new Set();
 
-        // ビルダーデータが格納されうる候補オブジェクトをすべて収集
-        const sources = [
-          item,
-          c,
-          tryParseObj(item.hours),
-          tryParseObj(item.clinicSchedule),
-          tryParseObj(c.clinicSchedule),
-          tryParseObj(c.schedule),
-          tryParseObj(c.hours)
-        ].filter(Boolean);
+        DAY_NAMES.forEach((day, idx) => {
+          if (isCellOpen(amDays[idx])) tagSet.add(`${day}曜午前`);
+          if (isCellOpen(pmDays[idx])) tagSet.add(`${day}曜午後`);
+        });
 
-        // ネストされた am / pm オブジェクト（例: { am: { mon: "09:00-12:00" }, pm: { sat: "休診" } }）も収集
-        const extraSources = [];
-        for (const src of sources) {
-          for (const subKey of ["am", "pm", "morning", "afternoon", "午前", "午後", "days", "week"]) {
-            const sub = tryParseObj(src[subKey]);
-            if (sub) extraSources.push({ prefix: subKey, obj: sub });
-          }
-        }
-
-        for (const d of DAYS) {
-          const amKeys = [`am_${d.en}`, `午前_${d.ja}`, `${d.en}_am`, `${d.ja}午前`, `am${d.en[0].toUpperCase()}${d.en.slice(1)}`];
-          const pmKeys = [`pm_${d.en}`, `午後_${d.ja}`, `${d.en}_pm`, `${d.ja}午後`, `pm${d.en[0].toUpperCase()}${d.en.slice(1)}`];
-
-          let amOpen = sources.some(src => amKeys.some(k => isOpen(src[k])));
-          let pmOpen = sources.some(src => pmKeys.some(k => isOpen(src[k])));
-
-          // am: { mon: ... } / pm: { mon: ... } パターンの確認
-          for (const ex of extraSources) {
-            const val = ex.obj[d.en] ?? ex.obj[d.ja] ?? ex.obj[`${d.ja}曜`];
-            if (isOpen(val)) {
-              if (ex.prefix === "am" || ex.prefix === "morning" || ex.prefix === "午前") amOpen = true;
-              if (ex.prefix === "pm" || ex.prefix === "afternoon" || ex.prefix === "午後") pmOpen = true;
-            }
-          }
-
-          if (amOpen) tagSet.add(`${d.ja}曜午前`);
-          if (pmOpen) tagSet.add(`${d.ja}曜午後`);
-        }
-
-        // 文字列形式の hours（例: "午前 9:00〜12:00（月〜土） / 午後 14:00〜18:00（月・火・水・金）"）からのフォールバック判定
-        const textDump = [
-          typeof item.hours === "string" ? item.hours : "",
-          item.hoursNote,
-          c["診療時間注釈・休診日"],
-          c["hoursNote"],
-          item.holidays
-        ].filter(Boolean).join("\n");
-
-        if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(textDump) || sources.some(s => isOpen(s.am_sun) || isOpen(s.pm_sun) || isOpen(s["午前_日"]) || isOpen(s["午後_日"]))) {
+        if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(notes)) {
           tagSet.add("日曜診療");
         }
-        if (/(?:祝日診療|祝曜診療|祝日午前|祝日午後|祝日[：:])/.test(textDump) || sources.some(s => isOpen(s.am_hol) || isOpen(s.pm_hol) || isOpen(s["午前_祝"]) || isOpen(s["午後_祝"]))) {
+        if (/(?:祝日診療|祝曜診療|祝日午前|祝日午後|祝日[：:])/.test(notes)) {
           tagSet.add("祝日診療");
         }
 
         return Array.from(tagSet);
       }
 
-      let loggedSample = false;
-
       function applyToRecords(arr) {
         let changed = false;
         arr.forEach(item => {
           if (!item || typeof item !== "object") return;
-          const st = item.serviceType || item.serviceId || "";
-          if (st !== "byouin_shinryojo") return;
+          const st = String(item.serviceType || "").trim();
+          if (st !== "byouin_shinryojo" && st !== "byoin_shinryojo") return;
 
-          if (!loggedSample) {
-            loggedSample = true;
-            console.log("[ケアナビPro 診断] 病院・診療所1件目のデータ構造:", item);
+          if (!item.customData || typeof item.customData !== "object") {
+            item.customData = {};
           }
-
-          if (!item.customData) item.customData = {};
           const tags = computeScheduleTags(item);
           const prev = JSON.stringify(item.customData.openSchedule || []);
           if (JSON.stringify(tags) !== prev) {
             item.customData.openSchedule = tags;
             changed = true;
           }
-          // service_engine.js が item 直下または日本語ラベルキーを参照する場合にも備えて同期
-          item.openSchedule = tags;
-          item.customData["診療曜日・時間帯"] = tags;
         });
         return changed;
       }
 
+      // 1) localStorage 保存・読込時の自動付与
       const origSetItem = localStorage.setItem.bind(localStorage);
       localStorage.setItem = function(key, value) {
-        if (typeof value === "string" && value.trim().startsWith("[") && value.includes("byouin_shinryojo")) {
+        if (typeof value === "string" && value.trim().startsWith("[") && value.includes("shinryojo")) {
           try {
             const arr = JSON.parse(value);
             if (Array.isArray(arr)) {
@@ -376,6 +318,7 @@
         }
       }
 
+      // 2) GASクラウド同期（fetch）のレスポンス直後に自動付与
       if (window.fetch) {
         const origFetch = window.fetch.bind(window);
         window.fetch = async function(...args) {
@@ -383,11 +326,13 @@
           try {
             const cloned = res.clone();
             const text = await cloned.text();
-            if (text && text.includes("byouin_shinryojo")) {
+            if (text && text.includes("shinryojo")) {
               const parsed = JSON.parse(text);
               let modified = false;
               if (Array.isArray(parsed)) {
                 modified = applyToRecords(parsed);
+              } else if (parsed && Array.isArray(parsed.facilities)) {
+                modified = applyToRecords(parsed.facilities);
               } else if (parsed && Array.isArray(parsed.data)) {
                 modified = applyToRecords(parsed.data);
               }
@@ -408,5 +353,44 @@
     })();
   </script>
   <script src="service_engine.js"></script>
+  <script>
+    // 3) service_engine.js 読み込み後、画面フィルタ実行直前にもメモリ上の全件へ確実にタグを反映
+    (function hookAfterEngine() {
+      const DAY_NAMES = ["月", "火", "水", "木", "金", "土"];
+      function isCellOpen(val) {
+        const s = String(val ?? "").trim();
+        return s !== "" && s !== "休診" && s !== "休" && s !== "休み" && s !== "×" && s !== "-" && s !== "ー" && s !== "／" && s !== "/" && !s.startsWith("休");
+      }
+      function ensureTagsOnMemory() {
+        if (typeof window.getAllFacilities !== "function") return;
+        const list = window.getAllFacilities();
+        if (!Array.isArray(list)) return;
+        list.forEach(item => {
+          if (!item || item.serviceType !== "byouin_shinryojo") return;
+          if (!item.customData) item.customData = {};
+          const sc = item.clinicSchedule || {};
+          const amDays = Array.isArray(sc.amDays) ? sc.amDays : [];
+          const pmDays = Array.isArray(sc.pmDays) ? sc.pmDays : [];
+          const notes = String(sc.notes || "").trim();
+          const tags = [];
+          DAY_NAMES.forEach((day, idx) => {
+            if (isCellOpen(amDays[idx])) tags.push(`${day}曜午前`);
+            if (isCellOpen(pmDays[idx])) tags.push(`${day}曜午後`);
+          });
+          if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(notes)) tags.push("日曜診療");
+          if (/(?:祝日診療|祝曜診療|祝日午前|祝日午後|祝日[：:])/.test(notes)) tags.push("祝日診療");
+          item.customData.openSchedule = tags;
+        });
+      }
+
+      if (typeof window.getFilteredTargetFacilities === "function") {
+        const origGetFiltered = window.getFilteredTargetFacilities;
+        window.getFilteredTargetFacilities = function(...args) {
+          ensureTagsOnMemory();
+          return origGetFiltered.apply(this, args);
+        };
+      }
+    })();
+  </script>
 </body>
 </html>
