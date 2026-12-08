@@ -11,6 +11,22 @@
       serviceId: "shika",
       filterGroups: [
         {
+          key: "openDays",
+          label: "診療曜日・土曜午後（チェックした曜日に診療している歯科を絞り込み）",
+          mode: "AND",
+          options: [
+            "月曜",
+            "火曜",
+            "水曜",
+            "木曜",
+            "金曜",
+            "土曜",
+            "土曜午後診療",
+            "日曜",
+            "祝日"
+          ]
+        },
+        {
           key: "dentalServices",
           label: "訪問歯科診療・対応内容",
           mode: "AND",
@@ -46,8 +62,14 @@
           ]
         },
         {
+          key: "scheduleBuilder",
+          label: "診療曜日・時間帯設定（曜日ごとの時間・休診設定）",
+          shortLabel: "診療スケジュール",
+          type: "custom_schedule"
+        },
+        {
           key: "visitSchedule",
-          label: "訪問診療の実施曜日・時間帯",
+          label: "訪問診療の実施曜日・時間帯（補足メモ）",
           shortLabel: "訪問曜日",
           type: "text",
           placeholder: "例：火・水・金の9:30〜17:00（昼休み時間帯も相談可）"
@@ -68,5 +90,330 @@
   <script src="config.js"></script>
   <script src="drive_time.js"></script>
   <script src="service_engine.js"></script>
+  <script>
+    (function () {
+      const DAYS = [
+        { key: "mon", label: "月" },
+        { key: "tue", label: "火" },
+        { key: "wed", label: "水" },
+        { key: "thu", label: "木" },
+        { key: "fri", label: "金" },
+        { key: "sat", label: "土" },
+        { key: "sun", label: "日" },
+        { key: "hol", label: "祝" }
+      ];
+
+      const DAY_TO_FILTER = {
+        mon: "月曜",
+        tue: "火曜",
+        wed: "水曜",
+        thu: "木曜",
+        fri: "金曜",
+        sat: "土曜",
+        sun: "日曜",
+        hol: "祝日"
+      };
+
+      function buildTimeOptions(selectedVal) {
+        const times = [""];
+        for (let h = 7; h <= 22; h++) {
+          for (let m = 0; m < 60; m += 15) {
+            times.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+          }
+        }
+        return times.map(t => {
+          const label = t || "--:--";
+          const sel = t === selectedVal ? "selected" : "";
+          return `<option value="${t}" ${sel}>${label}</option>`;
+        }).join("");
+      }
+
+      function getDefaultSchedule() {
+        return {
+          mon: { amOpen: true, amStart: "09:00", amEnd: "12:30", pmOpen: true, pmStart: "14:00", pmEnd: "18:00" },
+          tue: { amOpen: true, amStart: "09:00", amEnd: "12:30", pmOpen: true, pmStart: "14:00", pmEnd: "18:00" },
+          wed: { amOpen: true, amStart: "09:00", amEnd: "12:30", pmOpen: true, pmStart: "14:00", pmEnd: "18:00" },
+          thu: { amOpen: true, amStart: "09:00", amEnd: "12:30", pmOpen: false, pmStart: "14:00", pmEnd: "18:00" },
+          fri: { amOpen: true, amStart: "09:00", amEnd: "12:30", pmOpen: true, pmStart: "14:00", pmEnd: "18:00" },
+          sat: { amOpen: true, amStart: "09:00", amEnd: "12:30", pmOpen: false, pmStart: "14:00", pmEnd: "17:00" },
+          sun: { amOpen: false, amStart: "09:00", amEnd: "12:30", pmOpen: false, pmStart: "14:00", pmEnd: "17:00" },
+          hol: { amOpen: false, amStart: "09:00", amEnd: "12:30", pmOpen: false, pmStart: "14:00", pmEnd: "17:00" }
+        };
+      }
+
+      function computeOpenDaysFromSchedule(sched) {
+        if (!sched || typeof sched !== "object") return [];
+        const result = [];
+        DAYS.forEach(d => {
+          const row = sched[d.key];
+          if (row && (row.amOpen || row.pmOpen)) {
+            result.push(DAY_TO_FILTER[d.key]);
+            if (d.key === "sat" && row.pmOpen) {
+              result.push("土曜午後診療");
+            }
+          }
+        });
+        return result;
+      }
+
+      function inferOpenDaysFromLegacy(item) {
+        const cd = item.customData || {};
+        if (cd.scheduleData) {
+          return computeOpenDaysFromSchedule(cd.scheduleData);
+        }
+        const hoursStr = String(item.hours || "");
+        const holStr = String(item.holidays || "");
+        const inferred = new Set(Array.isArray(cd.openDays) ? cd.openDays : []);
+
+        if (inferred.size === 0 && (hoursStr || holStr)) {
+          DAYS.forEach(d => {
+            const fName = DAY_TO_FILTER[d.key];
+            const isClosed = holStr.includes(d.label) || (d.key === "hol" && holStr.includes("祝"));
+            const isExplicitOpen = hoursStr.includes(d.label);
+            if (isExplicitOpen && !isClosed) {
+              inferred.add(fName);
+            } else if (!isClosed && ["mon", "tue", "wed", "thu", "fri"].includes(d.key) && hoursStr.length > 0) {
+              inferred.add(fName);
+            }
+          });
+          if (!holStr.includes("土") && (hoursStr.includes("土") || hoursStr.length > 0)) {
+            inferred.add("土曜");
+          }
+          if (/土曜.*(1[4-9]|20):/.test(hoursStr) || hoursStr.includes("土曜午後")) {
+            inferred.add("土曜午後診療");
+          }
+        }
+        return Array.from(inferred);
+      }
+
+      function formatScheduleSummary(sched) {
+        if (!sched || typeof sched !== "object") return "";
+        const lines = [];
+        const closedDays = [];
+
+        DAYS.forEach(d => {
+          const r = sched[d.key];
+          if (!r || (!r.amOpen && !r.pmOpen)) {
+            closedDays.push(d.label);
+            return;
+          }
+          const parts = [];
+          if (r.amOpen) parts.push(`午前 ${r.amStart || "09:00"}〜${r.amEnd || "12:30"}`);
+          if (r.pmOpen) parts.push(`午後 ${r.pmStart || "14:00"}〜${r.pmEnd || "18:00"}`);
+          lines.push(`${d.label}：${parts.join(" / ")}`);
+        });
+
+        if (closedDays.length > 0) {
+          lines.push(`休診：${closedDays.join("・")}`);
+        }
+        return lines.join(" ｜ ");
+      }
+
+      // 既存データの openDays 自動補完（service_engine.js 初期化前に実行）
+      function hydrateAllOpenDays() {
+        try {
+          const cfg = window.CARENAVI_CONFIG || {};
+          const keys = [
+            typeof cfg.getBucketStorageKey === "function" ? cfg.getBucketStorageKey("iryo_byoin") : "",
+            "carenavi_facilities_v3_iryo_byoin",
+            "carenavi_facilities_v3_sonota",
+            "carenavi_facilities_v1"
+          ].filter(Boolean);
+
+          keys.forEach(k => {
+            const raw = localStorage.getItem(k);
+            if (!raw) return;
+            const list = JSON.parse(raw);
+            if (!Array.isArray(list)) return;
+            let changed = false;
+            list.forEach(item => {
+              if (!item || item.serviceType !== "shika") return;
+              item.customData = item.customData || {};
+              const days = inferOpenDaysFromLegacy(item);
+              if (days.length > 0 && (!Array.isArray(item.customData.openDays) || item.customData.openDays.length === 0)) {
+                item.customData.openDays = days;
+                changed = true;
+              }
+            });
+            if (changed) {
+              try { localStorage.setItem(k, JSON.stringify(list)); } catch (_) {}
+            }
+          });
+        } catch (_) {}
+      }
+      hydrateAllOpenDays();
+
+      // モーダル内の custom_schedule フィールドを自動描画・同期
+      function renderScheduleBuilder(container, initialSched) {
+        const sched = JSON.parse(JSON.stringify(initialSched || getDefaultSchedule()));
+
+        container.innerHTML = `
+          <div class="border border-slate-200 rounded-xl bg-slate-50/70 p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-200">
+              <span class="text-xs font-semibold text-slate-600">
+                <i class="fa-regular fa-clock text-teal-600 mr-1"></i>チェックを入れた曜日が検索フィルター（曜日絞り込み）に自動連動します
+              </span>
+              <div class="flex gap-1.5">
+                <button type="button" data-preset="weekday" class="px-2 py-1 text-xs rounded bg-white border border-slate-300 hover:bg-slate-100 text-slate-700">平日標準</button>
+                <button type="button" data-preset="sat_am" class="px-2 py-1 text-xs rounded bg-white border border-slate-300 hover:bg-slate-100 text-slate-700">土曜午前のみ</button>
+                <button type="button" data-preset="clear" class="px-2 py-1 text-xs rounded bg-white border border-slate-300 hover:bg-rose-50 text-rose-600">全休診</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr class="text-slate-500 border-b border-slate-200">
+                    <th class="py-1.5 px-2 text-left w-12">曜日</th>
+                    <th class="py-1.5 px-2 text-left">午前診療</th>
+                    <th class="py-1.5 px-2 text-left">午後診療</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200/70">
+                  ${DAYS.map(d => {
+                    const r = sched[d.key] || {};
+                    const dayColor = d.key === "sat" ? "text-sky-600" : (d.key === "sun" || d.key === "hol" ? "text-rose-600" : "text-slate-700");
+                    return `
+                      <tr data-day="${d.key}" class="hover:bg-white/80">
+                        <td class="py-1.5 px-2 font-bold ${dayColor}">${d.label}</td>
+                        <td class="py-1.5 px-2">
+                          <div class="flex items-center gap-1.5">
+                            <input type="checkbox" data-part="amOpen" class="rounded text-teal-600" ${r.amOpen ? "checked" : ""}>
+                            <select data-part="amStart" class="border border-slate-300 rounded px-1.5 py-0.5 bg-white text-xs">${buildTimeOptions(r.amStart)}</select>
+                            <span>〜</span>
+                            <select data-part="amEnd" class="border border-slate-300 rounded px-1.5 py-0.5 bg-white text-xs">${buildTimeOptions(r.amEnd)}</select>
+                          </div>
+                        </td>
+                        <td class="py-1.5 px-2">
+                          <div class="flex items-center gap-1.5">
+                            <input type="checkbox" data-part="pmOpen" class="rounded text-teal-600" ${r.pmOpen ? "checked" : ""}>
+                            <select data-part="pmStart" class="border border-slate-300 rounded px-1.5 py-0.5 bg-white text-xs">${buildTimeOptions(r.pmStart)}</select>
+                            <span>〜</span>
+                            <select data-part="pmEnd" class="border border-slate-300 rounded px-1.5 py-0.5 bg-white text-xs">${buildTimeOptions(r.pmEnd)}</select>
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+            <input type="hidden" name="scheduleDataJson" value='${JSON.stringify(sched)}'>
+            <input type="hidden" name="openDaysJson" value='${JSON.stringify(computeOpenDaysFromSchedule(sched))}'>
+          </div>
+        `;
+
+        const syncState = () => {
+          const current = {};
+          container.querySelectorAll("tr[data-day]").forEach(tr => {
+            const dk = tr.getAttribute("data-day");
+            current[dk] = {
+              amOpen: tr.querySelector('[data-part="amOpen"]').checked,
+              amStart: tr.querySelector('[data-part="amStart"]').value,
+              amEnd: tr.querySelector('[data-part="amEnd"]').value,
+              pmOpen: tr.querySelector('[data-part="pmOpen"]').checked,
+              pmStart: tr.querySelector('[data-part="pmStart"]').value,
+              pmEnd: tr.querySelector('[data-part="pmEnd"]').value
+            };
+          });
+
+          const openDays = computeOpenDaysFromSchedule(current);
+          const summaryText = formatScheduleSummary(current);
+
+          container.querySelector('input[name="scheduleDataJson"]').value = JSON.stringify(current);
+          container.querySelector('input[name="openDaysJson"]').value = JSON.stringify(openDays);
+          window.__CARENAVI_SHIKA_DRAFT_SCHED__ = {
+            scheduleData: current,
+            openDays: openDays,
+            summaryText: summaryText
+          };
+
+          // 基本情報欄の「診療時間・営業時間（hours）」入力欄があれば自動反映
+          const modal = container.closest("[role='dialog'], .fixed") || document;
+          const hoursInput = modal.querySelector('input[name="hours"], textarea[name="hours"], #field_hours, [data-field="hours"]');
+          if (hoursInput && summaryText) {
+            hoursInput.value = summaryText;
+          }
+        };
+
+        container.addEventListener("change", syncState);
+
+        container.querySelectorAll("[data-preset]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const p = btn.getAttribute("data-preset");
+            container.querySelectorAll("tr[data-day]").forEach(tr => {
+              const dk = tr.getAttribute("data-day");
+              const amCb = tr.querySelector('[data-part="amOpen"]');
+              const pmCb = tr.querySelector('[data-part="pmOpen"]');
+              if (p === "clear") {
+                amCb.checked = false;
+                pmCb.checked = false;
+              } else if (p === "weekday") {
+                const isWd = ["mon", "tue", "wed", "thu", "fri"].includes(dk);
+                amCb.checked = isWd;
+                pmCb.checked = isWd;
+              } else if (p === "sat_am") {
+                if (dk === "sat") {
+                  amCb.checked = true;
+                  pmCb.checked = false;
+                }
+              }
+            });
+            syncState();
+          });
+        });
+
+        syncState();
+      }
+
+      // 編集・新規登録モーダルが開いたときにビルダーを注入し、保存時にデータを統合
+      const observer = new MutationObserver(() => {
+        document.querySelectorAll('[data-custom-field="scheduleBuilder"], [data-field-key="scheduleBuilder"]').forEach(el => {
+          if (el.dataset.builderMounted === "1") return;
+          el.dataset.builderMounted = "1";
+
+          let existingSched = null;
+          try {
+            const hiddenRaw = el.querySelector("input, textarea")?.value;
+            if (hiddenRaw && hiddenRaw.startsWith("{")) {
+              existingSched = JSON.parse(hiddenRaw);
+            }
+          } catch (_) {}
+
+          renderScheduleBuilder(el, existingSched);
+        });
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+
+      // fetch(GAS保存) および localStorage.setItem をフックして scheduleData / openDays を確実に付与
+      const origSetItem = localStorage.setItem.bind(localStorage);
+      localStorage.setItem = function (key, value) {
+        try {
+          if (key && key.startsWith("carenavi_facilities") && typeof value === "string" && value.startsWith("[")) {
+            const list = JSON.parse(value);
+            let modified = false;
+            list.forEach(item => {
+              if (!item || item.serviceType !== "shika") return;
+              item.customData = item.customData || {};
+              if (window.__CARENAVI_SHIKA_DRAFT_SCHED__ && (!item.customData.scheduleData || item.hours === window.__CARENAVI_SHIKA_DRAFT_SCHED__.summaryText)) {
+                item.customData.scheduleData = window.__CARENAVI_SHIKA_DRAFT_SCHED__.scheduleData;
+                item.customData.openDays = window.__CARENAVI_SHIKA_DRAFT_SCHED__.openDays;
+                modified = true;
+              } else if (!Array.isArray(item.customData.openDays) || item.customData.openDays.length === 0) {
+                const days = inferOpenDaysFromLegacy(item);
+                if (days.length > 0) {
+                  item.customData.openDays = days;
+                  modified = true;
+                }
+              }
+            });
+            if (modified) {
+              value = JSON.stringify(list);
+            }
+          }
+        } catch (_) {}
+        return origSetItem(key, value);
+      };
+    })();
+  </script>
 </body>
 </html>
