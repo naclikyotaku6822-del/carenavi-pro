@@ -1,6 +1,6 @@
 // =========================================================================
 // ケアナビ Pro サービス種別専用ページ共通エンジン (service_engine.js)
-// ※ 大分類バケット別クラウド保存 ＋ 一覧表示項目マスタ（個別選択肢単位対応）完全版
+// ※ Google Drive URL保存方式 ＋ 一覧表示項目マスタ（個別選択肢単位対応）完全版
 // =========================================================================
 (function () {
   const CFG = window.CARENAVI_CONFIG;
@@ -117,8 +117,33 @@
   }
 
   // =========================================================================
+  // Google Drive へアップロードして URL を取得する共通関数
+  // =========================================================================
+  async function uploadDataUrlToDrive(dataUrl, fileName, mimeType) {
+    const src = String(dataUrl || "");
+    if (!src.startsWith("data:")) return src;
+    if (!CFG.GAS_API_URL) return src;
+
+    const res = await fetch(CFG.GAS_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "upload_file",
+        bucket: getCurrentBucket(),
+        fileName: fileName || `upload_${Date.now()}`,
+        mimeType: mimeType || "",
+        dataUrl: src
+      })
+    });
+    const result = await res.json();
+    if (result.status === "ok" && result.url) {
+      return result.url;
+    }
+    throw new Error(result.message || "Google Driveへのアップロードに失敗しました");
+  }
+
+  // =========================================================================
   // サービス別「一覧表示項目マスタ」定義・取得・編集ロジック
-  // ※ 基本情報 ＋ 専用入力項目 ＋ チェックボックス内の個別選択肢単位で調整可能
   // =========================================================================
   function getAvailableDisplayCatalog(schema) {
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
@@ -182,7 +207,6 @@
     const catalogById = {};
     catalog.forEach(c => { catalogById[c.id] = c; });
 
-    // 旧仕様の `custom:<fieldKey>`（チェックボックス親単位）が保存されていた場合に個別選択肢へ展開
     const expandedSaved = [];
     savedList.forEach(entry => {
       const id = typeof entry === "string" ? entry : entry.id;
@@ -1414,23 +1438,23 @@
             <div class="pt-3 border-t border-slate-200 space-y-2">
               <div class="flex items-center justify-between">
                 <label class="block text-xs font-bold text-slate-800">
-                  <i class="fa-solid fa-images text-teal-600 mr-1"></i>事業所・設備・外観写真（複数添付可）
+                  <i class="fa-solid fa-images text-teal-600 mr-1"></i>事業所・設備・外観写真（Google Driveに自動保存・URL管理）
                 </label>
-                <label class="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                <label id="photoUploadLabel" class="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
                   <i class="fa-solid fa-camera"></i><span>写真を追加する</span>
                   <input type="file" id="formPhotosInput" accept="image/*" multiple class="hidden" />
                 </label>
               </div>
-              <p class="text-[11px] text-slate-500">カード上部にスライダー表示され、クリックすると全画面で拡大確認できます。</p>
+              <p class="text-[11px] text-slate-500">選択すると自動的にGoogle Driveへアップロードされ、URL形式で軽量保存されます。</p>
               <div id="draftPhotosPreview" class="grid grid-cols-3 sm:grid-cols-5 gap-2"></div>
             </div>
 
             <div class="pt-3 border-t border-slate-200 space-y-2">
               <div class="flex items-center justify-between">
                 <label class="block text-xs font-bold text-slate-800">
-                  <i class="fa-solid fa-file-pdf text-rose-500 mr-1"></i>パンフレット・料金表・資料（PDF / 画像・複数添付可）
+                  <i class="fa-solid fa-file-pdf text-rose-500 mr-1"></i>パンフレット・料金表・資料（PDF / 画像・最大25MB・URL管理）
                 </label>
-                <label class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                <label id="docUploadLabel" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
                   <i class="fa-solid fa-paperclip"></i><span>資料を追加する</span>
                   <input type="file" id="formDocsInput" accept="application/pdf,image/*" multiple class="hidden" />
                 </label>
@@ -1445,7 +1469,7 @@
 
             <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
               <button type="button" id="cancelFormBtn" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">キャンセル</button>
-              <button type="submit" class="px-5 py-2 rounded-lg ${major.badgeBg} text-white text-sm font-bold">保存する</button>
+              <button type="submit" id="submitFormBtn" class="px-5 py-2 rounded-lg ${major.badgeBg} text-white text-sm font-bold">保存する</button>
             </div>
           </form>
         </div>
@@ -1621,7 +1645,7 @@
     });
   }
 
-  function compressImageToDataUrl(file, maxDim = 1280, quality = 0.78) {
+  function compressImageToDataUrl(file, maxDim = 1600, quality = 0.82) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = ev => {
@@ -1664,40 +1688,64 @@
   async function handlePhotoFilesSelect(e) {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
-    for (const f of files) {
-      try {
-        const dataUrl = await compressImageToDataUrl(f, 1280, 0.78);
-        draftPhotos.push({ name: f.name, dataUrl });
-      } catch (err) {
-        console.error("写真読み込みエラー:", err);
+    const submitBtn = document.getElementById("submitFormBtn");
+    if (submitBtn) submitBtn.disabled = true;
+    showToast(`Google Driveへ写真をアップロード中... (${files.length}枚)`);
+
+    try {
+      for (const f of files) {
+        try {
+          const compressedDataUrl = await compressImageToDataUrl(f, 1600, 0.82);
+          const driveUrl = await uploadDataUrlToDrive(compressedDataUrl, f.name, "image/jpeg");
+          draftPhotos.push({ name: f.name, url: driveUrl, dataUrl: driveUrl });
+          renderDraftPhotosPreview();
+        } catch (err) {
+          console.error("写真アップロードエラー:", err);
+          showToast(`「${f.name}」のアップロードに失敗しました`);
+        }
       }
+      showToast("写真のURL保存が完了しました");
+    } finally {
+      e.target.value = "";
+      if (submitBtn) submitBtn.disabled = false;
     }
-    e.target.value = "";
-    renderDraftPhotosPreview();
   }
 
   async function handleDocFilesSelect(e) {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
-    for (const f of files) {
-      try {
-        if (f.type.startsWith("image/")) {
-          const dataUrl = await compressImageToDataUrl(f, 1600, 0.85);
-          draftAttachments.push({ name: f.name, mimeType: "image/jpeg", dataUrl });
-        } else {
-          if (f.size > 4 * 1024 * 1024) {
-            showToast(`「${f.name}」は4MBを超えているため添付できません`);
+    const submitBtn = document.getElementById("submitFormBtn");
+    if (submitBtn) submitBtn.disabled = true;
+    showToast(`Google Driveへ資料をアップロード中... (${files.length}件)`);
+
+    try {
+      for (const f of files) {
+        try {
+          if (f.size > 25 * 1024 * 1024) {
+            showToast(`「${f.name}」は25MBを超えているため添付できません`);
             continue;
           }
-          const dataUrl = await readFileAsDataUrl(f);
-          draftAttachments.push({ name: f.name, mimeType: f.type || "application/pdf", dataUrl });
+          let rawDataUrl;
+          let mime = f.type || "application/pdf";
+          if (f.type.startsWith("image/")) {
+            rawDataUrl = await compressImageToDataUrl(f, 1800, 0.85);
+            mime = "image/jpeg";
+          } else {
+            rawDataUrl = await readFileAsDataUrl(f);
+          }
+          const driveUrl = await uploadDataUrlToDrive(rawDataUrl, f.name, mime);
+          draftAttachments.push({ name: f.name, mimeType: mime, url: driveUrl, dataUrl: driveUrl });
+          renderDraftDocsPreview();
+        } catch (err) {
+          console.error("資料アップロードエラー:", err);
+          showToast(`「${f.name}」のアップロードに失敗しました`);
         }
-      } catch (err) {
-        console.error("資料読み込みエラー:", err);
       }
+      showToast("資料のURL保存が完了しました");
+    } finally {
+      e.target.value = "";
+      if (submitBtn) submitBtn.disabled = false;
     }
-    e.target.value = "";
-    renderDraftDocsPreview();
   }
 
   function renderDraftPhotosPreview() {
@@ -1707,15 +1755,21 @@
       box.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-2">添付された写真はありません</div>`;
       return;
     }
-    box.innerHTML = draftPhotos.map((p, idx) => `
-      <div class="relative group aspect-video rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
-        <img src="${p.dataUrl}" alt="${escapeHtml(p.name || '写真')}" class="w-full h-full object-cover" />
-        <button type="button" onclick="window.__removeDraftPhoto(${idx})"
-          class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center shadow">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-    `).join("");
+    box.innerHTML = draftPhotos.map((p, idx) => {
+      const src = p.url || p.dataUrl;
+      return `
+        <div class="relative group aspect-video rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+          <img src="${src}" alt="${escapeHtml(p.name || '写真')}" class="w-full h-full object-cover" />
+          <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/65 text-white text-[9px] font-mono">
+            ${String(src).startsWith("data:") ? "未変換" : "URL"}
+          </span>
+          <button type="button" onclick="window.__removeDraftPhoto(${idx})"
+            class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center shadow">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      `;
+    }).join("");
   }
 
   function renderDraftDocsPreview() {
@@ -1726,12 +1780,16 @@
       return;
     }
     box.innerHTML = draftAttachments.map((doc, idx) => {
+      const src = doc.url || doc.dataUrl || "";
       const isPdf = (doc.mimeType || "").includes("pdf") || (doc.name || "").toLowerCase().endsWith(".pdf");
       return `
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <i class="fa-solid ${isPdf ? 'fa-file-pdf text-rose-500' : 'fa-file-image text-sky-600'} text-sm shrink-0"></i>
             <span class="truncate font-medium text-slate-700">${escapeHtml(doc.name || "添付資料")}</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono shrink-0 ${src.startsWith("data:") ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}">
+              ${src.startsWith("data:") ? "保存時URL化" : "URL済"}
+            </span>
           </div>
           <button type="button" onclick="window.__removeDraftDoc(${idx})" class="text-rose-600 hover:underline shrink-0 font-bold">削除</button>
         </div>
@@ -1936,12 +1994,23 @@
 
   function normalizePhotos(item) {
     if (!Array.isArray(item.photos)) return [];
-    return item.photos.map(p => typeof p === "string" ? { name: "写真", dataUrl: p } : p).filter(p => p && p.dataUrl);
+    return item.photos
+      .map(p => {
+        if (typeof p === "string") return { name: "写真", url: p, dataUrl: p };
+        const src = p && (p.url || p.dataUrl);
+        return src ? { name: p.name || "写真", url: src, dataUrl: src } : null;
+      })
+      .filter(Boolean);
   }
 
   function normalizeAttachments(item) {
     if (!Array.isArray(item.attachments)) return [];
-    return item.attachments.filter(a => a && a.dataUrl);
+    return item.attachments
+      .map(a => {
+        const src = a && (a.url || a.dataUrl);
+        return src ? { name: a.name || "添付資料", mimeType: a.mimeType || "", url: src, dataUrl: src } : null;
+      })
+      .filter(Boolean);
   }
 
   function formatTelHref(rawPhone) {
@@ -1967,10 +2036,11 @@
     const curIdx = Math.min(cardSlideIndex[item.id] || 0, photos.length - 1);
     cardSlideIndex[item.id] = curIdx;
     const curPhoto = photos[curIdx];
+    const curSrc = curPhoto.url || curPhoto.dataUrl;
 
     return `
       <div class="relative w-full h-48 sm:h-56 bg-slate-900 overflow-hidden group select-none" onclick="event.stopPropagation()">
-        <img id="slideImg_${item.id}" src="${curPhoto.dataUrl}" alt="${escapeHtml(item.name)}"
+        <img id="slideImg_${item.id}" src="${curSrc}" alt="${escapeHtml(item.name)}"
           onclick="event.stopPropagation(); window.__openPhotoLightbox('${item.id}')"
           title="クリックして全画面表示"
           class="w-full h-full object-cover cursor-zoom-in transition duration-200 group-hover:scale-[1.02]" />
@@ -2013,7 +2083,7 @@
     const imgEl = document.getElementById(`slideImg_${facId}`);
     const cntEl = document.getElementById(`slideCounter_${facId}`);
     const dotsEl = document.getElementById(`slideDots_${facId}`);
-    if (imgEl) imgEl.src = photos[idx].dataUrl;
+    if (imgEl) imgEl.src = photos[idx].url || photos[idx].dataUrl;
     if (cntEl) cntEl.textContent = `${idx + 1} / ${photos.length}`;
     if (dotsEl) {
       dotsEl.innerHTML = photos.map((_, i) => `
@@ -2076,7 +2146,7 @@
     if (!photos.length) return;
     document.getElementById("lightboxTitle").textContent = title;
     document.getElementById("lightboxCounter").textContent = `${index + 1} / ${photos.length}`;
-    document.getElementById("lightboxImg").src = photos[index].dataUrl;
+    document.getElementById("lightboxImg").src = photos[index].url || photos[index].dataUrl;
 
     const prevBtn = document.getElementById("lightboxPrevBtn");
     const nextBtn = document.getElementById("lightboxNextBtn");
@@ -2086,7 +2156,7 @@
     document.getElementById("lightboxThumbs").innerHTML = photos.map((p, i) => `
       <button type="button" onclick="window.__jumpLightbox(${i})"
         class="w-14 h-10 rounded overflow-hidden border-2 shrink-0 transition ${i === index ? 'border-teal-400 scale-105' : 'border-transparent opacity-55 hover:opacity-90'}">
-        <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+        <img src="${p.url || p.dataUrl}" class="w-full h-full object-cover" />
       </button>
     `).join("");
   }
@@ -2097,9 +2167,16 @@
     const attachments = normalizeAttachments(item);
     const doc = attachments[attIdx];
     if (!doc) return;
+    const src = doc.url || doc.dataUrl;
+    if (!src) return;
+
+    if (!src.startsWith("data:")) {
+      window.open(src, "_blank", "noopener,noreferrer");
+      return;
+    }
 
     try {
-      const parts = doc.dataUrl.split(",");
+      const parts = src.split(",");
       const mime = (parts[0].match(/:(.*?);/) || [])[1] || doc.mimeType || "application/pdf";
       const binary = atob(parts[1]);
       const arr = new Uint8Array(binary.length);
@@ -2109,7 +2186,7 @@
       window.open(blobUrl, "_blank", "noopener");
     } catch (e) {
       const a = document.createElement("a");
-      a.href = doc.dataUrl;
+      a.href = src;
       a.download = doc.name || "attachment";
       a.click();
     }
@@ -2391,7 +2468,7 @@
               ${photos.map((p, idx) => `
                 <button type="button" onclick="window.__openPhotoLightbox('${item.id}', ${idx})"
                   class="group relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
-                  <img src="${p.dataUrl}" alt="${escapeHtml(p.name || '写真')}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
+                  <img src="${p.url || p.dataUrl}" alt="${escapeHtml(p.name || '写真')}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
                   <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-black/65 text-white text-[10px] font-mono">${idx + 1}</span>
                 </button>
               `).join("")}
@@ -2412,7 +2489,6 @@
     const customData = item.customData || {};
     const visibleSet = new Set(displayConfig.filter(d => d.visible).map(d => d.id));
 
-    // 1. 基本情報グリッドの動的構築（設定順・表示ONのみ）
     const baseCells = [];
     displayConfig.forEach(cfgItem => {
       if (!cfgItem.visible || !cfgItem.id.startsWith("base:")) return;
@@ -2444,7 +2520,6 @@
       }
     });
 
-    // 2. サービス専用項目＆個別チェックボックス選択肢バッジの動的構築（設定順・表示ONのみ）
     const fieldMap = {};
     (schema.formFields || []).forEach(f => { fieldMap[f.key] = f; });
 
@@ -2642,68 +2717,94 @@
     const id = document.getElementById("formId").value;
     const addrVal = document.getElementById("formAddress").value.trim();
     let mainArea = document.getElementById("formArea").value;
+    const submitBtn = document.getElementById("submitFormBtn");
 
-    if (!mainArea && addrVal && typeof CFG.detectHoukatsuByAddress === "function") {
-      mainArea = CFG.detectHoukatsuByAddress(addrVal) || "他";
-    }
+    if (submitBtn) submitBtn.disabled = true;
 
-    const areaText = document.getElementById("formAreaText").value.trim();
-    const hoursEl = document.getElementById("formHours");
-    const holidaysEl = document.getElementById("formHolidays");
+    try {
+      // 未変換の旧Base64データがドラフトに残っている場合は保存前にGoogle Drive URLへ自動変換
+      for (let i = 0; i < draftPhotos.length; i++) {
+        const src = draftPhotos[i].url || draftPhotos[i].dataUrl || "";
+        if (src.startsWith("data:")) {
+          const url = await uploadDataUrlToDrive(src, draftPhotos[i].name || `photo_${i + 1}.jpg`, "image/jpeg");
+          draftPhotos[i] = { name: draftPhotos[i].name || "写真", url, dataUrl: url };
+        }
+      }
+      for (let i = 0; i < draftAttachments.length; i++) {
+        const src = draftAttachments[i].url || draftAttachments[i].dataUrl || "";
+        if (src.startsWith("data:")) {
+          const url = await uploadDataUrlToDrive(src, draftAttachments[i].name || `doc_${i + 1}.pdf`, draftAttachments[i].mimeType || "application/pdf");
+          draftAttachments[i] = { name: draftAttachments[i].name || "添付資料", mimeType: draftAttachments[i].mimeType || "", url, dataUrl: url };
+        }
+      }
 
-    const customData = {};
-    (schema.formFields || []).forEach(field => {
-      if (field.type === "checkboxes") {
-        customData[field.key] = Array.from(document.querySelectorAll(`input[data-custom-field="${field.key}"]:checked`)).map(c => c.value);
+      if (!mainArea && addrVal && typeof CFG.detectHoukatsuByAddress === "function") {
+        mainArea = CFG.detectHoukatsuByAddress(addrVal) || "他";
+      }
+
+      const areaText = document.getElementById("formAreaText").value.trim();
+      const hoursEl = document.getElementById("formHours");
+      const holidaysEl = document.getElementById("formHolidays");
+
+      const customData = {};
+      (schema.formFields || []).forEach(field => {
+        if (field.type === "checkboxes") {
+          customData[field.key] = Array.from(document.querySelectorAll(`input[data-custom-field="${field.key}"]:checked`)).map(c => c.value);
+        } else {
+          const el = document.querySelector(`[data-custom-input="${field.key}"]`);
+          customData[field.key] = el ? el.value.trim() : "";
+        }
+      });
+
+      const record = {
+        id: id || generateAutoId(0),
+        serviceType: schema.serviceId,
+        name: document.getElementById("formName").value.trim(),
+        corp: document.getElementById("formCorp").value.trim(),
+        code: document.getElementById("formCode").value.trim(),
+        phone: document.getElementById("formPhone").value.trim(),
+        phone2: document.getElementById("formPhone2").value.trim(),
+        fax: document.getElementById("formFax").value.trim(),
+        contact: document.getElementById("formContact").value.trim(),
+        area: mainArea,
+        areas: mainArea ? [mainArea] : [],
+        areaText: areaText,
+        homepage: document.getElementById("formHomepage").value.trim(),
+        address: addrVal,
+        hours: hideHoursAndHolidays ? "" : (hoursEl ? hoursEl.value.trim() : ""),
+        holidays: hideHoursAndHolidays ? "" : (holidaysEl ? holidaysEl.value.trim() : ""),
+        memo: document.getElementById("formMemo").value.trim(),
+        photos: draftPhotos,
+        attachments: draftAttachments,
+        customData,
+        favorite: false,
+        updatedAt: new Date().toISOString().split("T")[0]
+      };
+
+      if (id) {
+        const idx = allFacilities.findIndex(f => f.id === id);
+        if (idx !== -1) {
+          record.favorite = allFacilities[idx].favorite;
+          allFacilities[idx] = { ...allFacilities[idx], ...record };
+        }
       } else {
-        const el = document.querySelector(`[data-custom-input="${field.key}"]`);
-        customData[field.key] = el ? el.value.trim() : "";
+        allFacilities.unshift(record);
       }
-    });
 
-    const record = {
-      id: id || generateAutoId(0),
-      serviceType: schema.serviceId,
-      name: document.getElementById("formName").value.trim(),
-      corp: document.getElementById("formCorp").value.trim(),
-      code: document.getElementById("formCode").value.trim(),
-      phone: document.getElementById("formPhone").value.trim(),
-      phone2: document.getElementById("formPhone2").value.trim(),
-      fax: document.getElementById("formFax").value.trim(),
-      contact: document.getElementById("formContact").value.trim(),
-      area: mainArea,
-      areas: mainArea ? [mainArea] : [],
-      areaText: areaText,
-      homepage: document.getElementById("formHomepage").value.trim(),
-      address: addrVal,
-      hours: hideHoursAndHolidays ? "" : (hoursEl ? hoursEl.value.trim() : ""),
-      holidays: hideHoursAndHolidays ? "" : (holidaysEl ? holidaysEl.value.trim() : ""),
-      memo: document.getElementById("formMemo").value.trim(),
-      photos: draftPhotos,
-      attachments: draftAttachments,
-      customData,
-      favorite: false,
-      updatedAt: new Date().toISOString().split("T")[0]
-    };
-
-    if (id) {
-      const idx = allFacilities.findIndex(f => f.id === id);
-      if (idx !== -1) {
-        record.favorite = allFacilities[idx].favorite;
-        allFacilities[idx] = { ...allFacilities[idx], ...record };
+      cardSlideIndex[record.id] = 0;
+      document.getElementById("formModal").classList.add("hidden");
+      applyFilters();
+      if (currentDetailId === record.id) {
+        renderDetailModal(record.id, false);
       }
-    } else {
-      allFacilities.unshift(record);
+      await saveToCloud();
+      showToast("保存しました");
+    } catch (err) {
+      console.error("保存エラー:", err);
+      showToast("保存中にエラーが発生しました");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
-
-    cardSlideIndex[record.id] = 0;
-    document.getElementById("formModal").classList.add("hidden");
-    applyFilters();
-    if (currentDetailId === record.id) {
-      renderDetailModal(record.id, false);
-    }
-    await saveToCloud();
-    showToast("保存しました");
   }
 
   function resetAllFilters() {
