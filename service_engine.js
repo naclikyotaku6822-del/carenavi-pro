@@ -1,6 +1,6 @@
 // =========================================================================
 // ケアナビ Pro サービス種別専用ページ共通エンジン (service_engine.js)
-// ※ Google Drive URL保存方式 ＋ 一覧表示項目マスタ（個別選択肢単位対応）完全版
+// ※ Google Drive URL保存方式 ＋ 福祉用具バケット表示修正 ＋ 一覧表示項目マスタ完全版
 // =========================================================================
 (function () {
   const CFG = window.CARENAVI_CONFIG;
@@ -50,10 +50,14 @@
 
   function resolveBucketForItem(item) {
     if (!item) return "sonota";
-    if (typeof CFG.getBucketByServiceId === "function") {
-      return CFG.getBucketByServiceId(item.serviceType);
+    const st = String(item.serviceType || "").trim();
+    if (st === "fukushi_yougu" || st.includes("fukushi") || st.includes("福祉用具")) {
+      return "fukushi_yougu";
     }
-    const resolved = CFG.resolveService(item.serviceType);
+    if (typeof CFG.getBucketByServiceId === "function") {
+      return CFG.getBucketByServiceId(st);
+    }
+    const resolved = CFG.resolveService(st);
     return (resolved && resolved.major && resolved.major.id) ? resolved.major.id : "sonota";
   }
 
@@ -74,6 +78,10 @@
       if (rawType === "訪問歯科" || rawType === "訪問歯科診療") {
         changed = true;
         return { ...item, serviceType: "shika" };
+      }
+      if (rawType === "福祉用具" || rawType === "福祉用具貸与" || rawType === "福祉用具販売" || rawType === "fukushi_taiyo") {
+        changed = true;
+        return { ...item, serviceType: "fukushi_yougu" };
       }
       return item;
     });
@@ -389,11 +397,15 @@
     }
   }
 
+  // ★修正箇所：serviceType の直接一致 ＋ resolveService 一致の両方で判定
   function getServiceFacilities() {
     const schema = window.PAGE_SCHEMA;
     return allFacilities.filter(f => {
-      const resolved = CFG.resolveService(f.serviceType);
-      return resolved.sub.id === schema.serviceId;
+      if (!f) return false;
+      const rawType = String(f.serviceType || "").trim();
+      if (rawType === schema.serviceId) return true;
+      const resolved = CFG.resolveService(rawType);
+      return resolved && resolved.sub && resolved.sub.id === schema.serviceId;
     });
   }
 
@@ -796,7 +808,7 @@
 
     if (normCode) {
       const byCode = allFacilities.findIndex(f => {
-        const sameService = CFG.resolveService(f.serviceType).sub.id === serviceId;
+        const sameService = String(f.serviceType || "").trim() === serviceId || CFG.resolveService(f.serviceType).sub.id === serviceId;
         return sameService && normalizeMatchKey(f.code) === normCode;
       });
       if (byCode !== -1) return byCode;
@@ -804,7 +816,7 @@
 
     if (normName) {
       const byName = allFacilities.findIndex(f => {
-        const sameService = CFG.resolveService(f.serviceType).sub.id === serviceId;
+        const sameService = String(f.serviceType || "").trim() === serviceId || CFG.resolveService(f.serviceType).sub.id === serviceId;
         return sameService && normalizeMatchKey(f.name) === normName;
       });
       if (byName !== -1) return byName;
@@ -1292,7 +1304,7 @@
         <div id="detailModalBody"></div>
       </div>
 
-      <!-- 一覧表示項目マスタ設定モーダル（個別チェックボックス選択肢単位対応） -->
+      <!-- 一覧表示項目マスタ設定モーダル -->
       <div id="displayMasterModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-3 sm:p-5">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
           <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
@@ -2722,7 +2734,6 @@
     if (submitBtn) submitBtn.disabled = true;
 
     try {
-      // 未変換の旧Base64データがドラフトに残っている場合は保存前にGoogle Drive URLへ自動変換
       for (let i = 0; i < draftPhotos.length; i++) {
         const src = draftPhotos[i].url || draftPhotos[i].dataUrl || "";
         if (src.startsWith("data:")) {
