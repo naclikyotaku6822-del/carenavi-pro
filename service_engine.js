@@ -1,8 +1,9 @@
 // =========================================================================
 // ケアナビ Pro 共通エンジン (service_engine.js) 完全版
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応：
-//    1) 診療時間表ビルダー（item.clinicSchedule）＋ 各曜日午前・午後絞り込み自動生成
-//    2) 診療科目（大分類→派生順・内科系/外科系/歯科系/在宅・専門系）の拡大絞り込み＆入力画面同期＆自動抽出
+//    1) 診療時間表ビルダー（item.clinicSchedule）
+//    2) 診療科目（大分類→派生順）の拡大絞り込み＆自由記入欄＆絞り込み自動反映
+// ※ 別枠の「営業曜日」は新規入力・絞り込みともに除外
 // ※ 長崎市全20地域包括圏域対応 ＋ 0件時 bucket=all 自動救出
 // ※ 同系統サービス横断ナビゲーション ＋ 一覧表示項目マスタ
 // ※ 事業所詳細モーダル(#detail=ID直リンク) ＋ Google Drive自動保存
@@ -36,21 +37,6 @@
   const MATRIX_DAYS = ["月", "火", "水", "木", "金", "土"];
   const MATRIX_CELL_STATES = ["○", "休診", "予約", "△", "○ ※1", "予約 ※2", "—"];
   const CLINIC_SCHEDULE_SERVICES = ["byouin_shinryojo", "shika"];
-
-  const CLINIC_OPEN_SCHEDULE_FILTER_GROUP = {
-    key: "openSchedule",
-    label: "診療曜日・時間帯",
-    mode: "AND",
-    options: [
-      "月曜午前", "月曜午後",
-      "火曜午前", "火曜午後",
-      "水曜午前", "水曜午後",
-      "木曜午前", "木曜午後",
-      "金曜午前", "金曜午後",
-      "土曜午前", "土曜午後",
-      "日曜診療", "祝日診療"
-    ]
-  };
 
   // 病院・診療所／歯科 拡大版 診療科目フィルタ定義（大分類 → 派生順）
   const MEDICAL_DEPARTMENT_FILTER_GROUP = {
@@ -107,13 +93,53 @@
     "在宅診療": "在宅医療・訪問診療"
   };
 
+  function isWeekdayOrOpenScheduleItem(item) {
+    if (!item) return false;
+    const key = String(item.key || item.fieldKey || "").trim().toLowerCase();
+    const label = String(item.label || item.group || "").trim();
+    if (
+      key === "openschedule" ||
+      key === "open_schedule" ||
+      key === "weekdays" ||
+      key === "businessdays" ||
+      key === "営業曜日"
+    ) {
+      return true;
+    }
+    if (label.includes("営業曜日") || label.includes("診療曜日・時間帯")) {
+      return true;
+    }
+    return false;
+  }
+
+  function getDepartmentCustomKey(deptFieldKey = "departments") {
+    return `${deptFieldKey}_custom`;
+  }
+
+  function parseDepartmentTokens(raw) {
+    const out = [];
+    if (Array.isArray(raw)) {
+      raw.forEach(v => out.push(...parseDepartmentTokens(v)));
+      return out;
+    }
+    if (typeof raw === "string" && raw.trim()) {
+      raw.split(/[;；、,／/・\n]+/).forEach(tok => {
+        const t = tok.trim();
+        if (!t) return;
+        out.push(DEPARTMENT_ALIAS_MAP[t] || t);
+      });
+    }
+    return out;
+  }
+
   function sortDepartmentsInCanonicalOrder(baseOrderList, extraList = []) {
     const merged = Array.from(new Set([...baseOrderList, ...extraList]));
     const orderIndex = new Map(baseOrderList.map((name, idx) => [name, idx]));
     return merged.sort((a, b) => {
       const ia = orderIndex.has(a) ? orderIndex.get(a) : 9999;
       const ib = orderIndex.has(b) ? orderIndex.get(b) : 9999;
-      return ia - ib;
+      if (ia !== ib) return ia - ib;
+      return String(a).localeCompare(String(b), "ja");
     });
   }
 
@@ -134,9 +160,11 @@
       const targetField = schema.formFields[deptFieldIdx];
       const existingOpts = Array.isArray(targetField.options) ? targetField.options : [];
       const sortedOpts = sortDepartmentsInCanonicalOrder(orderedOptions, existingOpts);
+      const fieldKey = targetField.key || "departments";
       schema.formFields[deptFieldIdx] = {
         ...targetField,
-        key: targetField.key || "departments",
+        key: fieldKey,
+        freeTextKey: targetField.freeTextKey || getDepartmentCustomKey(fieldKey),
         label: targetField.label || "対応診療科目",
         type: "checkboxes",
         options: sortedOpts
@@ -144,6 +172,7 @@
     } else {
       schema.formFields.unshift({
         key: "departments",
+        freeTextKey: getDepartmentCustomKey("departments"),
         label: "対応診療科目",
         type: "checkboxes",
         options: [...orderedOptions]
@@ -234,8 +263,7 @@
         options: finalOptions
       };
     } else {
-      const insertPos = schema.filterGroups.some(g => g && g.key === "openSchedule") ? 1 : 0;
-      schema.filterGroups.splice(insertPos, 0, {
+      schema.filterGroups.unshift({
         ...MEDICAL_DEPARTMENT_FILTER_GROUP,
         options: finalOptions
       });
@@ -245,47 +273,34 @@
   }
 
   function ensureClinicFilterGroup(schema) {
-    if (!schema || !isClinicScheduleService(schema.serviceId)) return;
-    if (!Array.isArray(schema.filterGroups)) schema.filterGroups = [];
-    const exists = schema.filterGroups.some(g => g && g.key === "openSchedule");
-    if (!exists) {
-      schema.filterGroups.unshift({
-        ...CLINIC_OPEN_SCHEDULE_FILTER_GROUP,
-        options: [...CLINIC_OPEN_SCHEDULE_FILTER_GROUP.options]
-      });
+    if (!schema) return;
+    // 別枠の「営業曜日」は絞り込み・新規入力ともに除外
+    if (Array.isArray(schema.filterGroups)) {
+      schema.filterGroups = schema.filterGroups.filter(g => !isWeekdayOrOpenScheduleItem(g));
     }
-    ensureMedicalDepartmentFilterGroup(schema);
+    if (Array.isArray(schema.formFields)) {
+      schema.formFields = schema.formFields.filter(f => !isWeekdayOrOpenScheduleItem(f));
+    }
+    if (isClinicScheduleService(schema.serviceId)) {
+      ensureMedicalDepartmentFilterGroup(schema);
+    }
   }
 
   function extractDepartmentsForItem(item, schema) {
     const cd = (item && item.customData && typeof item.customData === "object") ? item.customData : {};
     const found = new Set();
-    const candidateKeys = ["departments", "department", "subjects", "medicalDepartments", "診療科目"];
+    const candidateKeys = [
+      "departments", "department", "subjects", "medicalDepartments", "診療科目",
+      "departments_custom", "department_custom", "subjects_custom", "medicalDepartments_custom", "departmentsCustom"
+    ];
 
     candidateKeys.forEach(k => {
       const raw = cd[k] !== undefined ? cd[k] : item[k];
-      if (Array.isArray(raw)) {
-        raw.forEach(v => {
-          const s = String(v || "").trim();
-          if (!s) return;
-          s.split(/[;；、,／/・\s]+/).forEach(tok => {
-            const norm = DEPARTMENT_ALIAS_MAP[tok] || tok;
-            if (norm) found.add(norm);
-          });
-        });
-      } else if (typeof raw === "string" && raw.trim()) {
-        raw.split(/[;；、,／/・\n]+/).forEach(tok => {
-          const t = tok.trim();
-          if (!t) return;
-          const norm = DEPARTMENT_ALIAS_MAP[t] || t;
-          if (norm) found.add(norm);
-        });
-      }
+      parseDepartmentTokens(raw).forEach(dept => found.add(dept));
     });
 
     const textBlob = [
       item.name,
-      item.memo,
       item.areaText,
       item.clinicSchedule ? item.clinicSchedule.notes : "",
       ...Object.values(cd).filter(v => typeof v === "string")
@@ -311,6 +326,33 @@
     });
 
     return Array.from(found);
+  }
+
+  function getDepartmentFilterOptions(schema, serviceItems = []) {
+    const canonical = getCanonicalServiceId(schema && schema.serviceId);
+    const baseOpts = canonical === "shika"
+      ? [
+          "歯科", "矯正歯科", "小児歯科", "歯科口腔外科", "訪問歯科診療",
+          "内科", "リハビリテーション科", "在宅医療・訪問診療", "麻酔科"
+        ]
+      : [...MEDICAL_DEPARTMENT_FILTER_GROUP.options];
+
+    const group = (schema && Array.isArray(schema.filterGroups))
+      ? schema.filterGroups.find(g => g && g.key === "departments")
+      : null;
+    const schemaOpts = (group && Array.isArray(group.options)) ? group.options : [];
+
+    const customEntered = [];
+    (Array.isArray(serviceItems) ? serviceItems : []).forEach(item => {
+      extractDepartmentsForItem(item, schema).forEach(dept => {
+        if (!baseOpts.includes(dept) && !schemaOpts.includes(dept)) {
+          customEntered.push(dept);
+        }
+      });
+    });
+
+    const sortedBase = sortDepartmentsInCanonicalOrder(baseOpts, schemaOpts);
+    return Array.from(new Set([...sortedBase, ...customEntered]));
   }
 
   function getCurrentBucket() {
@@ -375,7 +417,7 @@
   }
 
   // =========================================================================
-  // 診療時間表（item.clinicSchedule）の正規化・タグ計算・HTML描画
+  // 診療時間表（item.clinicSchedule）の正規化・HTML描画
   // =========================================================================
   function createDefaultClinicSchedule() {
     return {
@@ -412,28 +454,6 @@
     return true;
   }
 
-  function computeOpenScheduleTagsFromClinicSchedule(sc) {
-    const norm = normalizeClinicSchedule(sc);
-    const tags = [];
-    MATRIX_DAYS.forEach((day, idx) => {
-      if (isScheduleCellOpen(norm.amDays[idx])) tags.push(`${day}曜午前`);
-      if (isScheduleCellOpen(norm.pmDays[idx])) tags.push(`${day}曜午後`);
-    });
-    if (Array.isArray(sc?.amDays) && isScheduleCellOpen(sc.amDays[6])) {
-      tags.push("日曜診療");
-    }
-    if (Array.isArray(sc?.pmDays) && isScheduleCellOpen(sc.pmDays[6]) && !tags.includes("日曜診療")) {
-      tags.push("日曜診療");
-    }
-    if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(norm.notes) && !tags.includes("日曜診療")) {
-      tags.push("日曜診療");
-    }
-    if (/(?:祝日診療|祝曜診療|祝日午前|祝日午後|祝日[：:])/.test(norm.notes)) {
-      tags.push("祝日診療");
-    }
-    return tags;
-  }
-
   function syncOpenScheduleTagsForList(list, schema = window.PAGE_SCHEMA) {
     if (!Array.isArray(list)) return;
     list.forEach(item => {
@@ -442,11 +462,7 @@
       if (!item.customData || typeof item.customData !== "object") {
         item.customData = {};
       }
-      if (item.clinicSchedule && typeof item.clinicSchedule === "object") {
-        item.customData.openSchedule = computeOpenScheduleTagsFromClinicSchedule(item.clinicSchedule);
-      } else if (!Array.isArray(item.customData.openSchedule)) {
-        item.customData.openSchedule = [];
-      }
+      delete item.customData.openSchedule;
       const extractedDepts = extractDepartmentsForItem(item, schema);
       if (extractedDepts.length > 0) {
         const existingDepts = Array.isArray(item.customData.departments) ? item.customData.departments : [];
@@ -570,12 +586,6 @@
 
     document.getElementById("csAmCellsRow").innerHTML = renderRowCells("amDays", sc.amDays);
     document.getElementById("csPmCellsRow").innerHTML = renderRowCells("pmDays", sc.pmDays);
-
-    const tags = computeOpenScheduleTagsFromClinicSchedule(sc);
-    document.getElementById("csDetectedTagsBox").innerHTML = tags.length
-      ? tags.map(t => `<span class="px-2 py-0.5 rounded bg-teal-600 text-white text-[11px] font-bold">${escapeHtml(t)}</span>`).join("")
-      : `<span class="text-xs text-slate-400">該当曜日なし</span>`;
-
     document.getElementById("csVisualPreviewBox").innerHTML = renderClinicScheduleTableHtml(sc, false);
   }
 
@@ -618,13 +628,12 @@
     }
 
     const normalized = normalizeClinicSchedule(draftClinicSchedule);
-    const tags = computeOpenScheduleTagsFromClinicSchedule(normalized);
     const today = new Date().toISOString().split("T")[0];
 
     allFacilities[idx].clinicSchedule = normalized;
     allFacilities[idx].updatedAt = today;
     allFacilities[idx].customData = allFacilities[idx].customData || {};
-    allFacilities[idx].customData.openSchedule = tags;
+    delete allFacilities[idx].customData.openSchedule;
 
     document.getElementById("clinicScheduleBuilderModal").classList.add("hidden");
     applyFilters();
@@ -656,7 +665,7 @@
       items.push({ id: "base:holidays", label: "定休日", group: "基本情報", defaultVisible: true });
     }
 
-    (schema.formFields || []).forEach(f => {
+    (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
       const cleanFieldLabel = formatSchemaLabel(f.label);
       if (f.type === "checkboxes" && Array.isArray(f.options)) {
         f.options.forEach(opt => {
@@ -684,14 +693,14 @@
     items.push({ id: "base:attachments", label: "パンフレット・添付資料", group: "基本情報", defaultVisible: true });
     items.push({ id: "base:memo", label: "ケアマネ共有メモ・特色", group: "基本情報", defaultVisible: true });
 
-    return items;
+    return items.filter(item => !isWeekdayOrOpenScheduleItem(item));
   }
 
   function getResolvedDisplayConfig(schema) {
     const catalog = getDefaultDisplayCatalog(schema);
     const canonicalId = getCanonicalServiceId(schema.serviceId);
     const rawSaved = bucketMasters ? bucketMasters[canonicalId] : null;
-    const saved = Array.isArray(rawSaved) ? rawSaved : [];
+    const saved = Array.isArray(rawSaved) ? rawSaved.filter(s => !isWeekdayOrOpenScheduleItem(s)) : [];
     const map = new Map(catalog.map(c => [c.id, { ...c, visible: c.defaultVisible }]));
     const ordered = [];
     const seen = new Set();
@@ -787,10 +796,12 @@
   async function saveDisplayMasterConfig() {
     const schema = window.PAGE_SCHEMA;
     const canonicalId = getCanonicalServiceId(schema.serviceId);
-    bucketMasters[canonicalId] = draftDisplayItems.map(item => ({
-      id: item.id,
-      visible: Boolean(item.visible)
-    }));
+    bucketMasters[canonicalId] = draftDisplayItems
+      .filter(item => !isWeekdayOrOpenScheduleItem(item))
+      .map(item => ({
+        id: item.id,
+        visible: Boolean(item.visible)
+      }));
     document.getElementById("displayMasterModal").classList.add("hidden");
     applyFilters();
     await saveMastersToCloud();
@@ -886,6 +897,7 @@
       const cd = item.customData || {};
 
       for (const group of (schema.filterGroups || [])) {
+        if (isWeekdayOrOpenScheduleItem(group)) continue;
         const selected = filterState.customFilters[group.key] || [];
         if (selected.length === 0) continue;
 
@@ -1000,6 +1012,7 @@
       }
     } catch (e) {}
 
+    initSidebarFilters(schema);
     applyFilters();
     checkHashAndOpenDetail();
 
@@ -1050,6 +1063,7 @@
         } catch (storageErr) {
           console.warn("localStorage容量上限のためキャッシュ保存をスキップしました", storageErr);
         }
+        initSidebarFilters(schema);
         applyFilters();
         checkHashAndOpenDetail();
         setSyncBadge("ok", "クラウド同期済");
@@ -1336,7 +1350,7 @@
                   <i class="fa-solid fa-table-cells text-pink-600"></i>
                   <span>診療時間表ビルダー（${escapeHtml(sub.name)}）</span>
                 </h2>
-                <p class="text-[11px] text-slate-600 mt-0.5">診療時間と月〜土の午前・午後枠、注釈・休診日を設定すると「診療曜日・時間帯」絞り込みタグも自動生成されます。</p>
+                <p class="text-[11px] text-slate-600 mt-0.5">診療時間と月〜土の午前・午後枠、注釈・休診日を設定して保存できます。</p>
               </div>
               <button type="button" id="closeCsBuilderBtn" class="p-1.5 text-slate-400 hover:text-slate-700">
                 <i class="fa-solid fa-xmark text-lg"></i>
@@ -1386,17 +1400,10 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">注釈・休診日備考（notes）</label>
-                  <textarea id="csNotesInput" rows="3" placeholder="例：&#10;※1 18:00〜19:00（女性外来）&#10;※2 13:00〜16:00（受付 15:30まで）&#10;水曜（午後）・金曜・日曜・祝日休診"
-                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs"></textarea>
-                </div>
-                <div class="space-y-2">
-                  <div class="text-xs font-bold text-slate-700">自動生成される絞り込み用タグ（openSchedule）</div>
-                  <div id="csDetectedTagsBox" class="flex flex-wrap gap-1.5"></div>
-                  <p class="text-[11px] text-slate-500">※備考欄に「日曜診療」「祝日診療」が含まれると、日曜・祝日タグも自動で付与されます。</p>
-                </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                <label class="block text-xs font-bold text-slate-700 mb-1">注釈・休診日備考（notes）</label>
+                <textarea id="csNotesInput" rows="3" placeholder="例：&#10;※1 18:00〜19:00（女性外来）&#10;※2 13:00〜16:00（受付 15:30まで）&#10;水曜（午後）・金曜・日曜・祝日休診"
+                  class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs"></textarea>
               </div>
 
               <div class="space-y-1.5">
@@ -2017,16 +2024,24 @@
     const attachments = getItemAttachments(item);
     const scheduleTableHtml = enableClinicSchedule ? renderClinicScheduleTableHtml(item.clinicSchedule, false) : "";
 
-    const detailRowsHtml = (schema.formFields || []).map(f => {
+    const detailRowsHtml = (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).map(f => {
       const val = cd[f.key];
+      const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
+      const freeVal = cd[freeKey];
       const displayLabel = formatSchemaLabel(f.label);
       let contentHtml = `<span class="text-slate-400">未登録</span>`;
+
       if (Array.isArray(val) && val.length > 0) {
         const expanded = expandLegacyWeekendValues(val);
         contentHtml = `<div class="flex flex-wrap gap-1.5">${expanded.map(v => `<span class="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">${escapeHtml(v)}</span>`).join("")}</div>`;
       } else if (typeof val === "string" && val.trim()) {
         contentHtml = `<span class="text-slate-800 font-medium whitespace-pre-line">${escapeHtml(val)}</span>`;
       }
+
+      if (typeof freeVal === "string" && freeVal.trim()) {
+        contentHtml += `<div class="mt-1.5 text-xs text-teal-900 bg-teal-50/70 border border-teal-200 rounded-md px-2.5 py-1"><span class="font-bold">自由記入:</span> ${escapeHtml(freeVal)}</div>`;
+      }
+
       return `
         <div class="py-2.5 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-3 text-xs sm:text-sm">
           <div class="font-bold text-slate-600">${escapeHtml(displayLabel)}</div>
@@ -2179,11 +2194,26 @@
   function initSidebarFilters(schema) {
     ensureClinicFilterGroup(schema);
     const activeAreas = getActiveAreas();
-    document.getElementById("mainAreaFilters").innerHTML = activeAreas.map(a => `
-      <button type="button" data-area="${a}" class="area-chip px-2 py-1 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-teal-50">
-        ${a}
-      </button>
-    `).join("");
+    const serviceItems = getServiceFacilities();
+
+    const prevMainAreas = [...filterState.mainAreas];
+    const prevCustomFilters = {};
+    Object.keys(filterState.customFilters || {}).forEach(k => {
+      prevCustomFilters[k] = [...filterState.customFilters[k]];
+    });
+
+    document.getElementById("mainAreaFilters").innerHTML = activeAreas.map(a => {
+      const isActive = prevMainAreas.includes(a);
+      return `
+        <button type="button" data-area="${a}" class="area-chip px-2 py-1 rounded-md border text-xs font-medium transition ${
+          isActive
+            ? "bg-teal-600 text-white border-teal-600"
+            : "border-slate-200 bg-white text-slate-700 hover:bg-teal-50"
+        }">
+          ${a}
+        </button>
+      `;
+    }).join("");
 
     document.querySelectorAll(".area-chip").forEach(btn => {
       btn.onclick = () => {
@@ -2201,9 +2231,16 @@
     });
 
     const dynBox = document.getElementById("dynamicFilterGroups");
-    dynBox.innerHTML = (schema.filterGroups || []).map(group => {
-      filterState.customFilters[group.key] = [];
+    const activeGroups = (schema.filterGroups || []).filter(g => !isWeekdayOrOpenScheduleItem(g));
+
+    dynBox.innerHTML = activeGroups.map(group => {
+      const selectedArr = prevCustomFilters[group.key] || [];
+      filterState.customFilters[group.key] = [...selectedArr];
       const isDeptGroup = group.key === "departments";
+      const groupOptions = isDeptGroup
+        ? getDepartmentFilterOptions(schema, serviceItems)
+        : (group.options || []);
+
       return `
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
           <div class="flex items-center justify-between">
@@ -2211,12 +2248,19 @@
             <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold">${group.mode === "AND" ? "すべて一致" : "いずれか一致"}</span>
           </div>
           <div class="flex flex-wrap gap-1.5 ${isDeptGroup ? "max-h-48 overflow-y-auto pr-1" : ""}">
-            ${group.options.map(opt => `
-              <button type="button" data-fkey="${group.key}" data-fval="${escapeHtml(opt)}"
-                class="custom-chip px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:bg-teal-50 transition">
-                ${escapeHtml(opt)}
-              </button>
-            `).join("")}
+            ${groupOptions.map(opt => {
+              const isSelected = selectedArr.includes(opt);
+              return `
+                <button type="button" data-fkey="${group.key}" data-fval="${escapeHtml(opt)}"
+                  class="custom-chip px-2 py-1 rounded-lg border text-[11px] font-medium transition ${
+                    isSelected
+                      ? "bg-teal-600 text-white border-teal-600"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-teal-50"
+                  }">
+                  ${escapeHtml(opt)}
+                </button>
+              `;
+            }).join("")}
           </div>
         </div>
       `;
@@ -2226,6 +2270,7 @@
       btn.onclick = () => {
         const key = btn.dataset.fkey;
         const val = btn.dataset.fval;
+        if (!filterState.customFilters[key]) filterState.customFilters[key] = [];
         const arr = filterState.customFilters[key];
         const idx = arr.indexOf(val);
         const active = idx === -1;
@@ -2278,12 +2323,16 @@
   function initFormFields(schema) {
     ensureClinicFilterGroup(schema);
     const container = document.getElementById("dynamicFormFields");
-    container.innerHTML = (schema.formFields || []).map(f => {
+    const visibleFields = (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f));
+
+    container.innerHTML = visibleFields.map(f => {
       const displayLabel = formatSchemaLabel(f.label);
       if (f.type === "checkboxes") {
+        const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
+        const isDept = f.key === "departments" || f.key === "department" || String(f.label || "").includes("診療科目");
         return `
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">${escapeHtml(displayLabel)}</label>
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-slate-700">${escapeHtml(displayLabel)}</label>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               ${f.options.map(opt => `
                 <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs cursor-pointer">
@@ -2292,6 +2341,16 @@
                 </label>
               `).join("")}
             </div>
+            ${isDept ? `
+              <div class="pt-1">
+                <label for="custom_${escapeHtml(freeKey)}" class="block text-[11px] font-bold text-teal-800 mb-1">
+                  ${escapeHtml(displayLabel)}（自由記入・複数可）
+                </label>
+                <input type="text" id="custom_${escapeHtml(freeKey)}"
+                  placeholder="一覧にない診療科目を入力（例：漢方内科、ペインクリニック、乳腺外来 ※複数時は、や、で区切り）"
+                  class="w-full px-3 py-2 border border-teal-300 bg-teal-50/30 rounded-lg text-xs sm:text-sm focus:bg-white focus:border-teal-500 outline-none" />
+              </div>
+            ` : ""}
           </div>
         `;
       }
@@ -2370,6 +2429,8 @@
       const renderedOptionGroups = new Set();
 
       visibleDisplayItems.forEach(cfgItem => {
+        if (isWeekdayOrOpenScheduleItem(cfgItem)) return;
+
         if (cfgItem.id === "base:corp_code") {
           const text = [item.corp, item.code ? `事業所番号: ${item.code}` : ""].filter(Boolean).join(" / ");
           if (text) {
@@ -2513,16 +2574,20 @@
           renderedOptionGroups.add(fKey);
 
           const rawVal = cd[fKey];
-          if (!Array.isArray(rawVal) || rawVal.length === 0) return;
+          const fieldDef = (schema.formFields || []).find(ff => ff && ff.key === fKey);
+          const freeKey = (fieldDef && fieldDef.freeTextKey) || getDepartmentCustomKey(fKey);
+          const freeTokens = parseDepartmentTokens(cd[freeKey]);
 
           const allowedSet = visibleOptionLookup[fKey] || new Set();
-          const expanded = expandLegacyWeekendValues(rawVal).filter(v => allowedSet.has(v));
-          if (expanded.length === 0) return;
+          const expanded = expandLegacyWeekendValues(Array.isArray(rawVal) ? rawVal : []).filter(v => allowedSet.has(v));
 
           const orderedSelected = resolvedDisplayItems
             .filter(d => d.id.startsWith(`option:${fKey}:`) && d.visible && expanded.includes(d.optionValue))
             .map(d => d.optionValue);
-          const finalTags = orderedSelected.length > 0 ? orderedSelected : expanded;
+
+          const customOnlyTags = freeTokens.filter(t => !orderedSelected.includes(t));
+          const finalTags = Array.from(new Set([...(orderedSelected.length > 0 ? orderedSelected : expanded), ...customOnlyTags]));
+          if (finalTags.length === 0) return;
 
           orderedBlocks.push(`
             <div class="flex flex-wrap gap-1.5 pt-0.5">
@@ -2636,6 +2701,9 @@
 
   function openFormModal(editId = null) {
     const schema = window.PAGE_SCHEMA;
+    ensureClinicFilterGroup(schema);
+    initFormFields(schema);
+
     const { sub } = CFG.resolveService(schema.serviceId);
     const activeAreas = getActiveAreas();
     document.getElementById("facilityForm").reset();
@@ -2668,10 +2736,21 @@
       draftAttachments = getItemAttachments(item).map(a => ({ ...a }));
 
       const cd = item.customData || {};
-      (schema.formFields || []).forEach(f => {
+      (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
         if (f.type === "checkboxes") {
           const vals = expandLegacyWeekendValues(Array.isArray(cd[f.key]) ? cd[f.key] : []);
-          document.querySelectorAll(`input[name="custom_${f.key}"]`).forEach(cb => cb.checked = vals.includes(cb.value));
+          const knownSet = new Set(Array.isArray(f.options) ? f.options : []);
+          document.querySelectorAll(`input[name="custom_${f.key}"]`).forEach(cb => {
+            cb.checked = vals.includes(cb.value);
+          });
+          const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
+          const freeEl = document.getElementById(`custom_${freeKey}`);
+          if (freeEl) {
+            const rawFree = typeof cd[freeKey] === "string" ? cd[freeKey].trim() : "";
+            const extraFromArr = vals.filter(v => !knownSet.has(v));
+            const mergedFree = rawFree || extraFromArr.join("、");
+            freeEl.value = mergedFree;
+          }
         } else {
           const el = document.getElementById(`custom_${f.key}`);
           if (el) el.value = cd[f.key] || "";
@@ -2707,16 +2786,25 @@
       }
 
       const schema = window.PAGE_SCHEMA;
+      ensureClinicFilterGroup(schema);
       const canonicalServiceId = getCanonicalServiceId(schema.serviceId);
       const editId = document.getElementById("formId").value;
       const existing = editId ? allFacilities.find(f => f.id === editId) : null;
       const customData = {
         ...(existing?.customData || {})
       };
+      delete customData.openSchedule;
 
-      (schema.formFields || []).forEach(f => {
+      (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
         if (f.type === "checkboxes") {
-          customData[f.key] = Array.from(document.querySelectorAll(`input[name="custom_${f.key}"]:checked`)).map(cb => cb.value);
+          const checkedVals = Array.from(document.querySelectorAll(`input[name="custom_${f.key}"]:checked`)).map(cb => cb.value);
+          const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
+          const freeEl = document.getElementById(`custom_${freeKey}`);
+          const freeRaw = freeEl ? freeEl.value.trim() : "";
+          const freeTokens = parseDepartmentTokens(freeRaw);
+
+          customData[freeKey] = freeRaw;
+          customData[f.key] = Array.from(new Set([...checkedVals, ...freeTokens]));
         } else {
           const el = document.getElementById(`custom_${f.key}`);
           customData[f.key] = el ? el.value.trim() : "";
@@ -2725,10 +2813,6 @@
 
       customData.photos = draftPhotos;
       customData.attachments = draftAttachments;
-
-      if (existing && existing.clinicSchedule) {
-        customData.openSchedule = computeOpenScheduleTagsFromClinicSchedule(existing.clinicSchedule);
-      }
 
       const today = new Date().toISOString().split("T")[0];
       const record = {
@@ -2772,6 +2856,7 @@
       }
 
       document.getElementById("facilityModal").classList.add("hidden");
+      initSidebarFilters(schema);
       applyFilters();
       await saveToCloud();
       showToast("保存しました");
@@ -2808,7 +2893,7 @@
       { key: "homepage", label: "ホームページ", type: "base" },
       { key: "memo", label: "メモ", type: "base" }
     ];
-    const customCols = (schema.formFields || []).map(f => ({
+    const customCols = (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).map(f => ({
       key: f.key,
       label: formatSchemaLabel(f.label),
       type: "custom",
@@ -3013,6 +3098,7 @@
             ...customObj
           }
         };
+        delete record.customData.openSchedule;
         results.push({ record, isUpdate: Boolean(existing) });
       }
 
@@ -3064,6 +3150,7 @@
     const count = parsedCsvRows.length;
     parsedCsvRows = [];
     document.getElementById("csvModal").classList.add("hidden");
+    initSidebarFilters(window.PAGE_SCHEMA);
     applyFilters();
     await saveToCloud();
     showToast(`${count} 件のCSVデータを一括取り込みしました`);
@@ -3123,6 +3210,7 @@
     const idSet = new Set(ids);
     allFacilities = allFacilities.filter(f => !idSet.has(f.id));
     document.getElementById("bulkDeleteModal").classList.add("hidden");
+    initSidebarFilters(window.PAGE_SCHEMA);
     applyFilters();
     await saveToCloud();
     showToast(`${ids.length} 件のデータを一括削除しました`);
@@ -3147,6 +3235,7 @@
     if (currentDetailId === id) {
       closeDetailModal(true);
     }
+    initSidebarFilters(window.PAGE_SCHEMA);
     applyFilters();
     await saveToCloud();
     showToast("削除しました");
