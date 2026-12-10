@@ -1,6 +1,6 @@
 // =========================================================================
 // ケアナビ Pro 共通設定ファイル (config.js) 完全版
-// ※ 6バケット分割（kyotaku / shisetsu / iryo_byoin / sonota / fukushi_yougu / jirei）
+// ※ 実ファイル名一致（kaigo_iryoin.html / tanki_seikatsu.html / tanki_ryoyo.html / isou_taxi.html）
 //    ＋ 訪問看護・訪問リハ在宅系配置 ＋ 全サービスID正規化対応
 // =========================================================================
 window.CARENAVI_CONFIG = {
@@ -50,7 +50,7 @@ window.CARENAVI_CONFIG = {
     {
       id: "shisetsu",
       title: "施設・居住系・ショート",
-      subtitle: "特養・老健・介護医療院・有料・GH・短期入所",
+      subtitle: "特養・老健・介護医療院・有料・GH・短期入所（生活/療養）",
       icon: "fa-building-user",
       colorBg: "bg-amber-50",
       colorBorder: "border-amber-200",
@@ -59,10 +59,11 @@ window.CARENAVI_CONFIG = {
       services: [
         { id: "tokuyou", name: "特別養護老人ホーム", desc: "要介護3以上の長期入所施設", page: "tokuyou.html", icon: "fa-building", bar: "bg-amber-600", badge: "bg-amber-50 text-amber-800 border-amber-200" },
         { id: "rouken", name: "介護老人保健施設（老健）", desc: "在宅復帰を目指したリハビリ・療養", page: "rouken.html", icon: "fa-hospital-user", bar: "bg-orange-600", badge: "bg-orange-50 text-orange-800 border-orange-200" },
-        { id: "kaigo_iryouin", name: "介護医療院", desc: "長期療養と生活施設機能を併せ持つ施設", page: "kaigo_iryouin.html", icon: "fa-bed-pulse", bar: "bg-rose-600", badge: "bg-rose-50 text-rose-800 border-rose-200" },
+        { id: "kaigo_iryoin", name: "介護医療院", desc: "長期療養と生活施設機能を併せ持つ施設", page: "kaigo_iryoin.html", icon: "fa-bed-pulse", bar: "bg-rose-600", badge: "bg-rose-50 text-rose-800 border-rose-200" },
         { id: "yuuryou_home", name: "有料老人ホーム・サ高住", desc: "介護付・住宅型有料老人ホーム・サ高住", page: "yuuryou_home.html", icon: "fa-hotel", bar: "bg-yellow-600", badge: "bg-yellow-50 text-yellow-800 border-yellow-200" },
         { id: "group_home", name: "グループホーム", desc: "認知症対応型共同生活介護", page: "group_home.html", icon: "fa-people-roof", bar: "bg-purple-600", badge: "bg-purple-50 text-purple-800 border-purple-200" },
-        { id: "short_stay", name: "短期入所（ショートステイ）", desc: "短期入所生活介護・短期入所療養介護", page: "short_stay.html", icon: "fa-bed", bar: "bg-pink-600", badge: "bg-pink-50 text-pink-800 border-pink-200" }
+        { id: "tanki_seikatsu", name: "短期入所生活介護（ショート）", desc: "特養・単独型等の生活系ショートステイ", page: "tanki_seikatsu.html", icon: "fa-bed", bar: "bg-pink-600", badge: "bg-pink-50 text-pink-800 border-pink-200" },
+        { id: "tanki_ryoyo", name: "短期入所療養介護（医療ショート）", desc: "老健・病院・医療院の医療系ショートステイ", page: "tanki_ryoyo.html", icon: "fa-notes-medical", bar: "bg-fuchsia-600", badge: "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200" }
       ]
     },
     {
@@ -104,21 +105,21 @@ window.CARENAVI_CONFIG = {
       badgeBg: "bg-violet-600",
       services: [
         { id: "haishoku", name: "配食サービス", desc: "見守り安否確認・治療食・やわらか食対応", page: "haishoku.html", icon: "fa-utensils", bar: "bg-orange-600", badge: "bg-orange-50 text-orange-800 border-orange-200" },
-        { id: "isou_shien", name: "介護タクシー・移送支援", desc: "車いす・ストレッチャー対応福祉車両", page: "isou_shien.html", icon: "fa-taxi", bar: "bg-amber-600", badge: "bg-amber-50 text-amber-800 border-amber-200" },
+        { id: "isou_taxi", name: "介護タクシー・移送支援", desc: "車いす・ストレッチャー対応福祉車両", page: "isou_taxi.html", icon: "fa-taxi", bar: "bg-amber-600", badge: "bg-amber-50 text-amber-800 border-amber-200" },
         { id: "kaimono_jihi", name: "自費サービス・生活支援", desc: "保険外ヘルパー・家事代行・外出同行", page: "kaimono_jihi.html", icon: "fa-cart-shopping", bar: "bg-violet-600", badge: "bg-violet-50 text-violet-800 border-violet-200" }
       ]
     },
     {
       id: "jirei",
       title: "住宅改修・支援事例",
-      subtitle: "住宅改修施工事例・困難事例ノウハウ共有",
+      subtitle: "住宅改修施工事例・福祉用具活用事例の共有",
       icon: "fa-folder-open",
       colorBg: "bg-slate-100",
       colorBorder: "border-slate-300",
       colorText: "text-slate-800",
       badgeBg: "bg-slate-700",
       services: [
-        { id: "jutaku_kaishu_jirei", name: "住宅改修・事例集", desc: "手すり設置・段差解消の施工写真と費用目安", page: "jirei.html", icon: "fa-hammer", bar: "bg-slate-700", badge: "bg-slate-100 text-slate-800 border-slate-300" }
+        { id: "jutaku_kaishu_jirei", name: "住宅改修・福祉用具事例集", desc: "手すり設置・段差解消・福祉用具の施工写真と費用目安", page: "jirei.html", icon: "fa-hammer", bar: "bg-slate-700", badge: "bg-slate-100 text-slate-800 border-slate-300" }
       ]
     }
   ],
@@ -156,10 +157,10 @@ window.CARENAVI_CONFIG = {
       "特養": "tokuyou",
       "介護老人保健施設": "rouken",
       "老健": "rouken",
-      iryouin: "kaigo_iryouin",
-      kaigo_iryoin: "kaigo_iryouin",
-      "介護医療院": "kaigo_iryouin",
-      "医療院": "kaigo_iryouin",
+      iryouin: "kaigo_iryoin",
+      kaigo_iryouin: "kaigo_iryoin",
+      "介護医療院": "kaigo_iryoin",
+      "医療院": "kaigo_iryoin",
       yuuryou: "yuuryou_home",
       yuryo_home: "yuuryou_home",
       sa_kouju: "yuuryou_home",
@@ -167,15 +168,15 @@ window.CARENAVI_CONFIG = {
       "サービス付き高齢者向け住宅": "yuuryou_home",
       "サ高住": "yuuryou_home",
       "グループホーム": "group_home",
-      short_ryoyo: "short_stay",
-      short_seikatsu: "short_stay",
-      tanki_nyusho: "short_stay",
-      tanki_seikatsu: "short_stay",
-      tanki_ryoyo: "short_stay",
-      "短期入所": "short_stay",
-      "短期入所生活介護": "short_stay",
-      "短期入所療養介護": "short_stay",
-      "ショートステイ": "short_stay",
+      short_seikatsu: "tanki_seikatsu",
+      short_stay: "tanki_seikatsu",
+      tanki_nyusho: "tanki_seikatsu",
+      "短期入所生活介護": "tanki_seikatsu",
+      "短期入所": "tanki_seikatsu",
+      "ショートステイ": "tanki_seikatsu",
+      short_ryoyo: "tanki_ryoyo",
+      "短期入所療養介護": "tanki_ryoyo",
+      "医療ショート": "tanki_ryoyo",
       byoin_shinryojo: "byouin_shinryojo",
       "病院": "byouin_shinryojo",
       "診療所": "byouin_shinryojo",
@@ -193,12 +194,13 @@ window.CARENAVI_CONFIG = {
       "福祉用具販売": "fukushi_yougu",
       "配食": "haishoku",
       "配食サービス": "haishoku",
-      kaigo_taxi: "isou_shien",
-      taxi: "isou_shien",
-      idou_shien: "isou_shien",
-      "介護タクシー": "isou_shien",
-      "移送支援": "isou_shien",
-      "福祉タクシー": "isou_shien",
+      isou_shien: "isou_taxi",
+      kaigo_taxi: "isou_taxi",
+      taxi: "isou_taxi",
+      idou_shien: "isou_taxi",
+      "介護タクシー": "isou_taxi",
+      "移送支援": "isou_taxi",
+      "福祉タクシー": "isou_taxi",
       jihi: "kaimono_jihi",
       seikatsu_shien: "kaimono_jihi",
       "自費サービス": "kaimono_jihi",
@@ -212,9 +214,10 @@ window.CARENAVI_CONFIG = {
     };
 
     if (aliasMap[raw]) return aliasMap[raw];
-    if (raw.includes("医療院")) return "kaigo_iryouin";
-    if (raw.includes("短期入所") || raw.includes("ショート")) return "short_stay";
-    if (raw.includes("タクシー") || raw.includes("移送")) return "isou_shien";
+    if (raw.includes("医療院")) return "kaigo_iryoin";
+    if (raw.includes("療養") && (raw.includes("短期") || raw.includes("ショート"))) return "tanki_ryoyo";
+    if (raw.includes("短期入所") || raw.includes("ショート")) return "tanki_seikatsu";
+    if (raw.includes("タクシー") || raw.includes("移送")) return "isou_taxi";
     if (raw.includes("事例") || raw.includes("住宅改修")) return "jutaku_kaishu_jirei";
     if (raw.includes("福祉用具")) return "fukushi_yougu";
     if (raw.includes("訪問看護")) return "houmon_kango";
