@@ -1,7 +1,8 @@
 // =========================================================================
 // ケアナビ Pro 共通エンジン (service_engine.js) 完全版
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応：
-//    診療時間表ビルダー（item.clinicSchedule）＋ 各曜日午前・午後絞り込み自動生成
+//    1) 診療時間表ビルダー（item.clinicSchedule）＋ 各曜日午前・午後絞り込み自動生成
+//    2) 診療科目（内科系・外科系・歯科系・在宅/専門系）の拡大絞り込み＆自動抽出
 // ※ 長崎市全20地域包括圏域対応 ＋ 0件時 bucket=all 自動救出
 // ※ 同系統サービス横断ナビゲーション ＋ 一覧表示項目マスタ
 // ※ 事業所詳細モーダル(#detail=ID直リンク) ＋ Google Drive自動保存
@@ -49,6 +50,59 @@
       "土曜午前", "土曜午後",
       "日曜診療", "祝日診療"
     ]
+  };
+
+  const MEDICAL_DEPARTMENT_FILTER_GROUP = {
+    key: "departments",
+    label: "診療科目",
+    mode: "OR",
+    options: [
+      // 内科系
+      "内科", "呼吸器内科", "循環器内科", "消化器内科", "胃腸内科",
+      "腎臓内科", "糖尿病内科", "代謝内科", "内分泌内科", "血液内科",
+      "脳神経内科", "神経内科", "アレルギー科", "リウマチ科", "感染症内科",
+      "老年内科", "心療内科", "緩和ケア内科",
+      // 外科・整形・脳外・形成・皮膚・泌尿器系
+      "外科", "消化器外科", "呼吸器外科", "心臓血管外科", "乳腺外科",
+      "整形外科", "スポーツ整形外科", "リハビリテーション科",
+      "脳神経外科", "形成外科", "美容外科",
+      "皮膚科", "美容皮膚科",
+      "泌尿器科", "肛門外科",
+      // 眼科・耳鼻咽喉科・産婦人科・小児科・精神科系
+      "眼科",
+      "耳鼻咽喉科", "気管食道科",
+      "産婦人科", "産科", "婦人科",
+      "小児科", "小児外科", "新生児科",
+      "精神科", "児童精神科",
+      // 歯科・口腔系
+      "歯科", "矯正歯科", "小児歯科", "歯科口腔外科", "訪問歯科診療",
+      // 在宅・放射線・病理・救急系
+      "在宅医療・訪問診療", "放射線科", "麻酔科", "病理診断科", "救急科"
+    ]
+  };
+
+  const DEPARTMENT_ALIAS_MAP = {
+    "総合内科": "内科",
+    "一般内科": "内科",
+    "呼吸器": "呼吸器内科",
+    "循環器": "循環器内科",
+    "消化器": "消化器内科",
+    "胃腸科": "胃腸内科",
+    "糖尿病・内分泌内科": "糖尿病内科",
+    "糖尿病内分泌内科": "糖尿病内科",
+    "内分泌・代謝内科": "代謝内科",
+    "脳神経": "脳神経内科",
+    "リハビリ": "リハビリテーション科",
+    "リハ科": "リハビリテーション科",
+    "脳外": "脳神経外科",
+    "耳鼻科": "耳鼻咽喉科",
+    "耳鼻咽喉": "耳鼻咽喉科",
+    "婦人科・産科": "産婦人科",
+    "小児": "小児科",
+    "口腔外科": "歯科口腔外科",
+    "訪問歯科": "訪問歯科診療",
+    "訪問診療": "在宅医療・訪問診療",
+    "在宅診療": "在宅医療・訪問診療"
   };
 
   const CFG = window.CARENAVI_CONFIG || {
@@ -105,6 +159,41 @@
     return CLINIC_SCHEDULE_SERVICES.includes(canonical);
   }
 
+  function ensureMedicalDepartmentFilterGroup(schema) {
+    if (!schema || !isClinicScheduleService(schema.serviceId)) return;
+    if (!Array.isArray(schema.filterGroups)) schema.filterGroups = [];
+
+    const canonical = getCanonicalServiceId(schema.serviceId);
+    const baseOptions = canonical === "shika"
+      ? [
+          "歯科", "矯正歯科", "小児歯科", "歯科口腔外科", "訪問歯科診療",
+          "内科", "リハビリテーション科", "在宅医療・訪問診療", "麻酔科"
+        ]
+      : [...MEDICAL_DEPARTMENT_FILTER_GROUP.options];
+
+    const existingIdx = schema.filterGroups.findIndex(
+      g => g && (g.key === "departments" || g.key === "department" || g.key === "subjects" || String(g.label || "").includes("診療科目"))
+    );
+
+    if (existingIdx !== -1) {
+      const prev = schema.filterGroups[existingIdx];
+      const merged = Array.from(new Set([...(prev.options || []), ...baseOptions]));
+      schema.filterGroups[existingIdx] = {
+        ...prev,
+        key: "departments",
+        label: prev.label || "診療科目",
+        mode: prev.mode || "OR",
+        options: merged
+      };
+    } else {
+      const insertPos = schema.filterGroups.some(g => g && g.key === "openSchedule") ? 1 : 0;
+      schema.filterGroups.splice(insertPos, 0, {
+        ...MEDICAL_DEPARTMENT_FILTER_GROUP,
+        options: baseOptions
+      });
+    }
+  }
+
   function ensureClinicFilterGroup(schema) {
     if (!schema || !isClinicScheduleService(schema.serviceId)) return;
     if (!Array.isArray(schema.filterGroups)) schema.filterGroups = [];
@@ -115,6 +204,63 @@
         options: [...CLINIC_OPEN_SCHEDULE_FILTER_GROUP.options]
       });
     }
+    ensureMedicalDepartmentFilterGroup(schema);
+  }
+
+  function extractDepartmentsForItem(item, schema) {
+    const cd = (item && item.customData && typeof item.customData === "object") ? item.customData : {};
+    const found = new Set();
+    const candidateKeys = ["departments", "department", "subjects", "medicalDepartments", "診療科目"];
+
+    candidateKeys.forEach(k => {
+      const raw = cd[k] !== undefined ? cd[k] : item[k];
+      if (Array.isArray(raw)) {
+        raw.forEach(v => {
+          const s = String(v || "").trim();
+          if (!s) return;
+          s.split(/[;；、,／/・\s]+/).forEach(tok => {
+            const norm = DEPARTMENT_ALIAS_MAP[tok] || tok;
+            if (norm) found.add(norm);
+          });
+        });
+      } else if (typeof raw === "string" && raw.trim()) {
+        raw.split(/[;；、,／/・\n]+/).forEach(tok => {
+          const t = tok.trim();
+          if (!t) return;
+          const norm = DEPARTMENT_ALIAS_MAP[t] || t;
+          if (norm) found.add(norm);
+        });
+      }
+    });
+
+    const textBlob = [
+      item.name,
+      item.memo,
+      item.areaText,
+      item.clinicSchedule ? item.clinicSchedule.notes : "",
+      ...Object.values(cd).filter(v => typeof v === "string")
+    ].join(" ");
+
+    const group = (schema && Array.isArray(schema.filterGroups))
+      ? schema.filterGroups.find(g => g && g.key === "departments")
+      : null;
+    const allOpts = (group && Array.isArray(group.options))
+      ? group.options
+      : MEDICAL_DEPARTMENT_FILTER_GROUP.options;
+
+    allOpts.forEach(opt => {
+      if (textBlob.includes(opt)) {
+        found.add(opt);
+      }
+    });
+
+    Object.entries(DEPARTMENT_ALIAS_MAP).forEach(([alias, canonicalDept]) => {
+      if (textBlob.includes(alias)) {
+        found.add(canonicalDept);
+      }
+    });
+
+    return Array.from(found);
   }
 
   function getCurrentBucket() {
@@ -238,7 +384,7 @@
     return tags;
   }
 
-  function syncOpenScheduleTagsForList(list) {
+  function syncOpenScheduleTagsForList(list, schema = window.PAGE_SCHEMA) {
     if (!Array.isArray(list)) return;
     list.forEach(item => {
       if (!item || typeof item !== "object") return;
@@ -250,6 +396,11 @@
         item.customData.openSchedule = computeOpenScheduleTagsFromClinicSchedule(item.clinicSchedule);
       } else if (!Array.isArray(item.customData.openSchedule)) {
         item.customData.openSchedule = [];
+      }
+      const extractedDepts = extractDepartmentsForItem(item, schema);
+      if (extractedDepts.length > 0) {
+        const existingDepts = Array.isArray(item.customData.departments) ? item.customData.departments : [];
+        item.customData.departments = Array.from(new Set([...existingDepts, ...extractedDepts]));
       }
     });
   }
@@ -673,7 +824,7 @@
   function getFilteredTargetFacilities() {
     const schema = window.PAGE_SCHEMA;
     ensureClinicFilterGroup(schema);
-    syncOpenScheduleTagsForList(allFacilities);
+    syncOpenScheduleTagsForList(allFacilities, schema);
     const baseList = getServiceFacilities();
     const kw = filterState.keyword.trim().toLowerCase();
 
@@ -687,8 +838,15 @@
       for (const group of (schema.filterGroups || [])) {
         const selected = filterState.customFilters[group.key] || [];
         if (selected.length === 0) continue;
-        const val = cd[group.key];
-        const rawArr = Array.isArray(val) ? val : (val ? [val] : []);
+
+        let rawArr = [];
+        if (group.key === "departments") {
+          rawArr = extractDepartmentsForItem(item, schema);
+        } else {
+          const val = cd[group.key];
+          rawArr = Array.isArray(val) ? val : (val ? [val] : []);
+        }
+
         const valArr = expandLegacyWeekendValues(rawArr);
         if (group.mode === "AND") {
           if (!selected.every(s => valArr.includes(s))) return false;
@@ -771,6 +929,7 @@
   async function loadData() {
     const bucketKey = getCurrentBucketStorageKey();
     const masterKey = getCurrentMastersStorageKey();
+    const schema = window.PAGE_SCHEMA;
 
     try {
       const cached = localStorage.getItem(bucketKey);
@@ -778,7 +937,7 @@
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed)) {
           allFacilities = parsed;
-          syncOpenScheduleTagsForList(allFacilities);
+          syncOpenScheduleTagsForList(allFacilities, schema);
         }
       }
     } catch (e) {}
@@ -828,7 +987,7 @@
         }
 
         allFacilities = fetched;
-        syncOpenScheduleTagsForList(allFacilities);
+        syncOpenScheduleTagsForList(allFacilities, schema);
 
         if (data.masters && typeof data.masters === "object") {
           bucketMasters = data.masters;
@@ -1994,16 +2153,17 @@
     const dynBox = document.getElementById("dynamicFilterGroups");
     dynBox.innerHTML = (schema.filterGroups || []).map(group => {
       filterState.customFilters[group.key] = [];
+      const isDeptGroup = group.key === "departments";
       return `
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
           <div class="flex items-center justify-between">
             <label class="text-xs font-bold text-slate-800">${escapeHtml(group.label)}</label>
             <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold">${group.mode === "AND" ? "すべて一致" : "いずれか一致"}</span>
           </div>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex flex-wrap gap-1.5 ${isDeptGroup ? "max-h-48 overflow-y-auto pr-1" : ""}">
             ${group.options.map(opt => `
               <button type="button" data-fkey="${group.key}" data-fval="${escapeHtml(opt)}"
-                class="custom-chip px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-teal-50 transition">
+                class="custom-chip px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:bg-teal-50 transition">
                 ${escapeHtml(opt)}
               </button>
             `).join("")}
@@ -2544,6 +2704,14 @@
         updatedAt: today,
         customData
       };
+
+      if (isClinicScheduleService(canonicalServiceId)) {
+        const extractedDepts = extractDepartmentsForItem(record, schema);
+        if (extractedDepts.length > 0) {
+          const prevDepts = Array.isArray(record.customData.departments) ? record.customData.departments : [];
+          record.customData.departments = Array.from(new Set([...prevDepts, ...extractedDepts]));
+        }
+      }
 
       if (editId) {
         const idx = allFacilities.findIndex(f => f.id === editId);
