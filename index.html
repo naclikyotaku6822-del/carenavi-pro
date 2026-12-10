@@ -3,609 +3,310 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro 長崎市 | 介護・医療・地域資源データベース</title>
+  <title>ケアナビ Pro 長崎市 | 介護・医療・福祉・地域資源データベース</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
-    }
-  </style>
+  <script src="config.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
-  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
+    <div class="max-w-[1500px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs shrink-0">
           <i class="fa-solid fa-compass text-lg"></i>
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">ケアナビ Pro</h1>
-            <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold shrink-0">長崎市版</span>
+            <h1 class="font-bold text-slate-900 text-base sm:text-xl tracking-tight truncate">ケアナビ Pro 長崎市</h1>
+            <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold">長崎市 地域資源DB</span>
           </div>
-          <p class="hidden sm:block text-xs text-slate-500 truncate">居宅・施設・医療機関・薬局・地域資源 統合検索システム</p>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">居宅介護支援・医療・施設・福祉用具・生活支援・住宅改修事例</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
-        <button type="button" id="migrateLegacyBtn"
-          class="px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5"
-          title="旧DBシートに残っているデータを各大分類シートへ自動振り分けします">
-          <i class="fa-solid fa-database text-amber-600"></i>
-          <span class="hidden md:inline">旧DBデータ振り分け</span>
-        </button>
-        <button type="button" id="refreshSummaryBtn"
-          class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5">
-          <i id="summarySyncIcon" class="fa-solid fa-arrows-rotate text-teal-600"></i>
-          <span>件数更新</span>
+        <button type="button" id="refreshSummaryBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-1.5">
+          <i id="syncIcon" class="fa-solid fa-cloud text-slate-400"></i>
+          <span id="syncLabel">ローカル確認中</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
-    <!-- 全事業所 横断検索セクション -->
-    <section id="globalSearchSection" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
-            <i class="fa-solid fa-magnifying-glass text-sm"></i>
-          </div>
-          <div class="min-w-0">
-            <h2 class="text-sm sm:text-base font-bold text-slate-900">全事業所 横断検索</h2>
-            <p class="text-xs text-slate-500">全カテゴリの事業所名・電話番号・住所・担当包括・診療科・特徴・メモを一括検索</p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 text-xs shrink-0">
-          <span id="globalSearchDbStatus" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium">
-            <i class="fa-solid fa-arrows-rotate fa-spin text-teal-600 mr-1"></i>検索データ読込中...
-          </span>
-        </div>
-      </div>
-
-      <!-- 検索入力＆絞り込みバー（崩れ防止レイアウト） -->
-      <div class="flex flex-col lg:flex-row gap-2.5">
-        <div class="relative flex-1 min-w-0">
-          <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input type="text" id="globalSearchInput"
-            placeholder="キーワード入力（例：訪問看護 24時間、中央、〇〇病院、095-8...）"
-            class="w-full pl-10 pr-9 py-2.5 bg-slate-50 focus:bg-white border border-slate-300 focus:border-teal-600 focus:outline-none rounded-xl text-sm transition" />
-          <button type="button" id="globalSearchClearBtn" title="クリア"
-            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-xs flex items-center justify-center">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-
-        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-          <select id="globalSearchMajorSelect"
-            class="w-full sm:w-44 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-700">
-            <option value="all">すべての大分類</option>
-          </select>
-
-          <select id="globalSearchAreaSelect"
-            class="w-full sm:w-44 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-700">
-            <option value="all">すべての担当包括</option>
-          </select>
-
-          <button type="button" id="globalSearchFavBtn"
-            class="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-amber-50 text-xs sm:text-sm font-bold text-slate-700 flex items-center justify-center gap-1.5 shrink-0 transition">
-            <i id="globalSearchFavIcon" class="fa-regular fa-star text-amber-500"></i>
-            <span>お気に入り</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- 横断検索結果パネル（入力・条件選択時に自動展開） -->
-      <div id="globalSearchResultWrapper" class="hidden pt-3 border-t border-slate-200 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex items-baseline gap-1.5">
-            <span class="font-bold text-teal-700 text-lg font-mono" id="globalSearchHitCount">0</span>
-            <span class="text-slate-600 font-bold">件ヒット</span>
-            <span class="text-slate-400" id="globalSearchLimitNote"></span>
-          </div>
-          <button type="button" id="globalSearchResetBtn"
-            class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center gap-1">
-            <i class="fa-solid fa-xmark"></i><span>検索条件をクリアして閉じる</span>
-          </button>
-        </div>
-
-        <div id="globalSearchResultList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[65vh] overflow-y-auto pr-0.5"></div>
-      </div>
-    </section>
-
-    <!-- 大分類クイックジャンプバー -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="text-xs font-bold text-slate-500 flex items-center gap-1.5">
-          <i class="fa-solid fa-layer-group text-teal-600"></i>
-          <span>大分類から選ぶ（データはカテゴリ別に独立保存されます）</span>
+  <main class="max-w-[1500px] mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6">
+    <!-- 全サービス横断検索バー -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-magnifying-glass text-teal-600"></i>
+          <h2 class="font-bold text-sm sm:text-base text-slate-900">全サービス横断 事業所・事例検索</h2>
         </div>
         <div class="text-xs text-slate-500">
-          全登録事業所数: <strong id="grandTotalCount" class="text-base font-mono text-teal-700">-</strong> 件
+          登録総数: <strong id="grandTotalCount" class="text-teal-700 font-mono text-sm">0</strong> 件
         </div>
       </div>
-      <div id="majorQuickLinks" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input type="text" id="globalSearchInput"
+          placeholder="事業所名・法人名・電話番号・住所・担当エリア・メモで全サービスから一括検索..."
+          class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:border-teal-500 outline-none" />
+        <button type="button" id="globalSearchBtn"
+          class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold flex items-center justify-center gap-1.5 shrink-0">
+          <i class="fa-solid fa-search"></i><span>全サービス検索</span>
+        </button>
+        <button type="button" id="clearGlobalSearchBtn"
+          class="hidden px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold shrink-0">
+          クリア
+        </button>
+      </div>
+
+      <!-- 横断検索結果エリア -->
+      <div id="globalSearchResultsBox" class="hidden pt-2 border-t border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-teal-800">検索結果: <span id="globalSearchHitCount" class="font-mono text-sm">0</span> 件</span>
+          <span class="text-[11px] text-slate-400">クリックすると該当サービスの詳細画面が開きます</span>
+        </div>
+        <div id="globalSearchResultsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
+      </div>
     </section>
 
-    <!-- 6大分類ごとのサービス一覧セクション -->
-    <div id="categoriesRoot" class="space-y-8"></div>
+    <!-- カテゴリ別サービス一覧 -->
+    <div id="categorySections" class="space-y-6"></div>
   </main>
 
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-  <script src="config.js"></script>
   <script>
     (function () {
-      const CFG = window.CARENAVI_CONFIG;
-      if (!CFG) return;
+      const CFG = window.CARENAVI_CONFIG || {};
+      let allCachedFacilities = null;
 
-      let typeCounts = {};
-      let bucketCounts = {};
+      document.addEventListener("DOMContentLoaded", async () => {
+        renderCategoryCards({});
+        updateCountsFromLocalStorage();
 
-      // 横断検索用ステート
-      let allMergedFacilities = [];
-      let globalFavOnly = false;
-      let isGlobalDataReady = false;
+        document.getElementById("refreshSummaryBtn").onclick = () => fetchSummaryFromCloud(true);
+        document.getElementById("globalSearchBtn").onclick = runGlobalSearch;
+        document.getElementById("globalSearchInput").addEventListener("keydown", e => {
+          if (e.key === "Enter") runGlobalSearch();
+        });
+        document.getElementById("clearGlobalSearchBtn").onclick = () => {
+          document.getElementById("globalSearchInput").value = "";
+          document.getElementById("globalSearchResultsBox").classList.add("hidden");
+          document.getElementById("clearGlobalSearchBtn").classList.add("hidden");
+        };
 
-      function showToast(msg) {
-        const el = document.createElement("div");
-        el.className = "bg-teal-800 text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium";
-        el.textContent = msg;
-        document.getElementById("toastContainer").appendChild(el);
-        setTimeout(() => el.remove(), 3500);
+        if (CFG.GAS_API_URL) {
+          await fetchSummaryFromCloud(false);
+        }
+      });
+
+      function setSyncState(state, text) {
+        const icon = document.getElementById("syncIcon");
+        const label = document.getElementById("syncLabel");
+        if (label) label.textContent = text;
+        if (!icon) return;
+        if (state === "loading") icon.className = "fa-solid fa-arrows-rotate fa-spin text-teal-600";
+        else if (state === "ok") icon.className = "fa-solid fa-cloud-check text-emerald-600";
+        else icon.className = "fa-solid fa-cloud-exclamation text-rose-500";
+      }
+
+      function renderCategoryCards(bucketCounts) {
+        const container = document.getElementById("categorySections");
+        const majors = CFG.MAJOR_CATEGORIES || [];
+
+        container.innerHTML = majors.map(major => {
+          const bCount = typeof bucketCounts[major.id] === "number" ? bucketCounts[major.id] : null;
+          return `
+            <section class="bg-white rounded-2xl border ${major.colorBorder || 'border-slate-200'} shadow-2xs overflow-hidden">
+              <div class="px-4 sm:px-6 py-3.5 ${major.colorBg || 'bg-slate-50'} border-b ${major.colorBorder || 'border-slate-200'} flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg ${major.badgeBg || 'bg-teal-600'} text-white flex items-center justify-center text-sm shrink-0">
+                    <i class="fa-solid ${major.icon}"></i>
+                  </div>
+                  <div>
+                    <h2 class="font-bold text-sm sm:text-base ${major.colorText || 'text-slate-900'}">${escapeHtml(major.title)}</h2>
+                    <p class="text-[11px] text-slate-600">${escapeHtml(major.subtitle)}</p>
+                  </div>
+                </div>
+                ${bCount !== null ? `
+                  <span class="px-2.5 py-0.5 rounded-full bg-white border ${major.colorBorder || 'border-slate-200'} text-xs font-bold ${major.colorText || 'text-slate-700'}">
+                    カテゴリ合計 <span class="font-mono">${bCount}</span> 件
+                  </span>
+                ` : ""}
+              </div>
+
+              <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                ${(major.services || []).map(srv => `
+                  <a href="${escapeHtml(srv.page)}"
+                    class="group rounded-xl border border-slate-200 hover:border-teal-400 hover:shadow-sm bg-white p-3.5 transition flex flex-col justify-between gap-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-lg ${srv.bar || 'bg-teal-600'} text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                          <i class="fa-solid ${srv.icon} text-sm"></i>
+                        </div>
+                        <div class="min-w-0">
+                          <h3 class="font-bold text-sm text-slate-900 group-hover:text-teal-700 leading-snug">${escapeHtml(srv.name)}</h3>
+                        </div>
+                      </div>
+                      <span data-service-count="${escapeHtml(srv.id)}" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-mono font-bold shrink-0">-</span>
+                    </div>
+                    <p class="text-xs text-slate-500 line-clamp-2">${escapeHtml(srv.desc)}</p>
+                  </a>
+                `).join("")}
+              </div>
+            </section>
+          `;
+        }).join("");
+      }
+
+      function applyListCountsToBadges(allItems) {
+        const serviceCounts = {};
+        (allItems || []).forEach(item => {
+          if (!item) return;
+          const sid = typeof CFG.normalizeServiceId === "function"
+            ? CFG.normalizeServiceId(item.serviceType)
+            : String(item.serviceType || "");
+          if (sid) {
+            serviceCounts[sid] = (serviceCounts[sid] || 0) + 1;
+          }
+        });
+
+        document.querySelectorAll("[data-service-count]").forEach(el => {
+          const sid = el.getAttribute("data-service-count");
+          el.textContent = `${serviceCounts[sid] || 0}件`;
+        });
+      }
+
+      function updateCountsFromLocalStorage() {
+        const buckets = CFG.BUCKETS || ["kyotaku", "shisetsu", "iryo_byoin", "sonota", "fukushi_yougu", "jirei"];
+        const bucketCounts = {};
+        const combined = [];
+        let total = 0;
+
+        buckets.forEach(b => {
+          const key = typeof CFG.getBucketStorageKey === "function"
+            ? CFG.getBucketStorageKey(b)
+            : `carenavi_facilities_v3_${b}`;
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+              const list = JSON.parse(raw);
+              if (Array.isArray(list)) {
+                bucketCounts[b] = list.length;
+                total += list.length;
+                combined.push(...list);
+              }
+            }
+          } catch (e) {}
+        });
+
+        if (combined.length > 0) {
+          allCachedFacilities = combined;
+          renderCategoryCards(bucketCounts);
+          applyListCountsToBadges(combined);
+          document.getElementById("grandTotalCount").textContent = total;
+        }
+      }
+
+      async function fetchSummaryFromCloud(manual = false) {
+        if (!CFG.GAS_API_URL) return;
+        setSyncState("loading", "同期中...");
+        try {
+          // action=summary と bucket=all で各サービス別の正確な件数と横断検索キャッシュを取得
+          const res = await fetch(`${CFG.GAS_API_URL}?action=summary&bucket=all&t=${Date.now()}`, { cache: "no-store" });
+          const data = await res.json();
+          if (data.status === "ok") {
+            const counts = data.counts || {};
+            const facilities = Array.isArray(data.facilities) ? data.facilities : [];
+            allCachedFacilities = facilities;
+
+            renderCategoryCards(counts);
+            applyListCountsToBadges(facilities);
+
+            const sum = Object.values(counts).reduce((acc, n) => acc + (Number(n) || 0), 0);
+            document.getElementById("grandTotalCount").textContent = sum || facilities.length;
+            setSyncState("ok", "クラウド同期済");
+          } else {
+            throw new Error(data.message || "取得エラー");
+          }
+        } catch (e) {
+          console.error(e);
+          setSyncState("error", "オフライン");
+        }
+      }
+
+      async function runGlobalSearch() {
+        const kw = document.getElementById("globalSearchInput").value.trim().toLowerCase();
+        const box = document.getElementById("globalSearchResultsBox");
+        const clearBtn = document.getElementById("clearGlobalSearchBtn");
+
+        if (!kw) {
+          box.classList.add("hidden");
+          clearBtn.classList.add("hidden");
+          return;
+        }
+        clearBtn.classList.remove("hidden");
+
+        if (!Array.isArray(allCachedFacilities) && CFG.GAS_API_URL) {
+          await fetchSummaryFromCloud(false);
+        }
+
+        const source = Array.isArray(allCachedFacilities) ? allCachedFacilities : [];
+        const tokens = kw.split(/\s+/);
+
+        const hits = source.filter(item => {
+          if (!item) return false;
+          const blob = [
+            item.name,
+            item.corp,
+            item.phone,
+            item.phone2,
+            item.address,
+            item.area,
+            item.areaText,
+            item.contact,
+            item.memo,
+            item.background,
+            item.points,
+            JSON.stringify(item.customData || {})
+          ].join(" ").toLowerCase();
+          return tokens.every(t => blob.includes(t));
+        });
+
+        document.getElementById("globalSearchHitCount").textContent = hits.length;
+        const listEl = document.getElementById("globalSearchResultsList");
+
+        if (hits.length === 0) {
+          listEl.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-4 text-center">一致する事業所・事例は見つかりませんでした</div>`;
+        } else {
+          listEl.innerHTML = hits.slice(0, 60).map(item => {
+            const resolved = typeof CFG.resolveService === "function"
+              ? CFG.resolveService(item.serviceType)
+              : { sub: { name: "サービス", page: "index.html", badge: "bg-slate-100 text-slate-700 border-slate-200" } };
+            const sub = resolved.sub;
+            const href = sub.page === "jirei.html"
+              ? "jirei.html"
+              : `${sub.page}#detail=${encodeURIComponent(item.id)}`;
+
+            return `
+              <a href="${href}" class="block rounded-xl border border-slate-200 hover:border-teal-500 bg-slate-50/70 hover:bg-white p-3 transition space-y-1">
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${sub.badge} truncate">${escapeHtml(sub.name)}</span>
+                  ${item.area ? `<span class="text-[10px] font-bold text-slate-500 shrink-0">${escapeHtml(item.area)}</span>` : ""}
+                </div>
+                <div class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(item.name || "名称未設定")}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(item.address || item.corp || "")}</div>
+                ${item.phone ? `<div class="text-[11px] font-mono text-teal-700 font-bold"><i class="fa-solid fa-phone mr-1"></i>${escapeHtml(item.phone)}</div>` : ""}
+              </a>
+            `;
+          }).join("");
+        }
+
+        box.classList.remove("hidden");
       }
 
       function escapeHtml(s) {
         return s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       }
-
-      function getAllBucketIds() {
-        const ids = (CFG.MAJOR_CATEGORIES || []).map(m => m.id).filter(Boolean);
-        return ids.length ? Array.from(new Set(ids)) : ["zaitaku", "shisetsu", "sonota"];
-      }
-
-      function getBucketStorageKey(bucket) {
-        if (typeof CFG.getBucketStorageKey === "function") {
-          return CFG.getBucketStorageKey(bucket);
-        }
-        return `carenavi_facilities_v3_${bucket}`;
-      }
-
-      function normalizeServiceType(rawType) {
-        const t = String(rawType || "").trim();
-        if (t === "kyotaku_ryoyo" || t === "medical_guidance" || t === "居宅療養管理指導") return "yakkyoku";
-        if (t === "byoin_shinryojo" || t === "訪問診療" || t === "往診") return "byouin_shinryojo";
-        if (t === "訪問歯科" || t === "訪問歯科診療") return "shika";
-        return t;
-      }
-
-      function initGlobalSearchControls() {
-        const majorSel = document.getElementById("globalSearchMajorSelect");
-        if (majorSel && Array.isArray(CFG.MAJOR_CATEGORIES)) {
-          majorSel.innerHTML = `<option value="all">すべての大分類</option>` +
-            CFG.MAJOR_CATEGORIES.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.title)}</option>`).join("");
-        }
-
-        const areaSel = document.getElementById("globalSearchAreaSelect");
-        if (areaSel && Array.isArray(CFG.AREAS)) {
-          areaSel.innerHTML = `<option value="all">すべての担当包括</option>` +
-            CFG.AREAS.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
-        }
-      }
-
-      function updateGlobalDbBadge(loading = false) {
-        const badge = document.getElementById("globalSearchDbStatus");
-        if (!badge) return;
-        if (loading) {
-          badge.innerHTML = `<i class="fa-solid fa-arrows-rotate fa-spin text-teal-600 mr-1"></i>全データ同期中...`;
-          return;
-        }
-        badge.innerHTML = `<i class="fa-solid fa-database text-teal-600 mr-1"></i>検索対象: <strong class="font-mono text-slate-900">${allMergedFacilities.length}</strong> 件`;
-      }
-
-      function loadAllBucketsFromLocalCache() {
-        const buckets = getAllBucketIds();
-        const map = new Map();
-
-        buckets.forEach(bucket => {
-          try {
-            const raw = localStorage.getItem(getBucketStorageKey(bucket));
-            if (!raw) return;
-            const list = JSON.parse(raw);
-            if (!Array.isArray(list)) return;
-            list.forEach(item => {
-              if (!item || !item.id) return;
-              map.set(item.id, {
-                ...item,
-                serviceType: normalizeServiceType(item.serviceType),
-                _bucket: bucket
-              });
-            });
-          } catch (e) {}
-        });
-
-        if (map.size === 0) {
-          [CFG.STORAGE_KEY, CFG.LEGACY_STORAGE_KEY].filter(Boolean).forEach(k => {
-            try {
-              const raw = localStorage.getItem(k);
-              if (!raw) return;
-              const list = JSON.parse(raw);
-              if (!Array.isArray(list)) return;
-              list.forEach(item => {
-                if (!item || !item.id || map.has(item.id)) return;
-                const normType = normalizeServiceType(item.serviceType);
-                const resolved = CFG.resolveService(normType);
-                const b = (resolved && resolved.major && resolved.major.id) || "sonota";
-                map.set(item.id, { ...item, serviceType: normType, _bucket: b });
-              });
-            } catch (e) {}
-          });
-        }
-
-        allMergedFacilities = Array.from(map.values());
-        if (allMergedFacilities.length > 0) {
-          isGlobalDataReady = true;
-          updateGlobalDbBadge(false);
-        }
-      }
-
-      async function fetchAllBucketsForGlobalSearch() {
-        if (!CFG.GAS_API_URL) {
-          updateGlobalDbBadge(false);
-          return;
-        }
-        updateGlobalDbBadge(true);
-        const buckets = getAllBucketIds();
-
-        try {
-          const responses = await Promise.all(
-            buckets.map(bucket =>
-              fetch(`${CFG.GAS_API_URL}?bucket=${encodeURIComponent(bucket)}&t=${Date.now()}`, { cache: "no-store" })
-                .then(r => r.json())
-                .then(data => ({ bucket, data }))
-                .catch(() => ({ bucket, data: null }))
-            )
-          );
-
-          const map = new Map();
-          responses.forEach(({ bucket, data }) => {
-            if (data && (data.status === "ok" || data.status === "success") && Array.isArray(data.facilities)) {
-              try {
-                localStorage.setItem(getBucketStorageKey(bucket), JSON.stringify(data.facilities));
-              } catch (e) {}
-              data.facilities.forEach(item => {
-                if (!item || !item.id) return;
-                map.set(item.id, {
-                  ...item,
-                  serviceType: normalizeServiceType(item.serviceType),
-                  _bucket: bucket
-                });
-              });
-            }
-          });
-
-          if (map.size > 0 || responses.some(r => r.data && (r.data.status === "ok" || r.data.status === "success"))) {
-            allMergedFacilities = Array.from(map.values());
-            isGlobalDataReady = true;
-          }
-        } catch (e) {
-          console.error("横断検索データ取得エラー:", e);
-        } finally {
-          updateGlobalDbBadge(false);
-          runGlobalSearch();
-        }
-      }
-
-      function runGlobalSearch() {
-        const input = document.getElementById("globalSearchInput");
-        const clearBtn = document.getElementById("globalSearchClearBtn");
-        const majorSel = document.getElementById("globalSearchMajorSelect");
-        const areaSel = document.getElementById("globalSearchAreaSelect");
-        const wrapper = document.getElementById("globalSearchResultWrapper");
-        const listEl = document.getElementById("globalSearchResultList");
-        const hitEl = document.getElementById("globalSearchHitCount");
-        const noteEl = document.getElementById("globalSearchLimitNote");
-
-        const kw = (input ? input.value : "").trim().toLowerCase();
-        const selectedMajor = majorSel ? majorSel.value : "all";
-        const selectedArea = areaSel ? areaSel.value : "all";
-
-        if (clearBtn) clearBtn.classList.toggle("hidden", kw.length === 0);
-
-        const hasActiveCondition = Boolean(kw) || selectedMajor !== "all" || selectedArea !== "all" || globalFavOnly;
-        if (!hasActiveCondition) {
-          wrapper.classList.add("hidden");
-          listEl.innerHTML = "";
-          return;
-        }
-
-        const tokens = kw ? kw.split(/\s+/) : [];
-        const matched = allMergedFacilities.filter(item => {
-          if (globalFavOnly && !item.favorite) return false;
-
-          const resolved = CFG.resolveService(item.serviceType);
-          const majorId = (resolved && resolved.major && resolved.major.id) || item._bucket || "sonota";
-          if (selectedMajor !== "all" && majorId !== selectedMajor) return false;
-
-          const normArea = typeof CFG.normalizeAreaName === "function" ? CFG.normalizeAreaName(item.area) : (item.area || "");
-          if (selectedArea !== "all" && normArea !== selectedArea) return false;
-
-          if (tokens.length > 0) {
-            const blob = [
-              resolved && resolved.sub ? resolved.sub.name : "",
-              resolved && resolved.major ? resolved.major.title : "",
-              item.name,
-              item.corp,
-              item.code,
-              item.phone,
-              item.phone2,
-              item.fax,
-              item.contact,
-              item.address,
-              normArea,
-              item.areaText,
-              item.homepage,
-              item.hours,
-              item.holidays,
-              item.memo,
-              JSON.stringify(item.customData || {})
-            ].join(" ").toLowerCase();
-
-            if (!tokens.every(t => blob.includes(t))) return false;
-          }
-          return true;
-        });
-
-        matched.sort((a, b) => {
-          if (Boolean(a.favorite) !== Boolean(b.favorite)) return b.favorite ? 1 : -1;
-          return (a.name || "").localeCompare(b.name || "", "ja");
-        });
-
-        const MAX_SHOW = 60;
-        const sliced = matched.slice(0, MAX_SHOW);
-        hitEl.textContent = matched.length;
-        noteEl.textContent = matched.length > MAX_SHOW ? `（上位 ${MAX_SHOW} 件を表示中・キーワード追加でさらに絞り込めます）` : "";
-        wrapper.classList.remove("hidden");
-
-        if (sliced.length === 0) {
-          listEl.innerHTML = `
-            <div class="col-span-full py-8 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
-              ${isGlobalDataReady ? "一致する事業所が見つかりませんでした。別のキーワードや条件でお試しください。" : "データを同期中です。少々お待ちください..."}
-            </div>
-          `;
-          return;
-        }
-
-        listEl.innerHTML = sliced.map(item => {
-          const resolved = CFG.resolveService(item.serviceType);
-          const sub = resolved.sub;
-          const major = resolved.major;
-          const normArea = typeof CFG.normalizeAreaName === "function" ? CFG.normalizeAreaName(item.area) : (item.area || "");
-          const detailHref = `${sub.page}#detail=${encodeURIComponent(item.id)}`;
-          const telHref = item.phone ? `tel:${String(item.phone).replace(/[^0-9+*#]/g, "")}` : "";
-          const mapHref = item.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address + " " + (item.name || ""))}` : "";
-
-          return `
-            <div onclick="location.href='${escapeHtml(detailHref)}'" role="button" tabindex="0"
-              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();location.href='${escapeHtml(detailHref)}';}"
-              class="p-3.5 rounded-xl border border-slate-200 hover:border-teal-500 bg-slate-50/50 hover:bg-white shadow-sm transition cursor-pointer flex flex-col justify-between gap-2.5 group min-w-0">
-              <div class="min-w-0">
-                <div class="flex items-start justify-between gap-1.5 mb-1.5">
-                  <div class="flex flex-wrap items-center gap-1 min-w-0">
-                    <span class="px-2 py-0.5 rounded text-[11px] font-bold border ${sub.badge}">${escapeHtml(sub.name)}</span>
-                    ${normArea ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-white border border-slate-200 text-slate-600">包括: ${escapeHtml(normArea)}</span>` : ""}
-                  </div>
-                  ${item.favorite ? `<i class="fa-solid fa-star text-amber-400 text-xs shrink-0 mt-0.5"></i>` : ""}
-                </div>
-
-                <h3 class="font-bold text-sm text-slate-900 group-hover:text-teal-700 transition leading-snug break-words">
-                  ${escapeHtml(item.name)}
-                </h3>
-                ${item.corp ? `<div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(item.corp)}</div>` : ""}
-
-                <div class="mt-2 space-y-1 text-xs text-slate-600">
-                  ${item.address ? `
-                    <div class="flex items-center justify-between gap-1 min-w-0">
-                      <span class="truncate"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.address)}</span>
-                      ${mapHref ? `<a href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[11px] text-sky-700 hover:underline font-bold shrink-0">地図</a>` : ""}
-                    </div>
-                  ` : ""}
-                  ${item.phone ? `
-                    <div>
-                      <a href="${escapeHtml(telHref)}" onclick="event.stopPropagation()" class="font-mono font-bold text-teal-700 hover:underline inline-flex items-center gap-1">
-                        <i class="fa-solid fa-phone text-[10px]"></i><span>${escapeHtml(item.phone)}</span>
-                      </a>
-                    </div>
-                  ` : ""}
-                </div>
-
-                ${item.memo ? `<div class="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-slate-700 break-words">${escapeHtml(item.memo)}</div>` : ""}
-              </div>
-
-              <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px]">
-                <span class="text-slate-400 truncate">${escapeHtml(major.title)}</span>
-                <span class="font-bold text-teal-700 group-hover:underline inline-flex items-center gap-1 shrink-0">
-                  <span>詳細を開く</span><i class="fa-solid fa-chevron-right text-[9px]"></i>
-                </span>
-              </div>
-            </div>
-          `;
-        }).join("");
-      }
-
-      function renderTopPage() {
-        const quickEl = document.getElementById("majorQuickLinks");
-        quickEl.innerHTML = CFG.MAJOR_CATEGORIES.map(m => {
-          const bCount = bucketCounts[m.id];
-          return `
-            <a href="#sec_${escapeHtml(m.id)}"
-              class="p-3 rounded-xl border ${m.colorBorder} ${m.colorBg} hover:opacity-90 transition flex flex-col justify-between gap-1.5">
-              <div class="flex items-center justify-between">
-                <span class="w-8 h-8 rounded-lg ${m.badgeBg} text-white flex items-center justify-center text-sm">
-                  <i class="fa-solid ${m.icon}"></i>
-                </span>
-                <span class="text-xs font-mono font-bold ${m.colorText}">
-                  ${typeof bCount === "number" ? `${bCount}件` : "-"}
-                </span>
-              </div>
-              <div class="font-bold text-xs sm:text-sm text-slate-900">${escapeHtml(m.title)}</div>
-            </a>
-          `;
-        }).join("");
-
-        const root = document.getElementById("categoriesRoot");
-        root.innerHTML = CFG.MAJOR_CATEGORIES.map(major => {
-          const bCount = bucketCounts[major.id];
-          return `
-            <section id="sec_${escapeHtml(major.id)}" class="scroll-mt-20 space-y-3.5">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 ${major.colorBorder} pb-2">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl ${major.badgeBg} text-white flex items-center justify-center shadow-sm">
-                    <i class="fa-solid ${major.icon}"></i>
-                  </div>
-                  <div>
-                    <h2 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(major.title)}</h2>
-                    <p class="text-xs text-slate-500">${escapeHtml(major.subtitle)}</p>
-                  </div>
-                </div>
-                <div class="flex items-center gap-2">
-                  <span class="px-2.5 py-1 rounded-lg ${major.colorBg} ${major.colorText} text-xs font-bold font-mono">
-                    カテゴリ計: ${typeof bCount === "number" ? `${bCount} 件` : "読込中..."}
-                  </span>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                ${major.services.map(sub => {
-                  const cnt = typeCounts[sub.id];
-                  return `
-                    <a href="${escapeHtml(sub.page)}"
-                      class="group bg-white rounded-2xl border border-slate-200 hover:border-teal-500 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col justify-between">
-                      <div>
-                        <div class="h-1.5 w-full ${sub.bar}"></div>
-                        <div class="p-4 space-y-2">
-                          <div class="flex items-start justify-between gap-2">
-                            <div class="w-10 h-10 rounded-xl ${major.colorBg} ${major.colorText} flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition">
-                              <i class="fa-solid ${sub.icon}"></i>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-mono font-bold">
-                              ${typeof cnt === "number" ? `${cnt} 件` : "-"}
-                            </span>
-                          </div>
-                          <h3 class="font-bold text-base text-slate-900 group-hover:text-teal-700 transition">${escapeHtml(sub.name)}</h3>
-                          <p class="text-xs text-slate-500 leading-relaxed">${escapeHtml(sub.desc)}</p>
-                        </div>
-                      </div>
-                      <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs font-bold ${major.colorText}">
-                        <span>一覧・絞り込みを開く</span>
-                        <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
-                      </div>
-                    </a>
-                  `;
-                }).join("")}
-              </div>
-            </section>
-          `;
-        }).join("");
-
-        const total = Object.values(bucketCounts).reduce((sum, n) => sum + (typeof n === "number" ? n : 0), 0);
-        document.getElementById("grandTotalCount").textContent = Object.keys(bucketCounts).length ? total : "-";
-      }
-
-      async function fetchSummary(manual = false) {
-        const icon = document.getElementById("summarySyncIcon");
-        if (icon) icon.classList.add("fa-spin");
-        try {
-          const res = await fetch(`${CFG.GAS_API_URL}?action=summary&t=${Date.now()}`, { cache: "no-store" });
-          const data = await res.json();
-          if (data.status === "ok") {
-            bucketCounts = data.bucketCounts || {};
-            typeCounts = data.typeCounts || {};
-            renderTopPage();
-            if (manual) showToast("最新の登録件数・検索データを取得しました");
-          }
-        } catch (e) {
-          console.error(e);
-          if (manual) showToast("件数の取得に失敗しました");
-        } finally {
-          if (icon) icon.classList.remove("fa-spin");
-        }
-      }
-
-      async function migrateLegacyDb() {
-        if (!confirm("旧「DB」シートに残っている全データを、居宅・施設・医療機関・その他支援・福祉用具・事例集の各専用シートへ自動振り分けしますか？")) return;
-        try {
-          showToast("旧DBデータの振り分けを実行中です...");
-          const res = await fetch(CFG.GAS_API_URL, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ action: "migrateLegacyDb" })
-          });
-          const data = await res.json();
-          if (data.status === "ok") {
-            showToast(`振り分け完了（計 ${data.migrated || 0} 件を各大分類シートへ保存しました）`);
-            await Promise.all([fetchSummary(false), fetchAllBucketsForGlobalSearch()]);
-          } else {
-            showToast("振り分けエラー: " + (data.message || ""));
-          }
-        } catch (e) {
-          console.error(e);
-          showToast("通信エラーが発生しました");
-        }
-      }
-
-      document.addEventListener("DOMContentLoaded", () => {
-        initGlobalSearchControls();
-        loadAllBucketsFromLocalCache();
-        renderTopPage();
-
-        fetchSummary(false);
-        fetchAllBucketsForGlobalSearch();
-
-        const searchInput = document.getElementById("globalSearchInput");
-        const clearBtn = document.getElementById("globalSearchClearBtn");
-        const majorSel = document.getElementById("globalSearchMajorSelect");
-        const areaSel = document.getElementById("globalSearchAreaSelect");
-        const favBtn = document.getElementById("globalSearchFavBtn");
-        const favIcon = document.getElementById("globalSearchFavIcon");
-        const resetBtn = document.getElementById("globalSearchResetBtn");
-
-        searchInput.addEventListener("input", runGlobalSearch);
-        clearBtn.addEventListener("click", () => {
-          searchInput.value = "";
-          runGlobalSearch();
-          searchInput.focus();
-        });
-        majorSel.addEventListener("change", runGlobalSearch);
-        areaSel.addEventListener("change", runGlobalSearch);
-
-        favBtn.addEventListener("click", () => {
-          globalFavOnly = !globalFavOnly;
-          favBtn.classList.toggle("bg-amber-50", globalFavOnly);
-          favBtn.classList.toggle("border-amber-300", globalFavOnly);
-          favBtn.classList.toggle("text-amber-800", globalFavOnly);
-          favIcon.className = globalFavOnly ? "fa-solid fa-star text-amber-500" : "fa-regular fa-star text-amber-500";
-          runGlobalSearch();
-        });
-
-        resetBtn.addEventListener("click", () => {
-          searchInput.value = "";
-          majorSel.value = "all";
-          areaSel.value = "all";
-          globalFavOnly = false;
-          favBtn.classList.remove("bg-amber-50", "border-amber-300", "text-amber-800");
-          favIcon.className = "fa-regular fa-star text-amber-500";
-          runGlobalSearch();
-        });
-
-        document.getElementById("refreshSummaryBtn").onclick = () => {
-          fetchSummary(true);
-          fetchAllBucketsForGlobalSearch();
-        };
-        document.getElementById("migrateLegacyBtn").onclick = migrateLegacyDb;
-      });
     })();
   </script>
 </body>
