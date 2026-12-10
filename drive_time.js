@@ -1,6 +1,6 @@
 // =========================================================================
 // ケアナビ Pro 自動車移動時間計算・距離絞り込みウィジェット (drive_time.js)
-// ※ GAS ?action=calcDriveTime 完全連携 ＋ localStorage キャッシュ ＋ 15分/30分絞り込み
+// ※ 絞り込みパネル内配置対応・GAS ?action=calcDriveTime 連携・15分/30分絞り込み
 // =========================================================================
 (function () {
   const ORIGIN_STORAGE_KEY = "carenavi_drive_origin_v1";
@@ -35,42 +35,43 @@
     const savedOrigin = localStorage.getItem(ORIGIN_STORAGE_KEY) || "";
 
     mount.innerHTML = `
-      <div class="bg-white rounded-xl border border-indigo-200/90 p-3.5 mb-4 shadow-2xs space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-indigo-950">
+      <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-1">
+          <label class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
             <i class="fa-solid fa-car-side text-indigo-600"></i>
-            <span>利用者宅からの自動車移動時間（Google Maps連携）</span>
-          </div>
-          <span id="driveCalcStatus" class="text-[11px] font-medium text-slate-500"></span>
+            <span>車での移動時間（利用者宅から）</span>
+          </label>
+          <span id="driveCalcStatus" class="text-[10px] font-bold text-indigo-700"></span>
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-2">
+        <div class="space-y-1.5">
           <input type="text" id="driveOriginInput" value="${escapeHtml(savedOrigin)}"
-            placeholder="利用者宅の住所を入力（例：長崎市茂里町1-1）"
-            class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs sm:text-sm focus:bg-white focus:border-indigo-500 outline-none" />
-          <div class="flex items-center gap-1.5 shrink-0">
+            placeholder="利用者宅の住所（例：長崎市茂里町1-1）"
+            class="w-full px-2.5 py-2 bg-white border border-indigo-200 rounded-lg text-xs focus:border-indigo-500 outline-none" />
+          <div class="flex items-center gap-1.5">
             <button type="button" id="calcDriveTimeBtn"
-              class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5">
-              <i class="fa-solid fa-route"></i><span>一括計算</span>
+              class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1">
+              <i class="fa-solid fa-route"></i><span>移動時間を計算</span>
             </button>
             <button type="button" id="clearDriveTimeBtn"
-              class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium">
+              class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium">
               クリア
             </button>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 pt-0.5">
-          <span class="text-[11px] font-bold text-slate-600">移動時間フィルタ:</span>
-          <button type="button" data-max-min="15"
-            class="drive-min-chip px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-indigo-50 text-xs font-bold text-slate-700">
-            車15分以内のみ
-          </button>
-          <button type="button" data-max-min="30"
-            class="drive-min-chip px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-indigo-50 text-xs font-bold text-slate-700">
-            車30分以内のみ
-          </button>
-          <span class="text-[11px] text-slate-400">※計算後に並び替え「移動時間が短い順」も使えます</span>
+        <div class="space-y-1.5 pt-0.5 border-t border-indigo-200/70">
+          <div class="text-[11px] font-bold text-slate-700">移動時間で絞り込み:</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-max-min="15"
+              class="drive-min-chip px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-100 text-xs font-bold text-slate-700">
+              車15分以内
+            </button>
+            <button type="button" data-max-min="30"
+              class="drive-min-chip px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-indigo-100 text-xs font-bold text-slate-700">
+              車30分以内
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -90,9 +91,8 @@
       activeMaxMinutes = null;
       document.querySelectorAll(".drive-min-chip").forEach(b => {
         b.classList.remove("bg-indigo-600", "text-white", "border-indigo-600");
-        b.classList.add("bg-slate-50", "text-slate-700", "border-slate-200");
+        b.classList.add("bg-white", "text-slate-700", "border-slate-200");
       });
-      // 各施設IDのキャッシュ表示をリセット
       const list = typeof window.getCategoryFacilities === "function" ? window.getCategoryFacilities() : [];
       list.forEach(item => { delete window.__driveCache[item.id]; });
       document.getElementById("driveCalcStatus").textContent = "";
@@ -108,7 +108,7 @@
           b.classList.toggle("bg-indigo-600", isSelected);
           b.classList.toggle("text-white", isSelected);
           b.classList.toggle("border-indigo-600", isSelected);
-          b.classList.toggle("bg-slate-50", !isSelected);
+          b.classList.toggle("bg-white", !isSelected);
           b.classList.toggle("text-slate-700", !isSelected);
           b.classList.toggle("border-slate-200", !isSelected);
         });
@@ -116,7 +116,15 @@
       };
     });
 
-    // 元の getFilteredTargetFacilities をラップして15分/30分絞り込みを統合
+    // リセットボタン押下時にも移動時間フィルタを解除できるようフックを公開
+    window.__resetDriveFilterState = function () {
+      activeMaxMinutes = null;
+      document.querySelectorAll(".drive-min-chip").forEach(b => {
+        b.classList.remove("bg-indigo-600", "text-white", "border-indigo-600");
+        b.classList.add("bg-white", "text-slate-700", "border-slate-200");
+      });
+    };
+
     if (typeof window.getFilteredTargetFacilities === "function" && !window.__driveFilterWrapped) {
       const origFn = window.getFilteredTargetFacilities;
       window.getFilteredTargetFacilities = function () {
@@ -130,7 +138,6 @@
       window.__driveFilterWrapped = true;
     }
 
-    // 保存済み出発地があれば既存キャッシュから即座に復元
     if (savedOrigin) {
       restoreCachedTimesForOrigin(savedOrigin);
     }
@@ -153,7 +160,7 @@
 
     if (restored > 0) {
       const statusEl = document.getElementById("driveCalcStatus");
-      if (statusEl) statusEl.textContent = `キャッシュ済: ${restored}件`;
+      if (statusEl) statusEl.textContent = `計算済 ${restored}件`;
       if (typeof window.applyFilters === "function") window.applyFilters();
     }
   }
@@ -164,11 +171,11 @@
     const statusEl = document.getElementById("driveCalcStatus");
 
     if (!origin) {
-      if (statusEl) statusEl.textContent = "出発地（住所）を入力してください";
+      if (statusEl) statusEl.textContent = "住所を入力してください";
       return;
     }
     if (!CFG.GAS_API_URL) {
-      if (statusEl) statusEl.textContent = "config.js の GAS_API_URL が未設定です";
+      if (statusEl) statusEl.textContent = "API未設定";
       return;
     }
 
@@ -180,14 +187,12 @@
 
     const validTargets = targets.filter(item => item && String(item.address || "").trim());
     if (validTargets.length === 0) {
-      if (statusEl) statusEl.textContent = "住所が登録されている対象事業所がありません";
+      if (statusEl) statusEl.textContent = "対象住所なし";
       return;
     }
 
     let done = 0;
     const total = validTargets.length;
-
-    // 4件ずつ並列でGASの calcDriveTime を呼び出し
     const CONCURRENCY = 4;
     let cursor = 0;
 
@@ -201,7 +206,7 @@
         if (window.__driveCache[ck]) {
           window.__driveCache[item.id] = window.__driveCache[ck];
           done++;
-          if (statusEl) statusEl.textContent = `計算中... (${done} / ${total}件)`;
+          if (statusEl) statusEl.textContent = `${done}/${total}件`;
           continue;
         }
 
@@ -223,7 +228,7 @@
           console.warn("移動時間計算エラー:", dest, err);
         } finally {
           done++;
-          if (statusEl) statusEl.textContent = `計算中... (${done} / ${total}件)`;
+          if (statusEl) statusEl.textContent = `${done}/${total}件`;
         }
       }
     }
@@ -235,7 +240,7 @@
     await Promise.all(workers);
 
     saveDriveCache();
-    if (statusEl) statusEl.textContent = `計算完了（${done}件）`;
+    if (statusEl) statusEl.textContent = `完了(${done}件)`;
 
     const sortEl = document.getElementById("sortSelect");
     if (sortEl && sortEl.value === "updated") {
