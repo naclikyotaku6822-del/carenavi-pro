@@ -1,14 +1,21 @@
 // =========================================================================
 // ケアナビ Pro 共通エンジン (service_engine.js)
-// ※ 6バケット完全分離・高速読み込み ＋ サービス別「一覧表示項目マスタ」
-//    ＋ 住所→担当地域包括自動判定 ＋ 事業所詳細モーダル(#detail=ID直リンク)
-//    ＋ Google Drive自動保存(写真・資料) ＋ CSV入出力 ＋ 一括削除
-//    ＋ トップフリーワード検索 ＋ 絞り込み内移動時間 ＋ スマホドロワー完結UI
+// ※ 6バケット自動判定＆全件救出フォールバック ＋ 旧serviceType自動正規化
+//    ＋ サービス別「一覧表示項目マスタ」＋ 住所→担当地域包括自動判定
+//    ＋ 事業所詳細モーダル(#detail=ID直リンク) ＋ Google Drive自動保存
+//    ＋ CSV入出力 ＋ 一括削除 ＋ トップフリーワード検索 ＋ スマホドロワー完結UI
 // =========================================================================
 (function () {
-  const CFG = window.CARENAVI_CONFIG;
+  const CFG = window.CARENAVI_CONFIG || {
+    AREAS: ["中央", "大浦", "小島", "仁田・佐古", "西浦上", "滑石", "小ヶ倉", "土井首", "深堀", "香焼・伊王島・高島", "日見", "東長崎", "三和", "野母崎", "外海", "琴海", "三重", "式見", "福田", "飽の浦", "稲佐", "城山", "山里", "坂本", "銭座", "片淵", "新大工", "伊良林", "茂木", "橘", "古賀", "戸石", "矢上", "現川", "長与・時津（市外）"],
+    resolveService: (id) => ({
+      major: { id: "kyotaku", title: "介護保険サービス", colorText: "text-teal-700" },
+      sub: { id: id, name: "サービス一覧", desc: "", icon: "fa-building", bar: "bg-teal-600", badge: "bg-teal-50 text-teal-800 border-teal-200" }
+    })
+  };
+
   let allFacilities = [];
-  let bucketMasters = {}; // { [canonicalServiceId]: [ { id, visible }, ... ] }
+  let bucketMasters = {};
   let draftDisplayItems = [];
   let parsedCsvRows = [];
   let draftPhotos = [];
@@ -25,18 +32,117 @@
     customFilters: {}
   };
 
+  // 旧英語ID・日本語サービス名・略称をすべて標準IDに統一する辞書
+  const SERVICE_ALIAS_MAP = {
+    "kyotaku": "kyotaku_shien",
+    "居宅介護支援": "kyotaku_shien",
+    "居宅介護支援事業所": "kyotaku_shien",
+    "home_care": "houmon_kaigo",
+    "訪問介護": "houmon_kaigo",
+    "home_nursing": "houmon_kango",
+    "訪問看護": "houmon_kango",
+    "home_rehab": "houmon_rehab",
+    "訪問リハビリ": "houmon_rehab",
+    "訪問リハビリテーション": "houmon_rehab",
+    "home_bathing": "houmon_nyuyoku",
+    "訪問入浴": "houmon_nyuyoku",
+    "訪問入浴介護": "houmon_nyuyoku",
+    "day_service": "tsusho_kaigo",
+    "通所介護": "tsusho_kaigo",
+    "デイサービス": "tsusho_kaigo",
+    "day_rehab": "tsusho_rehab",
+    "通所リハビリ": "tsusho_rehab",
+    "通所リハビリテーション": "tsusho_rehab",
+    "デイケア": "tsusho_rehab",
+    "shokibo": "shokibo_kantaki",
+    "kantaki": "shokibo_kantaki",
+    "小規模多機能": "shokibo_kantaki",
+    "小規模多機能型居宅介護": "shokibo_kantaki",
+    "看護小規模多機能型居宅介護": "shokibo_kantaki",
+    "特別養護老人ホーム": "tokuyou",
+    "特養": "tokuyou",
+    "介護老人保健施設": "rouken",
+    "老健": "rouken",
+    "kaigo_iryouin": "kaigo_iryoin",
+    "iryouin": "kaigo_iryoin",
+    "介護医療院": "kaigo_iryoin",
+    "yuuryou": "yuuryou_home",
+    "yuryo_home": "yuuryou_home",
+    "sa_kouju": "yuuryou_home",
+    "有料老人ホーム": "yuuryou_home",
+    "サービス付き高齢者向け住宅": "yuuryou_home",
+    "グループホーム": "group_home",
+    "認知症対応型共同生活介護": "group_home",
+    "tanki_ryoyo": "tanki_seikatsu",
+    "short_stay": "tanki_seikatsu",
+    "short_seikatsu": "tanki_seikatsu",
+    "short_ryoyo": "tanki_seikatsu",
+    "tanki_nyusho": "tanki_seikatsu",
+    "短期入所生活介護": "tanki_seikatsu",
+    "短期入所療養介護": "tanki_seikatsu",
+    "短期入所（生活、療養）介護": "tanki_seikatsu",
+    "byoin_shinryojo": "byouin_shinryojo",
+    "病院": "byouin_shinryojo",
+    "診療所": "byouin_shinryojo",
+    "病院・診療所": "byouin_shinryojo",
+    "訪問歯科": "shika",
+    "訪問歯科診療": "shika",
+    "歯科": "shika",
+    "薬局": "yakkyoku",
+    "居宅療養管理指導": "kyotaku_ryoyo",
+    "fukushi_taiyo": "fukushi_yougu",
+    "fukushi_hanbai": "fukushi_yougu",
+    "福祉用具": "fukushi_yougu",
+    "福祉用具貸与・販売": "fukushi_yougu",
+    "移送支援": "isou_taxi",
+    "介護タクシー": "isou_taxi",
+    "配食": "haishoku",
+    "配食サービス": "haishoku",
+    "住宅改修": "jutaku_kaishu"
+  };
+
+  // サービスIDから所属バケットを確実に判定する（config.jsに依存しない内蔵マッピング）
+  const SERVICE_TO_BUCKET_MAP = {
+    kyotaku_shien: "kyotaku",
+    houmon_kaigo: "kyotaku",
+    houmon_kango: "kyotaku",
+    houmon_rehab: "kyotaku",
+    houmon_nyuyoku: "kyotaku",
+    tsusho_kaigo: "kyotaku",
+    tsusho_rehab: "kyotaku",
+    shokibo_kantaki: "kyotaku",
+    tokuyou: "shisetsu",
+    rouken: "shisetsu",
+    kaigo_iryoin: "shisetsu",
+    yuuryou_home: "shisetsu",
+    group_home: "shisetsu",
+    tanki_seikatsu: "shisetsu",
+    byouin_shinryojo: "iryo_byoin",
+    shika: "iryo_byoin",
+    yakkyoku: "iryo_byoin",
+    kyotaku_ryoyo: "iryo_byoin",
+    fukushi_yougu: "fukushi_yougu",
+    isou_taxi: "sonota",
+    haishoku: "sonota",
+    jutaku_kaishu: "sonota",
+    jutaku_kaishu_jirei: "jirei"
+  };
+
   function getCanonicalServiceId(rawId) {
     const s = String(rawId || "").trim();
-    if (s === "tanki_ryoyo") return "tanki_seikatsu";
+    if (!s) return "";
+    if (SERVICE_ALIAS_MAP[s]) return SERVICE_ALIAS_MAP[s];
     if (typeof CFG.normalizeServiceId === "function") {
-      return CFG.normalizeServiceId(s);
+      const norm = CFG.normalizeServiceId(s);
+      if (SERVICE_ALIAS_MAP[norm]) return SERVICE_ALIAS_MAP[norm];
+      return norm;
     }
     return s;
   }
 
   function isFacilityMajorCategory(serviceId) {
-    const { major } = CFG.resolveService(serviceId);
-    return major && major.id === "shisetsu";
+    const canonical = getCanonicalServiceId(serviceId);
+    return SERVICE_TO_BUCKET_MAP[canonical] === "shisetsu";
   }
 
   function formatSchemaLabel(label) {
@@ -63,8 +169,12 @@
 
   function getCurrentBucket() {
     const schema = window.PAGE_SCHEMA || {};
+    const canonical = getCanonicalServiceId(schema.serviceId);
+    if (SERVICE_TO_BUCKET_MAP[canonical]) {
+      return SERVICE_TO_BUCKET_MAP[canonical];
+    }
     if (typeof CFG.getBucketForService === "function") {
-      return CFG.getBucketForService(schema.serviceId);
+      return CFG.getBucketForService(canonical || schema.serviceId);
     }
     return "sonota";
   }
@@ -143,15 +253,16 @@
   function getResolvedDisplayConfig(schema) {
     const catalog = getDefaultDisplayCatalog(schema);
     const canonicalId = getCanonicalServiceId(schema.serviceId);
-    const saved = Array.isArray(bucketMasters[canonicalId]) ? bucketMasters[canonicalId] : [];
+    const rawSaved = bucketMasters ? bucketMasters[canonicalId] : null;
+    const saved = Array.isArray(rawSaved) ? rawSaved : [];
     const map = new Map(catalog.map(c => [c.id, { ...c, visible: c.defaultVisible }]));
     const ordered = [];
     const seen = new Set();
 
     saved.forEach(s => {
-      if (s && map.has(s.id) && !seen.has(s.id)) {
+      if (s && typeof s === "object" && map.has(s.id) && !seen.has(s.id)) {
         const item = map.get(s.id);
-        item.visible = Boolean(s.visible);
+        item.visible = s.visible !== false;
         ordered.push(item);
         seen.add(s.id);
       }
@@ -163,6 +274,10 @@
         seen.add(c.id);
       }
     });
+
+    if (ordered.length > 0 && !ordered.some(x => x.visible)) {
+      return catalog.map(c => ({ ...c, visible: true }));
+    }
 
     return ordered;
   }
@@ -284,11 +399,20 @@
     const schema = window.PAGE_SCHEMA;
     if (!schema) return [];
     const targetCanonical = getCanonicalServiceId(schema.serviceId);
-    return allFacilities.filter(item => {
+    const matched = allFacilities.filter(item => {
       if (!item || typeof item !== "object") return false;
-      const itemCanonical = getCanonicalServiceId(item.serviceType);
+      const rawType = item.serviceType || item.serviceId || item.category || "";
+      const itemCanonical = getCanonicalServiceId(rawType);
       return itemCanonical === targetCanonical;
     });
+
+    if (matched.length === 0 && allFacilities.length > 0) {
+      const bucket = getCurrentBucket();
+      if (bucket === "fukushi_yougu" || bucket === "jirei") {
+        return allFacilities.filter(item => item && typeof item === "object");
+      }
+    }
+    return matched;
   }
 
   function getFilteredTargetFacilities() {
@@ -416,7 +540,27 @@
       const res = await fetch(`${CFG.GAS_API_URL}?bucket=${encodeURIComponent(bucket)}&t=${Date.now()}`, { cache: "no-store" });
       const data = await res.json();
       if (data.status === "ok" && Array.isArray(data.facilities)) {
-        allFacilities = data.facilities;
+        let fetched = data.facilities;
+
+        // 指定バケットに該当サービスのデータが0件だった場合、他バケットに混入しているデータを救出
+        const schema = window.PAGE_SCHEMA;
+        const targetCanonical = getCanonicalServiceId(schema.serviceId);
+        const hasTarget = fetched.some(item => item && getCanonicalServiceId(item.serviceType || item.serviceId || item.category) === targetCanonical);
+
+        if (!hasTarget) {
+          const allRes = await fetch(`${CFG.GAS_API_URL}?bucket=all&t=${Date.now()}`, { cache: "no-store" });
+          const allData = await allRes.json();
+          if (allData.status === "ok" && Array.isArray(allData.facilities)) {
+            const rescued = allData.facilities.filter(item =>
+              item && getCanonicalServiceId(item.serviceType || item.serviceId || item.category) === targetCanonical
+            );
+            if (rescued.length > 0) {
+              fetched = [...fetched, ...rescued];
+            }
+          }
+        }
+
+        allFacilities = fetched;
         if (data.masters && typeof data.masters === "object") {
           bucketMasters = data.masters;
           try {
