@@ -1,6 +1,7 @@
 // =========================================================================
 // ケアナビ Pro 共通設定ファイル (config.js) 完全版
-// ※ 実ファイル名一致（kaigo_iryoin.html / tanki_seikatsu.html / tanki_ryoyo.html / isou_taxi.html）
+// ※ 短期入所（生活、療養）介護統合（tanki_seikatsu.html）
+//    ＋ 実ファイル名一致（kaigo_iryoin.html / isou_taxi.html / jirei.html）
 //    ＋ 訪問看護・訪問リハ在宅系配置 ＋ 全サービスID正規化対応
 // =========================================================================
 window.CARENAVI_CONFIG = {
@@ -50,7 +51,7 @@ window.CARENAVI_CONFIG = {
     {
       id: "shisetsu",
       title: "施設・居住系・ショート",
-      subtitle: "特養・老健・介護医療院・有料・GH・短期入所（生活/療養）",
+      subtitle: "特養・老健・介護医療院・有料・GH・短期入所（生活、療養）",
       icon: "fa-building-user",
       colorBg: "bg-amber-50",
       colorBorder: "border-amber-200",
@@ -62,8 +63,7 @@ window.CARENAVI_CONFIG = {
         { id: "kaigo_iryoin", name: "介護医療院", desc: "長期療養と生活施設機能を併せ持つ施設", page: "kaigo_iryoin.html", icon: "fa-bed-pulse", bar: "bg-rose-600", badge: "bg-rose-50 text-rose-800 border-rose-200" },
         { id: "yuuryou_home", name: "有料老人ホーム・サ高住", desc: "介護付・住宅型有料老人ホーム・サ高住", page: "yuuryou_home.html", icon: "fa-hotel", bar: "bg-yellow-600", badge: "bg-yellow-50 text-yellow-800 border-yellow-200" },
         { id: "group_home", name: "グループホーム", desc: "認知症対応型共同生活介護", page: "group_home.html", icon: "fa-people-roof", bar: "bg-purple-600", badge: "bg-purple-50 text-purple-800 border-purple-200" },
-        { id: "tanki_seikatsu", name: "短期入所生活介護（ショート）", desc: "特養・単独型等の生活系ショートステイ", page: "tanki_seikatsu.html", icon: "fa-bed", bar: "bg-pink-600", badge: "bg-pink-50 text-pink-800 border-pink-200" },
-        { id: "tanki_ryoyo", name: "短期入所療養介護（医療ショート）", desc: "老健・病院・医療院の医療系ショートステイ", page: "tanki_ryoyo.html", icon: "fa-notes-medical", bar: "bg-fuchsia-600", badge: "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200" }
+        { id: "tanki_seikatsu", name: "短期入所（生活、療養）介護", desc: "短期入所生活介護・短期入所療養介護（ショートステイ）", page: "tanki_seikatsu.html", icon: "fa-bed", bar: "bg-pink-600", badge: "bg-pink-50 text-pink-800 border-pink-200" }
       ]
     },
     {
@@ -169,14 +169,16 @@ window.CARENAVI_CONFIG = {
       "サ高住": "yuuryou_home",
       "グループホーム": "group_home",
       short_seikatsu: "tanki_seikatsu",
+      short_ryoyo: "tanki_seikatsu",
       short_stay: "tanki_seikatsu",
       tanki_nyusho: "tanki_seikatsu",
-      "短期入所生活介護": "tanki_seikatsu",
+      tanki_ryoyo: "tanki_seikatsu",
       "短期入所": "tanki_seikatsu",
+      "短期入所生活介護": "tanki_seikatsu",
+      "短期入所療養介護": "tanki_seikatsu",
+      "短期入所（生活、療養）介護": "tanki_seikatsu",
       "ショートステイ": "tanki_seikatsu",
-      short_ryoyo: "tanki_ryoyo",
-      "短期入所療養介護": "tanki_ryoyo",
-      "医療ショート": "tanki_ryoyo",
+      "医療ショート": "tanki_seikatsu",
       byoin_shinryojo: "byouin_shinryojo",
       "病院": "byouin_shinryojo",
       "診療所": "byouin_shinryojo",
@@ -215,7 +217,6 @@ window.CARENAVI_CONFIG = {
 
     if (aliasMap[raw]) return aliasMap[raw];
     if (raw.includes("医療院")) return "kaigo_iryoin";
-    if (raw.includes("療養") && (raw.includes("短期") || raw.includes("ショート"))) return "tanki_ryoyo";
     if (raw.includes("短期入所") || raw.includes("ショート")) return "tanki_seikatsu";
     if (raw.includes("タクシー") || raw.includes("移送")) return "isou_taxi";
     if (raw.includes("事例") || raw.includes("住宅改修")) return "jutaku_kaishu_jirei";
