@@ -1,19 +1,46 @@
 // =========================================================================
 // ケアナビ Pro 共通エンジン (service_engine.js)
-// ※ 6バケット自動判定＆全件救出フォールバック ＋ 旧serviceType自動正規化
-//    ＋ 同系統サービス横断ナビゲーションバー
+// ※ config.js 完全同期版（11地域包括圏域・6バケット・pageリンク・ID正規化）
+//    ＋ 0件時 bucket=all 自動救出 ＋ 同系統サービス横断ナビゲーション
 //    ＋ サービス別「一覧表示項目マスタ」＋ 住所→担当地域包括自動判定
 //    ＋ 事業所詳細モーダル(#detail=ID直リンク) ＋ Google Drive自動保存
 //    ＋ CSV入出力 ＋ 一括削除 ＋ トップフリーワード検索 ＋ スマホドロワー完結UI
 // =========================================================================
 (function () {
+  const DEFAULT_AREAS = [
+    "中央",
+    "東長崎",
+    "小ヶ倉・土井首",
+    "深堀・香焼",
+    "野母崎・三和",
+    "滑石・横尾",
+    "西浦上・三川",
+    "北・三重",
+    "琴海・外海",
+    "高島・伊王島",
+    "他"
+  ];
+
   const CFG = window.CARENAVI_CONFIG || {
-    AREAS: ["中央", "大浦", "小島", "仁田・佐古", "西浦上", "滑石", "小ヶ倉", "土井首", "深堀", "香焼・伊王島・高島", "日見", "東長崎", "三和", "野母崎", "外海", "琴海", "三重", "式見", "福田", "飽の浦", "稲佐", "城山", "山里", "坂本", "銭座", "片淵", "新大工", "伊良林", "茂木", "橘", "古賀", "戸石", "矢上", "現川", "長与・時津（市外）"],
+    AREAS: DEFAULT_AREAS,
+    MAJOR_CATEGORIES: [],
+    normalizeServiceId: (id) => String(id || "").trim(),
+    getBucketByServiceId: () => "sonota",
+    getBucketStorageKey: (b) => `carenavi_facilities_v3_${b}`,
     resolveService: (id) => ({
-      major: { id: "kyotaku", title: "介護保険サービス", colorText: "text-teal-700" },
-      sub: { id: id, name: "サービス一覧", desc: "", icon: "fa-building", bar: "bg-teal-600", badge: "bg-teal-50 text-teal-800 border-teal-200" }
-    })
+      major: { id: "kyotaku", title: "在宅系サービス", colorText: "text-teal-700" },
+      sub: { id: id, name: "サービス一覧", desc: "", page: "index.html", icon: "fa-building", bar: "bg-teal-600", badge: "bg-teal-50 text-teal-800 border-teal-200" }
+    }),
+    normalizeAreaName: (a) => String(a || "").trim(),
+    detectHoukatsuByAddress: () => "中央"
   };
+
+  function getActiveAreas() {
+    if (Array.isArray(CFG.AREAS) && CFG.AREAS.length > 0) {
+      return CFG.AREAS;
+    }
+    return DEFAULT_AREAS;
+  }
 
   let allFacilities = [];
   let bucketMasters = {};
@@ -33,162 +60,35 @@
     customFilters: {}
   };
 
-  // 旧英語ID・日本語サービス名・略称をすべて標準IDに統一する辞書
-  const SERVICE_ALIAS_MAP = {
-    "kyotaku": "kyotaku_shien",
-    "居宅介護支援": "kyotaku_shien",
-    "居宅介護支援事業所": "kyotaku_shien",
-    "home_care": "houmon_kaigo",
-    "訪問介護": "houmon_kaigo",
-    "home_nursing": "houmon_kango",
-    "訪問看護": "houmon_kango",
-    "home_rehab": "houmon_rehab",
-    "訪問リハビリ": "houmon_rehab",
-    "訪問リハビリテーション": "houmon_rehab",
-    "home_bathing": "houmon_nyuyoku",
-    "訪問入浴": "houmon_nyuyoku",
-    "訪問入浴介護": "houmon_nyuyoku",
-    "day_service": "tsusho_kaigo",
-    "通所介護": "tsusho_kaigo",
-    "デイサービス": "tsusho_kaigo",
-    "day_rehab": "tsusho_rehab",
-    "通所リハビリ": "tsusho_rehab",
-    "通所リハビリテーション": "tsusho_rehab",
-    "デイケア": "tsusho_rehab",
-    "shokibo": "shokibo_kantaki",
-    "kantaki": "shokibo_kantaki",
-    "小規模多機能": "shokibo_kantaki",
-    "小規模多機能型居宅介護": "shokibo_kantaki",
-    "看護小規模多機能型居宅介護": "shokibo_kantaki",
-    "特別養護老人ホーム": "tokuyou",
-    "特養": "tokuyou",
-    "介護老人保健施設": "rouken",
-    "老健": "rouken",
-    "kaigo_iryouin": "kaigo_iryoin",
-    "iryouin": "kaigo_iryoin",
-    "介護医療院": "kaigo_iryoin",
-    "yuuryou": "yuuryou_home",
-    "yuryo_home": "yuuryou_home",
-    "sa_kouju": "yuuryou_home",
-    "有料老人ホーム": "yuuryou_home",
-    "サービス付き高齢者向け住宅": "yuuryou_home",
-    "グループホーム": "group_home",
-    "認知症対応型共同生活介護": "group_home",
-    "tanki_ryoyo": "tanki_seikatsu",
-    "short_stay": "tanki_seikatsu",
-    "short_seikatsu": "tanki_seikatsu",
-    "short_ryoyo": "tanki_seikatsu",
-    "tanki_nyusho": "tanki_seikatsu",
-    "短期入所生活介護": "tanki_seikatsu",
-    "短期入所療養介護": "tanki_seikatsu",
-    "短期入所（生活、療養）介護": "tanki_seikatsu",
-    "byoin_shinryojo": "byouin_shinryojo",
-    "病院": "byouin_shinryojo",
-    "診療所": "byouin_shinryojo",
-    "病院・診療所": "byouin_shinryojo",
-    "訪問歯科": "shika",
-    "訪問歯科診療": "shika",
-    "歯科": "shika",
-    "薬局": "yakkyoku",
-    "居宅療養管理指導": "kyotaku_ryoyo",
-    "fukushi_taiyo": "fukushi_yougu",
-    "fukushi_hanbai": "fukushi_yougu",
-    "福祉用具": "fukushi_yougu",
-    "福祉用具貸与・販売": "fukushi_yougu",
-    "移送支援": "isou_taxi",
-    "介護タクシー": "isou_taxi",
-    "配食": "haishoku",
-    "配食サービス": "haishoku",
-    "住宅改修": "jutaku_kaishu"
-  };
-
-  // サービスIDから所属バケットを確実に判定する（config.jsに依存しない内蔵マッピング）
-  const SERVICE_TO_BUCKET_MAP = {
-    kyotaku_shien: "kyotaku",
-    houmon_kaigo: "kyotaku",
-    houmon_kango: "kyotaku",
-    houmon_rehab: "kyotaku",
-    houmon_nyuyoku: "kyotaku",
-    tsusho_kaigo: "kyotaku",
-    tsusho_rehab: "kyotaku",
-    shokibo_kantaki: "kyotaku",
-    tokuyou: "shisetsu",
-    rouken: "shisetsu",
-    kaigo_iryoin: "shisetsu",
-    yuuryou_home: "shisetsu",
-    group_home: "shisetsu",
-    tanki_seikatsu: "shisetsu",
-    byouin_shinryojo: "iryo_byoin",
-    shika: "iryo_byoin",
-    yakkyoku: "iryo_byoin",
-    kyotaku_ryoyo: "iryo_byoin",
-    fukushi_yougu: "fukushi_yougu",
-    isou_taxi: "sonota",
-    haishoku: "sonota",
-    jutaku_kaishu: "sonota",
-    jutaku_kaishu_jirei: "jirei"
-  };
-
-  // 同一大区分（居宅系・施設系・医療系・その他）の横断ナビゲーション定義
-  const MAJOR_GROUP_NAV = {
-    kyotaku: {
-      title: "居宅・訪問・通所系サービス",
-      items: [
-        { id: "kyotaku_shien", label: "居宅介護支援", href: "kyotaku_shien.html", icon: "fa-user-tie" },
-        { id: "houmon_kaigo", label: "訪問介護", href: "houmon_kaigo.html", icon: "fa-house-user" },
-        { id: "houmon_kango", label: "訪問看護", href: "houmon_kango.html", icon: "fa-stethoscope" },
-        { id: "houmon_rehab", label: "訪問リハビリ", href: "houmon_rehab.html", icon: "fa-person-walking" },
-        { id: "houmon_nyuyoku", label: "訪問入浴", href: "houmon_nyuyoku.html", icon: "fa-bath" },
-        { id: "tsusho_kaigo", label: "通所介護", href: "tsusho_kaigo.html", icon: "fa-sun" },
-        { id: "tsusho_rehab", label: "通所リハビリ", href: "tsusho_rehab.html", icon: "fa-dumbbell" },
-        { id: "shokibo_kantaki", label: "小規模多機能・看多機", href: "shokibo_kantaki.html", icon: "fa-house-medical" }
-      ]
-    },
-    shisetsu: {
-      title: "施設・居住系・短期入所",
-      items: [
-        { id: "tokuyou", label: "特別養護老人ホーム", href: "tokuyou.html", icon: "fa-building" },
-        { id: "rouken", label: "介護老人保健施設", href: "rouken.html", icon: "fa-hospital-user" },
-        { id: "kaigo_iryoin", label: "介護医療院", href: "kaigo_iryoin.html", icon: "fa-bed-pulse" },
-        { id: "yuuryou_home", label: "有料老人ホーム・サ高住", href: "yuuryou_home.html", icon: "fa-hotel" },
-        { id: "group_home", label: "グループホーム", href: "group_home.html", icon: "fa-house-chimney-user" },
-        { id: "tanki_seikatsu", label: "短期入所（生活・療養）", href: "tanki_seikatsu.html", icon: "fa-suitcase-rolling" }
-      ]
-    },
-    iryo_byoin: {
-      title: "医療・病院・歯科・薬局",
-      items: [
-        { id: "byouin_shinryojo", label: "病院・診療所", href: "byouin_shinryojo.html", icon: "fa-hospital" },
-        { id: "shika", label: "訪問歯科診療", href: "shika.html", icon: "fa-tooth" },
-        { id: "yakkyoku", label: "薬局（居宅療養）", href: "yakkyoku.html", icon: "fa-pills" }
-      ]
-    },
-    sonota: {
-      title: "福祉用具・生活支援",
-      items: [
-        { id: "fukushi_yougu", label: "福祉用具貸与・販売", href: "fukushi_yougu.html", icon: "fa-wheelchair" },
-        { id: "isou_taxi", label: "移送支援・介護タクシー", href: "isou_taxi.html", icon: "fa-taxi" },
-        { id: "haishoku", label: "配食サービス", href: "haishoku.html", icon: "fa-utensils" },
-        { id: "jutaku_kaishu", label: "住宅改修", href: "jutaku_kaishu.html", icon: "fa-hammer" }
-      ]
-    }
-  };
-
   function getCanonicalServiceId(rawId) {
     const s = String(rawId || "").trim();
     if (!s) return "";
-    if (SERVICE_ALIAS_MAP[s]) return SERVICE_ALIAS_MAP[s];
     if (typeof CFG.normalizeServiceId === "function") {
-      const norm = CFG.normalizeServiceId(s);
-      if (SERVICE_ALIAS_MAP[norm]) return SERVICE_ALIAS_MAP[norm];
-      return norm;
+      return CFG.normalizeServiceId(s);
     }
     return s;
   }
 
+  function getCurrentBucket() {
+    const schema = window.PAGE_SCHEMA || {};
+    const canonical = getCanonicalServiceId(schema.serviceId);
+    if (typeof CFG.getBucketByServiceId === "function") {
+      return CFG.getBucketByServiceId(canonical);
+    }
+    if (typeof CFG.getBucketForService === "function") {
+      return CFG.getBucketForService(canonical);
+    }
+    const resolved = CFG.resolveService(canonical);
+    return resolved?.major?.id || "sonota";
+  }
+
   function isFacilityMajorCategory(serviceId) {
     const canonical = getCanonicalServiceId(serviceId);
-    return SERVICE_TO_BUCKET_MAP[canonical] === "shisetsu";
+    if (typeof CFG.getBucketByServiceId === "function") {
+      return CFG.getBucketByServiceId(canonical) === "shisetsu";
+    }
+    const resolved = CFG.resolveService(canonical);
+    return resolved?.major?.id === "shisetsu";
   }
 
   function formatSchemaLabel(label) {
@@ -211,18 +111,6 @@
       }
     });
     return out;
-  }
-
-  function getCurrentBucket() {
-    const schema = window.PAGE_SCHEMA || {};
-    const canonical = getCanonicalServiceId(schema.serviceId);
-    if (SERVICE_TO_BUCKET_MAP[canonical]) {
-      return SERVICE_TO_BUCKET_MAP[canonical];
-    }
-    if (typeof CFG.getBucketForService === "function") {
-      return CFG.getBucketForService(canonical || schema.serviceId);
-    }
-    return "sonota";
   }
 
   function getCurrentBucketStorageKey() {
@@ -428,16 +316,34 @@
     throw new Error(result.message || "Google Driveへのアップロードに失敗しました");
   }
 
+  // config.js の 11圏域 (AREAS) と完全一致するエリア正規化・住所自動判定
   function normalizeItemArea(item) {
     if (!item) return "";
-    if (item.area && CFG.AREAS.includes(item.area)) return item.area;
+    const activeAreas = getActiveAreas();
+
+    if (item.area && activeAreas.includes(item.area)) {
+      return item.area;
+    }
+
     if (item.area && typeof CFG.normalizeAreaName === "function") {
       const n = CFG.normalizeAreaName(item.area);
-      if (n) return n;
+      if (n && n !== "他" && activeAreas.includes(n)) {
+        return n;
+      }
     }
+
     if (item.address && typeof CFG.detectHoukatsuByAddress === "function") {
-      return CFG.detectHoukatsuByAddress(item.address);
+      const detected = CFG.detectHoukatsuByAddress(item.address);
+      if (detected && activeAreas.includes(detected)) {
+        return detected;
+      }
     }
+
+    if (item.area && typeof CFG.normalizeAreaName === "function") {
+      const n = CFG.normalizeAreaName(item.area);
+      if (n && activeAreas.includes(n)) return n;
+    }
+
     return item.area || "";
   }
 
@@ -717,26 +623,21 @@
   function renderPageShell(schema) {
     const { major, sub } = CFG.resolveService(schema.serviceId);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const activeAreas = getActiveAreas();
     document.title = `${sub.name} | ケアナビ Pro 長崎市`;
 
-    // 同系統サービス横断ナビゲーション生成（config.jsの定義があればリンク先を優先同期）
+    // config.js の MAJOR_CATEGORIES に基づく同系統サービス横断ナビゲーション生成（page リンク完全同期）
     const currentCanonical = getCanonicalServiceId(schema.serviceId);
-    const groupKey = (currentCanonical === "fukushi_yougu")
-      ? "sonota"
-      : (SERVICE_TO_BUCKET_MAP[currentCanonical] || "kyotaku");
-    const navGroup = MAJOR_GROUP_NAV[groupKey];
-    const cfgSubs = (CFG.MAJOR_CATEGORIES || []).flatMap(m => m.services || m.items || []);
-
-    const crossServiceNavHtml = navGroup ? `
+    const siblingServices = Array.isArray(major?.services) ? major.services : [];
+    const crossServiceNavHtml = siblingServices.length > 1 ? `
       <nav aria-label="同系統サービス横断切替" class="bg-slate-50 border-b border-slate-200">
         <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <span class="text-[11px] font-bold text-slate-500 shrink-0 mr-1 hidden sm:inline">
-            <i class="fa-solid fa-layer-group text-teal-600 mr-1"></i>同系統サービス:
+            <i class="fa-solid fa-layer-group text-teal-600 mr-1"></i>${escapeHtml(major.title)}:
           </span>
-          ${navGroup.items.map(navItem => {
-            const matchedCfg = cfgSubs.find(s => getCanonicalServiceId(s.id) === navItem.id);
-            const href = (matchedCfg && (matchedCfg.href || matchedCfg.url)) || navItem.href;
-            const isActive = navItem.id === currentCanonical;
+          ${siblingServices.map(navItem => {
+            const href = navItem.page || navItem.href || `${navItem.id}.html`;
+            const isActive = getCanonicalServiceId(navItem.id) === currentCanonical;
             return `
               <a href="${escapeHtml(href)}"
                 class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 shrink-0 ${
@@ -744,8 +645,8 @@
                     ? `${sub.bar} text-white shadow-2xs`
                     : "bg-white border border-slate-200 text-slate-700 hover:bg-teal-50 hover:border-teal-300 hover:text-teal-800"
                 }">
-                <i class="fa-solid ${navItem.icon} ${isActive ? "text-white" : "text-slate-400"}"></i>
-                <span>${escapeHtml(navItem.label)}</span>
+                <i class="fa-solid ${navItem.icon || "fa-building"} ${isActive ? "text-white" : "text-slate-400"}"></i>
+                <span>${escapeHtml(navItem.name)}</span>
               </a>
             `;
           }).join("")}
@@ -973,7 +874,7 @@
                   <span id="areaAutoDetectedBadge" class="hidden ml-1 px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">住所から自動判定</span>
                 </label>
                 <select id="formArea" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-                  ${CFG.AREAS.map(a => `<option value="${a}">${a}</option>`).join("")}
+                  ${activeAreas.map(a => `<option value="${a}">${a}</option>`).join("")}
                 </select>
               </div>
               <div>
@@ -1198,7 +1099,7 @@
       if (isAreaManuallyOverridden) return;
       if (typeof CFG.detectHoukatsuByAddress === "function") {
         const detected = CFG.detectHoukatsuByAddress(addrInput.value);
-        if (detected && CFG.AREAS.includes(detected)) {
+        if (detected && activeAreas.includes(detected)) {
           areaSelect.value = detected;
           autoBadge.classList.remove("hidden");
         }
@@ -1616,7 +1517,8 @@
   }
 
   function initSidebarFilters(schema) {
-    document.getElementById("mainAreaFilters").innerHTML = CFG.AREAS.map(a => `
+    const activeAreas = getActiveAreas();
+    document.getElementById("mainAreaFilters").innerHTML = activeAreas.map(a => `
       <button type="button" data-area="${a}" class="area-chip px-2 py-1 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-teal-50">
         ${a}
       </button>
@@ -2058,6 +1960,7 @@
   function openFormModal(editId = null) {
     const schema = window.PAGE_SCHEMA;
     const { sub } = CFG.resolveService(schema.serviceId);
+    const activeAreas = getActiveAreas();
     document.getElementById("facilityForm").reset();
     document.getElementById("formId").value = editId || "";
     draftPhotos = [];
@@ -2075,7 +1978,7 @@
       document.getElementById("formPhone").value = item.phone || "";
       document.getElementById("formPhone2").value = item.phone2 || "";
       document.getElementById("formFax").value = item.fax || "";
-      document.getElementById("formArea").value = normalizeItemArea(item) || CFG.AREAS[0];
+      document.getElementById("formArea").value = normalizeItemArea(item) || activeAreas[0];
       document.getElementById("formContact").value = item.contact || "";
       document.getElementById("formAddress").value = item.address || "";
       document.getElementById("formAreaText").value = item.areaText || "";
@@ -2335,6 +2238,7 @@
     const file = e.target.files?.[0];
     if (!file) return;
     document.getElementById("csvFileName").textContent = file.name;
+    const activeAreas = getActiveAreas();
 
     const reader = new FileReader();
     reader.onload = ev => {
@@ -2379,14 +2283,17 @@
         if (!baseObj.name) continue;
 
         let resolvedArea = baseObj.area || "";
-        if (resolvedArea && !CFG.AREAS.includes(resolvedArea) && typeof CFG.normalizeAreaName === "function") {
+        if (resolvedArea && !activeAreas.includes(resolvedArea) && typeof CFG.normalizeAreaName === "function") {
           resolvedArea = CFG.normalizeAreaName(resolvedArea);
         }
-        if ((!resolvedArea || !CFG.AREAS.includes(resolvedArea)) && baseObj.address && typeof CFG.detectHoukatsuByAddress === "function") {
-          resolvedArea = CFG.detectHoukatsuByAddress(baseObj.address);
+        if ((!resolvedArea || !activeAreas.includes(resolvedArea) || resolvedArea === "他") && baseObj.address && typeof CFG.detectHoukatsuByAddress === "function") {
+          const detected = CFG.detectHoukatsuByAddress(baseObj.address);
+          if (detected && activeAreas.includes(detected)) {
+            resolvedArea = detected;
+          }
         }
-        if (!CFG.AREAS.includes(resolvedArea)) {
-          resolvedArea = CFG.AREAS[0];
+        if (!activeAreas.includes(resolvedArea)) {
+          resolvedArea = activeAreas[0];
         }
 
         const existing = baseObj.id ? allFacilities.find(f => f.id === baseObj.id) : null;
