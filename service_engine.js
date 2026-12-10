@@ -2,7 +2,7 @@
 // ケアナビ Pro 共通エンジン (service_engine.js) 完全版
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応：
 //    1) 診療時間表ビルダー（item.clinicSchedule）＋ 各曜日午前・午後絞り込み自動生成
-//    2) 診療科目（内科系・外科系・歯科系・在宅/専門系）の拡大絞り込み＆自動抽出
+//    2) 診療科目（大分類→派生順・内科系/外科系/歯科系/在宅・専門系）の拡大絞り込み＆入力画面同期＆自動抽出
 // ※ 長崎市全20地域包括圏域対応 ＋ 0件時 bucket=all 自動救出
 // ※ 同系統サービス横断ナビゲーション ＋ 一覧表示項目マスタ
 // ※ 事業所詳細モーダル(#detail=ID直リンク) ＋ Google Drive自動保存
@@ -52,31 +52,33 @@
     ]
   };
 
+  // 病院・診療所／歯科 拡大版 診療科目フィルタ定義（大分類 → 派生順）
   const MEDICAL_DEPARTMENT_FILTER_GROUP = {
     key: "departments",
     label: "診療科目",
     mode: "OR",
     options: [
-      // 内科系
+      // 1. 内科系（大分類「内科」→ 派生）
       "内科", "呼吸器内科", "循環器内科", "消化器内科", "胃腸内科",
       "腎臓内科", "糖尿病内科", "代謝内科", "内分泌内科", "血液内科",
       "脳神経内科", "神経内科", "アレルギー科", "リウマチ科", "感染症内科",
       "老年内科", "心療内科", "緩和ケア内科",
-      // 外科・整形・脳外・形成・皮膚・泌尿器系
-      "外科", "消化器外科", "呼吸器外科", "心臓血管外科", "乳腺外科",
+      // 2. 外科・整形・脳外・形成・皮膚・泌尿器系（各大分類 → 派生）
+      "外科", "消化器外科", "呼吸器外科", "心臓血管外科", "乳腺外科", "肛門外科",
       "整形外科", "スポーツ整形外科", "リハビリテーション科",
-      "脳神経外科", "形成外科", "美容外科",
+      "脳神経外科",
+      "形成外科", "美容外科",
       "皮膚科", "美容皮膚科",
-      "泌尿器科", "肛門外科",
-      // 眼科・耳鼻咽喉科・産婦人科・小児科・精神科系
+      "泌尿器科",
+      // 3. 眼科・耳鼻咽喉科・産婦人科・小児科・精神科系（各大分類 → 派生）
       "眼科",
       "耳鼻咽喉科", "気管食道科",
       "産婦人科", "産科", "婦人科",
       "小児科", "小児外科", "新生児科",
       "精神科", "児童精神科",
-      // 歯科・口腔系
+      // 4. 歯科・口腔系（大分類「歯科」→ 派生）
       "歯科", "矯正歯科", "小児歯科", "歯科口腔外科", "訪問歯科診療",
-      // 在宅・放射線・病理・救急系
+      // 5. 在宅・放射線・麻酔・病理・救急系
       "在宅医療・訪問診療", "放射線科", "麻酔科", "病理診断科", "救急科"
     ]
   };
@@ -104,6 +106,50 @@
     "訪問診療": "在宅医療・訪問診療",
     "在宅診療": "在宅医療・訪問診療"
   };
+
+  function sortDepartmentsInCanonicalOrder(baseOrderList, extraList = []) {
+    const merged = Array.from(new Set([...baseOrderList, ...extraList]));
+    const orderIndex = new Map(baseOrderList.map((name, idx) => [name, idx]));
+    return merged.sort((a, b) => {
+      const ia = orderIndex.has(a) ? orderIndex.get(a) : 9999;
+      const ib = orderIndex.has(b) ? orderIndex.get(b) : 9999;
+      return ia - ib;
+    });
+  }
+
+  function syncDepartmentFormFieldOptions(schema, orderedOptions) {
+    if (!schema || !Array.isArray(schema.formFields) || !Array.isArray(orderedOptions)) return;
+
+    const deptFieldIdx = schema.formFields.findIndex(
+      f => f && (
+        f.key === "departments" ||
+        f.key === "department" ||
+        f.key === "subjects" ||
+        f.key === "medicalDepartments" ||
+        String(f.label || "").includes("診療科目")
+      )
+    );
+
+    if (deptFieldIdx !== -1) {
+      const targetField = schema.formFields[deptFieldIdx];
+      const existingOpts = Array.isArray(targetField.options) ? targetField.options : [];
+      const sortedOpts = sortDepartmentsInCanonicalOrder(orderedOptions, existingOpts);
+      schema.formFields[deptFieldIdx] = {
+        ...targetField,
+        key: targetField.key || "departments",
+        label: targetField.label || "対応診療科目",
+        type: "checkboxes",
+        options: sortedOpts
+      };
+    } else {
+      schema.formFields.unshift({
+        key: "departments",
+        label: "対応診療科目",
+        type: "checkboxes",
+        options: [...orderedOptions]
+      });
+    }
+  }
 
   const CFG = window.CARENAVI_CONFIG || {
     AREAS: DEFAULT_AREAS,
@@ -175,23 +221,27 @@
       g => g && (g.key === "departments" || g.key === "department" || g.key === "subjects" || String(g.label || "").includes("診療科目"))
     );
 
+    let finalOptions = [...baseOptions];
+
     if (existingIdx !== -1) {
       const prev = schema.filterGroups[existingIdx];
-      const merged = Array.from(new Set([...(prev.options || []), ...baseOptions]));
+      finalOptions = sortDepartmentsInCanonicalOrder(baseOptions, prev.options || []);
       schema.filterGroups[existingIdx] = {
         ...prev,
         key: "departments",
         label: prev.label || "診療科目",
         mode: prev.mode || "OR",
-        options: merged
+        options: finalOptions
       };
     } else {
       const insertPos = schema.filterGroups.some(g => g && g.key === "openSchedule") ? 1 : 0;
       schema.filterGroups.splice(insertPos, 0, {
         ...MEDICAL_DEPARTMENT_FILTER_GROUP,
-        options: baseOptions
+        options: finalOptions
       });
     }
+
+    syncDepartmentFormFieldOptions(schema, finalOptions);
   }
 
   function ensureClinicFilterGroup(schema) {
@@ -2226,6 +2276,7 @@
   }
 
   function initFormFields(schema) {
+    ensureClinicFilterGroup(schema);
     const container = document.getElementById("dynamicFormFields");
     container.innerHTML = (schema.formFields || []).map(f => {
       const displayLabel = formatSchemaLabel(f.label);
