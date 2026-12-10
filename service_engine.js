@@ -1,7 +1,7 @@
 // =========================================================================
-// ケアナビ Pro 共通エンジン (service_engine.js) 完全復元版
-// ※ item.clinicSchedule (amHours / pmHours / amDays / pmDays / notes) 完全対応
-// ※ 診療時間表ビルダーモーダル（病院・診療所 / 歯科）＋ カード・詳細画面への表描画
+// ケアナビ Pro 共通エンジン (service_engine.js) 完全版
+// ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応：
+//    診療時間表ビルダー（item.clinicSchedule）＋ 各曜日午前・午後絞り込み自動生成
 // ※ 長崎市全20地域包括圏域対応 ＋ 0件時 bucket=all 自動救出
 // ※ 同系統サービス横断ナビゲーション ＋ 一覧表示項目マスタ
 // ※ 事業所詳細モーダル(#detail=ID直リンク) ＋ Google Drive自動保存
@@ -35,6 +35,21 @@
   const MATRIX_DAYS = ["月", "火", "水", "木", "金", "土"];
   const MATRIX_CELL_STATES = ["○", "休診", "予約", "△", "○ ※1", "予約 ※2", "—"];
   const CLINIC_SCHEDULE_SERVICES = ["byouin_shinryojo", "shika"];
+
+  const CLINIC_OPEN_SCHEDULE_FILTER_GROUP = {
+    key: "openSchedule",
+    label: "診療曜日・時間帯",
+    mode: "AND",
+    options: [
+      "月曜午前", "月曜午後",
+      "火曜午前", "火曜午後",
+      "水曜午前", "水曜午後",
+      "木曜午前", "木曜午後",
+      "金曜午前", "金曜午後",
+      "土曜午前", "土曜午後",
+      "日曜診療", "祝日診療"
+    ]
+  };
 
   const CFG = window.CARENAVI_CONFIG || {
     AREAS: DEFAULT_AREAS,
@@ -88,6 +103,18 @@
   function isClinicScheduleService(serviceId) {
     const canonical = getCanonicalServiceId(serviceId || (window.PAGE_SCHEMA && window.PAGE_SCHEMA.serviceId));
     return CLINIC_SCHEDULE_SERVICES.includes(canonical);
+  }
+
+  function ensureClinicFilterGroup(schema) {
+    if (!schema || !isClinicScheduleService(schema.serviceId)) return;
+    if (!Array.isArray(schema.filterGroups)) schema.filterGroups = [];
+    const exists = schema.filterGroups.some(g => g && g.key === "openSchedule");
+    if (!exists) {
+      schema.filterGroups.unshift({
+        ...CLINIC_OPEN_SCHEDULE_FILTER_GROUP,
+        options: [...CLINIC_OPEN_SCHEDULE_FILTER_GROUP.options]
+      });
+    }
   }
 
   function getCurrentBucket() {
@@ -196,13 +223,35 @@
       if (isScheduleCellOpen(norm.amDays[idx])) tags.push(`${day}曜午前`);
       if (isScheduleCellOpen(norm.pmDays[idx])) tags.push(`${day}曜午後`);
     });
-    if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(norm.notes)) {
+    if (Array.isArray(sc?.amDays) && isScheduleCellOpen(sc.amDays[6])) {
+      tags.push("日曜診療");
+    }
+    if (Array.isArray(sc?.pmDays) && isScheduleCellOpen(sc.pmDays[6]) && !tags.includes("日曜診療")) {
+      tags.push("日曜診療");
+    }
+    if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(norm.notes) && !tags.includes("日曜診療")) {
       tags.push("日曜診療");
     }
     if (/(?:祝日診療|祝曜診療|祝日午前|祝日午後|祝日[：:])/.test(norm.notes)) {
       tags.push("祝日診療");
     }
     return tags;
+  }
+
+  function syncOpenScheduleTagsForList(list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(item => {
+      if (!item || typeof item !== "object") return;
+      if (!isClinicScheduleService(item.serviceType || item.serviceId)) return;
+      if (!item.customData || typeof item.customData !== "object") {
+        item.customData = {};
+      }
+      if (item.clinicSchedule && typeof item.clinicSchedule === "object") {
+        item.customData.openSchedule = computeOpenScheduleTagsFromClinicSchedule(item.clinicSchedule);
+      } else if (!Array.isArray(item.customData.openSchedule)) {
+        item.customData.openSchedule = [];
+      }
+    });
   }
 
   function renderClinicScheduleTableHtml(sc, compact = false) {
@@ -600,6 +649,9 @@
     if (targetCanonical === "byouin_shinryojo") {
       return rawType.includes("病院") || rawType.includes("診療所") || rawType.includes("クリニック") || rawType === "iryo_byoin";
     }
+    if (targetCanonical === "shika") {
+      return rawType.includes("歯科") || rawType === "shika";
+    }
     return false;
   }
 
@@ -620,6 +672,8 @@
 
   function getFilteredTargetFacilities() {
     const schema = window.PAGE_SCHEMA;
+    ensureClinicFilterGroup(schema);
+    syncOpenScheduleTagsForList(allFacilities);
     const baseList = getServiceFacilities();
     const kw = filterState.keyword.trim().toLowerCase();
 
@@ -629,9 +683,6 @@
       if (filterState.mainAreas.length > 0 && !filterState.mainAreas.includes(normArea)) return false;
 
       const cd = item.customData || {};
-      if (item.clinicSchedule && (!Array.isArray(cd.openSchedule) || cd.openSchedule.length === 0)) {
-        cd.openSchedule = computeOpenScheduleTagsFromClinicSchedule(item.clinicSchedule);
-      }
 
       for (const group of (schema.filterGroups || [])) {
         const selected = filterState.customFilters[group.key] || [];
@@ -659,7 +710,6 @@
     });
   }
 
-  // ご提示いただいた byouin_shinryojo.html 内のフックとも完全互換
   window.getAllFacilities = () => allFacilities;
   window.getCategoryFacilities = getServiceFacilities;
   window.getFilteredTargetFacilities = getFilteredTargetFacilities;
@@ -670,6 +720,7 @@
     const schema = window.PAGE_SCHEMA;
     if (!schema || !schema.serviceId) return;
 
+    ensureClinicFilterGroup(schema);
     renderPageShell(schema);
     initSidebarFilters(schema);
     initFormFields(schema);
@@ -725,7 +776,10 @@
       const cached = localStorage.getItem(bucketKey);
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) allFacilities = parsed;
+        if (Array.isArray(parsed)) {
+          allFacilities = parsed;
+          syncOpenScheduleTagsForList(allFacilities);
+        }
       }
     } catch (e) {}
 
@@ -774,6 +828,8 @@
         }
 
         allFacilities = fetched;
+        syncOpenScheduleTagsForList(allFacilities);
+
         if (data.masters && typeof data.masters === "object") {
           bucketMasters = data.masters;
           try {
@@ -1912,6 +1968,7 @@
   }
 
   function initSidebarFilters(schema) {
+    ensureClinicFilterGroup(schema);
     const activeAreas = getActiveAreas();
     document.getElementById("mainAreaFilters").innerHTML = activeAreas.map(a => `
       <button type="button" data-area="${a}" class="area-chip px-2 py-1 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-teal-50">
