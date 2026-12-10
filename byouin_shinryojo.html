@@ -3,394 +3,276 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>病院・診療所 | ケアナビ Pro 長崎市</title>
+  <title>病院・診療所（訪問診療・往診） | ケアナビ Pro 長崎市</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏥</text></svg>">
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
-    }
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-100 text-slate-800 antialiased">
   <div id="appRoot"></div>
 
-  <!-- 共通設定・エンジン・所要時間検索モジュール -->
-  <script src="config.js"></script>
-  <script src="drive_time.js"></script>
+  <!-- ナビイデータ変換・営業曜日一括設定ビルダーモーダル（病院・診療所専用） -->
+  <div id="clinicBuilderModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/65 flex items-center justify-center p-2 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 bg-sky-50 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-sky-950 flex items-center gap-2">
+            <i class="fa-solid fa-wand-magic-sparkles text-sky-600"></i>
+            <span>病院・診療所 営業曜日・ナビイCSV変換ビルダー</span>
+          </h2>
+          <p class="text-[11px] text-slate-600 mt-0.5">ナビイ（医療情報ネット）のCSVまたは既存データの営業曜日（月〜日・祝）・対応種別を一括判定・編集してCSV出力または直接反映します。</p>
+        </div>
+        <button type="button" id="closeClinicBuilderBtn" class="p-1.5 text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs sm:text-sm">
+        <!-- 1. 入力ソース選択 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-slate-800">1. データ読み込み（ナビイCSV または 現在の登録データ）</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                <i class="fa-solid fa-file-csv"></i><span>ナビイCSVを選択（長崎市自動抽出）</span>
+                <input type="file" id="clinicNaviCsvInput" accept=".csv,text/csv" class="hidden" />
+              </label>
+              <button type="button" id="loadCurrentClinicsToBuilderBtn" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold">
+                現在の登録データを読み込む
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" id="clinicFilterNagasakiOnly" checked class="rounded text-sky-600" />
+              <span>「長崎市」の医療機関のみ抽出する</span>
+            </label>
+            <span id="clinicBuilderStatus" class="font-bold text-sky-700"></span>
+          </div>
+        </div>
+
+        <!-- 2. 一括操作バー -->
+        <div id="clinicBuilderWorkspace" class="hidden space-y-3">
+          <div class="bg-sky-50/70 border border-sky-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+              <input type="text" id="clinicBuilderSearch" placeholder="医療機関名・住所で絞り込み..."
+                class="w-full max-w-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs" />
+              <span class="font-bold text-sky-900">対象: <span id="clinicBuilderCount" class="font-mono text-sm">0</span> 件</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-slate-600 font-bold">表示中に一括設定:</span>
+              <button type="button" onclick="window.__clinicBuilderBulkDays(['月','火','水','木','金'])" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-sky-100 font-bold">平日（月〜金）</button>
+              <button type="button" onclick="window.__clinicBuilderBulkDays(['月','火','水','木','金','土'])" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-sky-100 font-bold">月〜土</button>
+              <button type="button" onclick="window.__clinicBuilderBulkDays([])" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-rose-50 text-rose-600">曜日クリア</button>
+            </div>
+          </div>
+
+          <!-- 3. プレビュー＆個別営業曜日設定テーブル -->
+          <div class="border border-slate-200 rounded-xl overflow-auto max-h-[46vh]">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 sticky top-0 z-10">
+                <tr>
+                  <th class="px-3 py-2 border-b">医療機関名 / 住所</th>
+                  <th class="px-3 py-2 border-b whitespace-nowrap">電話番号</th>
+                  <th class="px-3 py-2 border-b whitespace-nowrap">地域包括</th>
+                  <th class="px-3 py-2 border-b whitespace-nowrap">営業曜日（クリックで切替）</th>
+                  <th class="px-3 py-2 border-b whitespace-nowrap">診療時間・メモ</th>
+                </tr>
+              </thead>
+              <tbody id="clinicBuilderTbody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">※「インポート用CSV出力」でダウンロード後、画面上部の「CSV入出力」から一括登録・更新できます。</span>
+        <div class="flex items-center gap-2">
+          <button type="button" id="cancelClinicBuilderBtn" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700">閉じる</button>
+          <button type="button" id="exportClinicBuilderCsvBtn" disabled class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-download"></i><span>ケアナビPro用CSVを出力</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
+    // 病院・診療所（訪問診療・往診）ページ定義スキーマ
     window.PAGE_SCHEMA = {
       serviceId: "byouin_shinryojo",
       filterGroups: [
         {
-          key: "openSchedule",
-          label: "診療曜日・時間帯",
+          key: "openDays",
+          label: "営業曜日",
           mode: "AND",
-          options: [
-            "月曜午前", "月曜午後",
-            "火曜午前", "火曜午後",
-            "水曜午前", "水曜午後",
-            "木曜午前", "木曜午後",
-            "金曜午前", "金曜午後",
-            "土曜午前", "土曜午後",
-            "日曜診療", "祝日診療"
-          ]
+          options: ["月", "火", "水", "木", "金", "土", "日", "祝"]
         },
         {
-          key: "facilityCategory",
-          label: "医療機関区分・開設主体",
+          key: "homeMedicalTypes",
+          label: "在宅医療・連携対応",
           mode: "OR",
           options: [
-            "病院",
-            "医科診療所",
-            "歯科診療所",
-            "有床診療所",
-            "医療法人",
-            "個人",
-            "社会福祉法人",
-            "公的機関・その他"
-          ]
-        },
-        {
-          key: "homeMedical",
-          label: "在宅医療・往診対応",
-          mode: "AND",
-          options: [
-            "訪問診療可",
-            "往診可",
-            "訪問歯科診療可",
-            "24時間連絡・往診体制",
-            "看取り対応可"
+            "訪問診療",
+            "往診",
+            "24時間対応・看取り",
+            "緊急往診対応",
+            "在宅療養支援病院",
+            "在宅療養支援診療所",
+            "オンライン診療",
+            "医療処置（胃ろう・気切・CV・麻薬等）対応"
           ]
         },
         {
           key: "departments",
-          label: "標榜診療科（メイン）",
+          label: "対応診療科目",
           mode: "OR",
           options: [
             "内科",
-            "呼吸器内科",
             "循環器内科",
-            "消化器内科（胃腸科）",
+            "呼吸器内科",
+            "消化器内科",
             "脳神経内科",
-            "心療内科",
-            "精神科",
-            "外科",
+            "精神科・心療内科",
             "整形外科",
-            "脳神経外科",
+            "外科",
             "皮膚科",
             "泌尿器科",
             "眼科",
-            "耳鼻いんこう科",
+            "耳鼻咽喉科",
             "リハビリテーション科",
-            "婦人科・産婦人科",
-            "小児科",
-            "アレルギー科",
-            "リウマチ科",
-            "肛門外科",
-            "形成外科",
-            "放射線科",
-            "麻酔科（ペイン）",
-            "歯科",
-            "小児歯科",
-            "矯正歯科",
-            "歯科口腔外科"
+            "緩和ケア内科"
+          ]
+        },
+        {
+          key: "bedTypes",
+          label: "病床種別（入院機能）",
+          mode: "OR",
+          options: [
+            "一般病床",
+            "療養病床",
+            "回復期リハビリテーション病床",
+            "地域包括ケア病床",
+            "精神病床",
+            "無床診療所"
           ]
         }
       ],
       formFields: [
         {
-          key: "facilityCategory",
-          label: "医療機関区分・開設主体",
-          shortLabel: "区分",
+          key: "openDays",
+          label: "営業曜日",
           type: "checkboxes",
-          options: [
-            "病院",
-            "医科診療所",
-            "歯科診療所",
-            "有床診療所",
-            "医療法人",
-            "個人",
-            "社会福祉法人",
-            "公的機関・その他"
-          ]
+          options: ["月", "火", "水", "木", "金", "土", "日", "祝"]
         },
         {
-          key: "directorName",
-          label: "管理者名",
-          shortLabel: "管理者",
-          type: "text",
-          placeholder: "例：長崎 太郎"
-        },
-        {
-          key: "homeMedical",
-          label: "在宅医療・往診対応",
-          shortLabel: "在宅対応",
+          key: "homeMedicalTypes",
+          label: "在宅医療・連携対応",
           type: "checkboxes",
           options: [
-            "訪問診療可",
-            "往診可",
-            "訪問歯科診療可",
-            "24時間連絡・往診体制",
-            "看取り対応可"
+            "訪問診療",
+            "往診",
+            "24時間対応・看取り",
+            "緊急往診対応",
+            "在宅療養支援病院",
+            "在宅療養支援診療所",
+            "オンライン診療",
+            "医療処置（胃ろう・気切・CV・麻薬等）対応"
           ]
         },
         {
           key: "departments",
-          label: "標榜診療科（メイン・複数選択可）",
-          shortLabel: "診療科",
+          label: "対応診療科目",
           type: "checkboxes",
           options: [
             "内科",
-            "呼吸器内科",
             "循環器内科",
-            "消化器内科（胃腸科）",
+            "呼吸器内科",
+            "消化器内科",
             "脳神経内科",
-            "心療内科",
-            "精神科",
-            "外科",
+            "精神科・心療内科",
             "整形外科",
-            "脳神経外科",
+            "外科",
             "皮膚科",
             "泌尿器科",
             "眼科",
-            "耳鼻いんこう科",
+            "耳鼻咽喉科",
             "リハビリテーション科",
-            "婦人科・産婦人科",
-            "小児科",
-            "アレルギー科",
-            "リウマチ科",
-            "肛門外科",
-            "形成外科",
-            "放射線科",
-            "麻酔科（ペイン）",
-            "歯科",
-            "小児歯科",
-            "矯正歯科",
-            "歯科口腔外科"
+            "緩和ケア内科"
           ]
         },
         {
-          key: "otherDepartments",
-          label: "その他の診療科目・専門外来（自由記入）",
-          shortLabel: "他診療科",
-          type: "text",
-          placeholder: "例：糖尿病内科、腎臓内科、人工透析、緩和ケア内科、睡眠障害、乳腺外科、美容皮膚科 など"
+          key: "bedTypes",
+          label: "病床種別",
+          type: "checkboxes",
+          options: [
+            "一般病床",
+            "療養病床",
+            "回復期リハビリテーション病床",
+            "地域包括ケア病床",
+            "精神病床",
+            "無床診療所"
+          ]
         },
         {
-          key: "bedsGeneral",
-          label: "一般病床",
-          shortLabel: "一般病床",
+          key: "bedCounts",
+          label: "病床数詳細（一般・療養・回復期・地域ケア・精神など）",
           type: "text",
-          placeholder: "例：19床（無床は空欄）"
+          placeholder: "例：一般40床 / 地域包括ケア30床 / 療養50床"
         },
         {
-          key: "bedsRecovery",
-          label: "回復期リハビリテーション病床",
-          shortLabel: "回復期リハ",
-          type: "text",
-          placeholder: "例：45床"
-        },
-        {
-          key: "bedsCommunityCare",
-          label: "地域包括ケア病床",
-          shortLabel: "地域包括ケア",
-          type: "text",
-          placeholder: "例：40床"
-        },
-        {
-          key: "bedsChronic",
-          label: "療養病床",
-          shortLabel: "療養病床",
-          type: "text",
-          placeholder: "例：12床"
-        },
-        {
-          key: "bedsPsychiatric",
-          label: "精神病床",
-          shortLabel: "精神病床",
-          type: "text",
-          placeholder: "例：50床"
-        },
-        {
-          key: "bedsTotal",
-          label: "病床数合計",
-          shortLabel: "総病床数",
-          type: "text",
-          placeholder: "例：19床"
+          key: "medicalProcedures",
+          label: "対応可能な医療処置・専門外来・備考",
+          type: "textarea",
+          placeholder: "例：胃ろう交換、気管切開、在宅酸素、疼痛緩和、もの忘れ外来 など"
         }
       ]
     };
-
-    // item.clinicSchedule (amDays / pmDays / notes) から営業曜日タグを自動生成
-    (function autoIndexClinicSchedules() {
-      const DAY_NAMES = ["月", "火", "水", "木", "金", "土"];
-
-      function isCellOpen(val) {
-        const s = String(val ?? "").trim();
-        if (!s) return false;
-        if (s === "休診" || s === "休" || s === "休み" || s === "×" || s === "-" || s === "ー" || s === "／" || s === "/") {
-          return false;
-        }
-        if (s.startsWith("休")) return false;
-        return true;
-      }
-
-      function computeScheduleTags(item) {
-        const sc = (item && item.clinicSchedule && typeof item.clinicSchedule === "object")
-          ? item.clinicSchedule
-          : {};
-        const amDays = Array.isArray(sc.amDays) ? sc.amDays : [];
-        const pmDays = Array.isArray(sc.pmDays) ? sc.pmDays : [];
-        const notes = String(sc.notes || "").trim();
-
-        const tagSet = new Set();
-
-        DAY_NAMES.forEach((day, idx) => {
-          if (isCellOpen(amDays[idx])) tagSet.add(`${day}曜午前`);
-          if (isCellOpen(pmDays[idx])) tagSet.add(`${day}曜午後`);
-        });
-
-        if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(notes)) {
-          tagSet.add("日曜診療");
-        }
-        if (/(?:祝日診療|祝曜診療|祝日午前|祝日午後|祝日[：:])/.test(notes)) {
-          tagSet.add("祝日診療");
-        }
-
-        return Array.from(tagSet);
-      }
-
-      function applyToRecords(arr) {
-        let changed = false;
-        arr.forEach(item => {
-          if (!item || typeof item !== "object") return;
-          const st = String(item.serviceType || "").trim();
-          if (st !== "byouin_shinryojo" && st !== "byoin_shinryojo") return;
-
-          if (!item.customData || typeof item.customData !== "object") {
-            item.customData = {};
-          }
-          const tags = computeScheduleTags(item);
-          const prev = JSON.stringify(item.customData.openSchedule || []);
-          if (JSON.stringify(tags) !== prev) {
-            item.customData.openSchedule = tags;
-            changed = true;
-          }
-        });
-        return changed;
-      }
-
-      // 1) localStorage 保存・読込時の自動付与
-      const origSetItem = localStorage.setItem.bind(localStorage);
-      localStorage.setItem = function(key, value) {
-        if (typeof value === "string" && value.trim().startsWith("[") && value.includes("shinryojo")) {
-          try {
-            const arr = JSON.parse(value);
-            if (Array.isArray(arr)) {
-              applyToRecords(arr);
-              value = JSON.stringify(arr);
-            }
-          } catch (e) {}
-        }
-        return origSetItem(key, value);
-      };
-
-      function patchStorage() {
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          const raw = localStorage.getItem(key);
-          if (!raw || !raw.trim().startsWith("[")) continue;
-          try {
-            const arr = JSON.parse(raw);
-            if (!Array.isArray(arr) || arr.length === 0 || typeof arr[0] !== "object") continue;
-            if (applyToRecords(arr)) {
-              origSetItem(key, JSON.stringify(arr));
-            }
-          } catch (e) {}
-        }
-      }
-
-      // 2) GASクラウド同期（fetch）のレスポンス直後に自動付与
-      if (window.fetch) {
-        const origFetch = window.fetch.bind(window);
-        window.fetch = async function(...args) {
-          const res = await origFetch(...args);
-          try {
-            const cloned = res.clone();
-            const text = await cloned.text();
-            if (text && text.includes("shinryojo")) {
-              const parsed = JSON.parse(text);
-              let modified = false;
-              if (Array.isArray(parsed)) {
-                modified = applyToRecords(parsed);
-              } else if (parsed && Array.isArray(parsed.facilities)) {
-                modified = applyToRecords(parsed.facilities);
-              } else if (parsed && Array.isArray(parsed.data)) {
-                modified = applyToRecords(parsed.data);
-              }
-              if (modified) {
-                return new Response(JSON.stringify(parsed), {
-                  status: res.status,
-                  statusText: res.statusText,
-                  headers: res.headers
-                });
-              }
-            }
-          } catch (e) {}
-          return res;
-        };
-      }
-
-      patchStorage();
-    })();
   </script>
+
+  <script src="config.js"></script>
+  <script src="drive_time.js"></script>
   <script src="service_engine.js"></script>
+
   <script>
-    // 3) service_engine.js 読み込み後、画面フィルタ実行直前にもメモリ上の全件へ確実にタグを反映
-    (function hookAfterEngine() {
-      const DAY_NAMES = ["月", "火", "水", "木", "金", "土"];
-      function isCellOpen(val) {
-        const s = String(val ?? "").trim();
-        return s !== "" && s !== "休診" && s !== "休" && s !== "休み" && s !== "×" && s !== "-" && s !== "ー" && s !== "／" && s !== "/" && !s.startsWith("休");
-      }
-      function ensureTagsOnMemory() {
-        if (typeof window.getAllFacilities !== "function") return;
-        const list = window.getAllFacilities();
-        if (!Array.isArray(list)) return;
-        list.forEach(item => {
-          if (!item || item.serviceType !== "byouin_shinryojo") return;
-          if (!item.customData) item.customData = {};
-          const sc = item.clinicSchedule || {};
-          const amDays = Array.isArray(sc.amDays) ? sc.amDays : [];
-          const pmDays = Array.isArray(sc.pmDays) ? sc.pmDays : [];
-          const notes = String(sc.notes || "").trim();
-          const tags = [];
-          DAY_NAMES.forEach((day, idx) => {
-            if (isCellOpen(amDays[idx])) tags.push(`${day}曜午前`);
-            if (isCellOpen(pmDays[idx])) tags.push(`${day}曜午後`);
-          });
-          if (/(?:日曜診療|日曜午前|日曜午後|日曜[：:])/.test(notes)) tags.push("日曜診療");
-          if (/(?:祝日診療|祝曜診療|祝日午前|祝日午後|祝日[：:])/.test(notes)) tags.push("祝日診療");
-          item.customData.openSchedule = tags;
-        });
+    // =========================================================================
+    // 病院・診療所専用：営業曜日・ナビイCSV変換ビルダーモーダル制御
+    // =========================================================================
+    (function initClinicBuilder() {
+      const WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日", "祝"];
+      let builderRows = [];
+
+      function injectBuilderButton() {
+        const csvBtn = document.getElementById("openCsvBtn");
+        if (!csvBtn || document.getElementById("openClinicBuilderBtn")) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "openClinicBuilderBtn";
+        btn.className = "px-2.5 py-2 rounded-lg border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs sm:text-sm font-bold flex items-center gap-1.5";
+        btn.innerHTML = `<i class="fa-solid fa-calendar-week text-sky-600"></i><span class="hidden md:inline">営業曜日ビルダー</span>`;
+        btn.onclick = () => {
+          document.getElementById("clinicBuilderModal").classList.remove("hidden");
+        };
+        csvBtn.parentNode.insertBefore(btn, csvBtn);
       }
 
-      if (typeof window.getFilteredTargetFacilities === "function") {
-        const origGetFiltered = window.getFilteredTargetFacilities;
-        window.getFilteredTargetFacilities = function(...args) {
-          ensureTagsOnMemory();
-          return origGetFiltered.apply(this, args);
+      document.addEventListener("DOMContentLoaded", () => {
+        setTimeout(injectBuilderButton, 50);
+
+        document.getElementById("closeClinicBuilderBtn").onclick = () => {
+          document.getElementById("clinicBuilderModal").classList.add("hidden");
         };
-      }
-    })();
-  </script>
-</body>
-</html>
+        document.getElementById("cancelClinicBuilderBtn").onclick = () => {
+          document.getElementById("clinicBuilderModal").classList.add("hidden");
+        };
+        document.getElementById("clinicBuilderSearch").oninput = renderBuilderTable;
+
+        // 現在の登録データをビルダーに読み込み
+        document.getElementById("loadCurrentClinicsToBuilderBtn").onclick = () => {
+          const list = typeof window.getCategoryFacilities === "function" ? window.getCategoryFacilities() : [];
+          if (!list.length) {
+            
