@@ -1,25 +1,40 @@
 // =========================================================================
-// ケアナビ Pro 共通エンジン (service_engine.js)
-// ※ config.js 完全同期版（11地域包括圏域・6バケット・pageリンク・ID正規化）
-//    ＋ 0件時 bucket=all 自動救出 ＋ 同系統サービス横断ナビゲーション
-//    ＋ サービス別「一覧表示項目マスタ」＋ 住所→担当地域包括自動判定
+// ケアナビ Pro 共通エンジン (service_engine.js) 完全版
+// ※ 長崎市全20地域包括圏域対応
+// ※ 営業曜日一括設定モーダル・曜日絞り込みは「病院・診療所」「訪問歯科診療」のみ適用
+//    ＋ 0件時 bucket=all 自動救出（病院・診療所電話番号データ復元対応）
+//    ＋ 同系統サービス横断ナビゲーション ＋ 一覧表示項目マスタ
 //    ＋ 事業所詳細モーダル(#detail=ID直リンク) ＋ Google Drive自動保存
 //    ＋ CSV入出力 ＋ 一括削除 ＋ トップフリーワード検索 ＋ スマホドロワー完結UI
 // =========================================================================
 (function () {
   const DEFAULT_AREAS = [
-    "中央",
-    "東長崎",
-    "小ヶ倉・土井首",
+    "片淵・長崎",
+    "桜馬場",
+    "大浦",
+    "小島・茂木",
+    "戸町・小ヶ倉",
+    "土井首",
     "深堀・香焼",
-    "野母崎・三和",
-    "滑石・横尾",
+    "南部",
+    "淵",
+    "西部",
+    "江平・山里",
+    "緑が丘",
+    "岩屋",
     "西浦上・三川",
-    "北・三重",
-    "琴海・外海",
-    "高島・伊王島",
+    "滑石・横尾",
+    "小江原・式見",
+    "三重・外海",
+    "琴海",
+    "日見・橘",
+    "東長崎",
     "他"
   ];
+
+  const ALL_WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日", "祝"];
+  // 営業曜日モーダル・自動曜日フィルターを適用する対象サービスID
+  const OPEN_DAYS_ENABLED_SERVICES = ["byouin_shinryojo", "shika"];
 
   const CFG = window.CARENAVI_CONFIG || {
     AREAS: DEFAULT_AREAS,
@@ -32,7 +47,7 @@
       sub: { id: id, name: "サービス一覧", desc: "", page: "index.html", icon: "fa-building", bar: "bg-teal-600", badge: "bg-teal-50 text-teal-800 border-teal-200" }
     }),
     normalizeAreaName: (a) => String(a || "").trim(),
-    detectHoukatsuByAddress: () => "中央"
+    detectHoukatsuByAddress: () => "片淵・長崎"
   };
 
   function getActiveAreas() {
@@ -45,6 +60,7 @@
   let allFacilities = [];
   let bucketMasters = {};
   let draftDisplayItems = [];
+  let draftOpenDaysMap = {};
   let parsedCsvRows = [];
   let draftPhotos = [];
   let draftAttachments = [];
@@ -69,14 +85,17 @@
     return s;
   }
 
+  // 現在のページが「病院・診療所」または「訪問歯科診療」かどうかを判定
+  function isOpenDaysFeatureEnabled(serviceId) {
+    const canonical = getCanonicalServiceId(serviceId || (window.PAGE_SCHEMA && window.PAGE_SCHEMA.serviceId));
+    return OPEN_DAYS_ENABLED_SERVICES.includes(canonical);
+  }
+
   function getCurrentBucket() {
     const schema = window.PAGE_SCHEMA || {};
     const canonical = getCanonicalServiceId(schema.serviceId);
     if (typeof CFG.getBucketByServiceId === "function") {
       return CFG.getBucketByServiceId(canonical);
-    }
-    if (typeof CFG.getBucketForService === "function") {
-      return CFG.getBucketForService(canonical);
     }
     const resolved = CFG.resolveService(canonical);
     return resolved?.major?.id || "sonota";
@@ -89,6 +108,81 @@
     }
     const resolved = CFG.resolveService(canonical);
     return resolved?.major?.id === "shisetsu";
+  }
+
+  function getOpenDaysFieldKey(schema) {
+    if (!schema) return "openDays";
+    const fields = schema.formFields || [];
+    const hit = fields.find(f =>
+      f.type === "checkboxes" &&
+      (f.key === "openDays" || f.key === "businessDays" || f.key === "workingDays" || (f.label && f.label.includes("営業曜日")))
+    );
+    if (hit) return hit.key;
+    const fGroups = schema.filterGroups || [];
+    const fHit = fGroups.find(g => g.key === "openDays" || g.key === "businessDays" || (g.label && g.label.includes("営業曜日")));
+    if (fHit) return fHit.key;
+    return "openDays";
+  }
+
+  function normalizeWeekdayToken(v) {
+    const s = String(v || "").trim().replace(/曜日$/, "");
+    if (s === "祝日") return "祝";
+    return s;
+  }
+
+  function extractItemOpenDays(item, schema) {
+    if (!item) return [];
+    const cd = item.customData || {};
+    const key = getOpenDaysFieldKey(schema);
+    const raw = cd[key] ?? cd.openDays ?? cd.businessDays ?? item.openDays ?? [];
+    const arr = Array.isArray(raw) ? raw : (typeof raw === "string" && raw ? raw.split(/[;；、,\s]+/) : []);
+    const out = [];
+    arr.forEach(v => {
+      const norm = normalizeWeekdayToken(v);
+      if (ALL_WEEKDAYS.includes(norm) && !out.includes(norm)) {
+        out.push(norm);
+      } else if (v && !out.includes(v)) {
+        out.push(v);
+      }
+    });
+    return out;
+  }
+
+  // 「病院・診療所」「訪問歯科診療」の2ページのみ営業曜日フィールド・フィルターを自動補完
+  function getEffectiveSchema() {
+    const base = window.PAGE_SCHEMA || {};
+    if (!isOpenDaysFeatureEnabled(base.serviceId)) {
+      return base;
+    }
+    const openDaysKey = getOpenDaysFieldKey(base);
+    const formFields = Array.isArray(base.formFields) ? [...base.formFields] : [];
+    const filterGroups = Array.isArray(base.filterGroups) ? [...base.filterGroups] : [];
+
+    const hasFormOpenDays = formFields.some(f => f.key === openDaysKey || (f.label && f.label.includes("営業曜日")));
+    if (!hasFormOpenDays) {
+      formFields.unshift({
+        key: openDaysKey,
+        label: "営業曜日（診療・対応曜日）",
+        type: "checkboxes",
+        options: ALL_WEEKDAYS
+      });
+    }
+
+    const hasFilterOpenDays = filterGroups.some(g => g.key === openDaysKey || (g.label && g.label.includes("営業曜日")));
+    if (!hasFilterOpenDays) {
+      filterGroups.unshift({
+        key: openDaysKey,
+        label: "営業曜日",
+        mode: "AND",
+        options: ALL_WEEKDAYS
+      });
+    }
+
+    return {
+      ...base,
+      formFields,
+      filterGroups
+    };
   }
 
   function formatSchemaLabel(label) {
@@ -106,8 +200,13 @@
         ["土曜対応", "日曜対応", "祝日対応"].forEach(day => {
           if (!out.includes(day)) out.push(day);
         });
-      } else if (!out.includes(v)) {
-        out.push(v);
+      } else {
+        const normDay = normalizeWeekdayToken(v);
+        if (ALL_WEEKDAYS.includes(normDay)) {
+          if (!out.includes(normDay)) out.push(normDay);
+        } else if (!out.includes(v)) {
+          out.push(v);
+        }
       }
     });
     return out;
@@ -131,6 +230,125 @@
 
   function generateAutoId(seq = 0) {
     return "fac_" + Date.now() + "_" + seq + "_" + Math.random().toString(36).slice(2, 6);
+  }
+
+  // =========================================================================
+  // 営業曜日一括設定・編集モーダル（病院・診療所 / 訪問歯科診療 専用）
+  // =========================================================================
+  function openOpenDaysModal() {
+    if (!isOpenDaysFeatureEnabled()) return;
+    const schema = getEffectiveSchema();
+    const list = getServiceFacilities();
+    draftOpenDaysMap = {};
+    list.forEach(item => {
+      draftOpenDaysMap[item.id] = extractItemOpenDays(item, schema);
+    });
+    const searchEl = document.getElementById("openDaysSearchInput");
+    if (searchEl) searchEl.value = "";
+    renderOpenDaysModalList();
+    document.getElementById("openDaysModal").classList.remove("hidden");
+  }
+
+  function renderOpenDaysModalList() {
+    const container = document.getElementById("openDaysModalList");
+    if (!container) return;
+    const kw = (document.getElementById("openDaysSearchInput")?.value || "").trim().toLowerCase();
+    const list = getServiceFacilities().filter(item => {
+      if (!kw) return true;
+      return `${item.name || ""} ${item.address || ""} ${normalizeItemArea(item)}`.toLowerCase().includes(kw);
+    });
+
+    const countEl = document.getElementById("openDaysTargetCount");
+    if (countEl) countEl.textContent = list.length;
+
+    if (list.length === 0) {
+      container.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">該当する医療機関・歯科がありません</div>`;
+      return;
+    }
+
+    container.innerHTML = list.map(item => {
+      const days = draftOpenDaysMap[item.id] || [];
+      return `
+        <div class="py-2.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50">
+          <div class="min-w-0 flex-1">
+            <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name)}</div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(normalizeItemArea(item) || "-")} / ${escapeHtml(item.address || "住所未登録")}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0 flex-wrap">
+            ${ALL_WEEKDAYS.map(d => {
+              const active = days.includes(d);
+              const isWeekend = d === "土" ? "text-sky-700" : (d === "日" || d === "祝" ? "text-rose-600" : "text-slate-700");
+              return `
+                <button type="button" onclick="window.__toggleOpenDayCell('${item.id}', '${d}')"
+                  class="w-7 h-7 rounded-lg text-xs font-bold border transition ${
+                    active
+                      ? "bg-teal-600 text-white border-teal-600 shadow-2xs"
+                      : `bg-white border-slate-200 ${isWeekend} hover:bg-slate-100`
+                  }">
+                  ${d}
+                </button>
+              `;
+            }).join("")}
+            <button type="button" onclick="window.__setOpenDayPreset('${item.id}', 'weekday')" title="月〜金をON"
+              class="ml-1 px-2 py-1 rounded border border-slate-200 bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700">平日</button>
+            <button type="button" onclick="window.__setOpenDayPreset('${item.id}', 'weekday_sat')" title="月〜土をON"
+              class="px-2 py-1 rounded border border-slate-200 bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700">月〜土</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  window.__toggleOpenDayCell = (id, day) => {
+    const arr = draftOpenDaysMap[id] || [];
+    const idx = arr.indexOf(day);
+    if (idx === -1) arr.push(day);
+    else arr.splice(idx, 1);
+    draftOpenDaysMap[id] = ALL_WEEKDAYS.filter(d => arr.includes(d));
+    renderOpenDaysModalList();
+  };
+
+  window.__setOpenDayPreset = (id, preset) => {
+    if (preset === "weekday") draftOpenDaysMap[id] = ["月", "火", "水", "木", "金"];
+    else if (preset === "weekday_sat") draftOpenDaysMap[id] = ["月", "火", "水", "木", "金", "土"];
+    else if (preset === "clear") draftOpenDaysMap[id] = [];
+    renderOpenDaysModalList();
+  };
+
+  window.__bulkApplyOpenDaysPreset = (preset) => {
+    const kw = (document.getElementById("openDaysSearchInput")?.value || "").trim().toLowerCase();
+    const targets = getServiceFacilities().filter(item => {
+      if (!kw) return true;
+      return `${item.name || ""} ${item.address || ""} ${normalizeItemArea(item)}`.toLowerCase().includes(kw);
+    });
+    targets.forEach(item => {
+      if (preset === "weekday") draftOpenDaysMap[item.id] = ["月", "火", "水", "木", "金"];
+      else if (preset === "weekday_sat") draftOpenDaysMap[item.id] = ["月", "火", "水", "木", "金", "土"];
+      else if (preset === "all") draftOpenDaysMap[item.id] = [...ALL_WEEKDAYS];
+      else if (preset === "clear") draftOpenDaysMap[item.id] = [];
+    });
+    renderOpenDaysModalList();
+  };
+
+  async function saveOpenDaysModal() {
+    const schema = getEffectiveSchema();
+    const openDaysKey = getOpenDaysFieldKey(schema);
+    const today = new Date().toISOString().split("T")[0];
+    let updatedCount = 0;
+
+    allFacilities.forEach(item => {
+      if (Object.prototype.hasOwnProperty.call(draftOpenDaysMap, item.id)) {
+        item.customData = item.customData || {};
+        item.customData[openDaysKey] = [...draftOpenDaysMap[item.id]];
+        item.updatedAt = today;
+        updatedCount++;
+      }
+    });
+
+    document.getElementById("openDaysModal").classList.add("hidden");
+    applyFilters();
+    await saveToCloud();
+    showToast(`${updatedCount} 件の営業曜日を保存しました`);
   }
 
   // =========================================================================
@@ -217,7 +435,7 @@
   }
 
   function openDisplayMasterModal() {
-    const schema = window.PAGE_SCHEMA;
+    const schema = getEffectiveSchema();
     draftDisplayItems = getResolvedDisplayConfig(schema).map(x => ({ ...x }));
     renderDisplayMasterList();
     document.getElementById("displayMasterModal").classList.remove("hidden");
@@ -276,13 +494,13 @@
   };
 
   function resetDisplayMasterDraft() {
-    const schema = window.PAGE_SCHEMA;
+    const schema = getEffectiveSchema();
     draftDisplayItems = getDefaultDisplayCatalog(schema).map(c => ({ ...c, visible: c.defaultVisible }));
     renderDisplayMasterList();
   }
 
   async function saveDisplayMasterConfig() {
-    const schema = window.PAGE_SCHEMA;
+    const schema = getEffectiveSchema();
     const canonicalId = getCanonicalServiceId(schema.serviceId);
     bucketMasters[canonicalId] = draftDisplayItems.map(item => ({
       id: item.id,
@@ -316,20 +534,12 @@
     throw new Error(result.message || "Google Driveへのアップロードに失敗しました");
   }
 
-  // config.js の 11圏域 (AREAS) と完全一致するエリア正規化・住所自動判定
   function normalizeItemArea(item) {
     if (!item) return "";
     const activeAreas = getActiveAreas();
 
     if (item.area && activeAreas.includes(item.area)) {
       return item.area;
-    }
-
-    if (item.area && typeof CFG.normalizeAreaName === "function") {
-      const n = CFG.normalizeAreaName(item.area);
-      if (n && n !== "他" && activeAreas.includes(n)) {
-        return n;
-      }
     }
 
     if (item.address && typeof CFG.detectHoukatsuByAddress === "function") {
@@ -347,16 +557,22 @@
     return item.area || "";
   }
 
+  function isMatchingCurrentService(item, targetCanonical) {
+    if (!item || typeof item !== "object") return false;
+    const rawType = String(item.serviceType || item.serviceId || item.category || "").trim();
+    const itemCanonical = getCanonicalServiceId(rawType);
+    if (itemCanonical === targetCanonical) return true;
+    if (targetCanonical === "byouin_shinryojo") {
+      return rawType.includes("病院") || rawType.includes("診療所") || rawType.includes("クリニック") || rawType === "iryo_byoin";
+    }
+    return false;
+  }
+
   function getServiceFacilities() {
-    const schema = window.PAGE_SCHEMA;
-    if (!schema) return [];
+    const schema = getEffectiveSchema();
+    if (!schema || !schema.serviceId) return [];
     const targetCanonical = getCanonicalServiceId(schema.serviceId);
-    const matched = allFacilities.filter(item => {
-      if (!item || typeof item !== "object") return false;
-      const rawType = item.serviceType || item.serviceId || item.category || "";
-      const itemCanonical = getCanonicalServiceId(rawType);
-      return itemCanonical === targetCanonical;
-    });
+    const matched = allFacilities.filter(item => isMatchingCurrentService(item, targetCanonical));
 
     if (matched.length === 0 && allFacilities.length > 0) {
       const bucket = getCurrentBucket();
@@ -368,7 +584,7 @@
   }
 
   function getFilteredTargetFacilities() {
-    const schema = window.PAGE_SCHEMA;
+    const schema = getEffectiveSchema();
     const baseList = getServiceFacilities();
     const kw = filterState.keyword.trim().toLowerCase();
 
@@ -408,8 +624,8 @@
   window.applyFilters = applyFilters;
 
   document.addEventListener("DOMContentLoaded", async () => {
-    const schema = window.PAGE_SCHEMA;
-    if (!schema) return;
+    const schema = getEffectiveSchema();
+    if (!schema || !schema.serviceId) return;
 
     renderPageShell(schema);
     initSidebarFilters(schema);
@@ -425,6 +641,11 @@
         const lb = document.getElementById("photoLightbox");
         if (lb && !lb.classList.contains("hidden")) {
           lb.classList.add("hidden");
+          return;
+        }
+        const odm = document.getElementById("openDaysModal");
+        if (odm && !odm.classList.contains("hidden")) {
+          odm.classList.add("hidden");
           return;
         }
         const dm = document.getElementById("detailModal");
@@ -494,18 +715,15 @@
       if (data.status === "ok" && Array.isArray(data.facilities)) {
         let fetched = data.facilities;
 
-        // 指定バケットに該当サービスのデータが0件だった場合、他バケットに混入しているデータを救出
-        const schema = window.PAGE_SCHEMA;
+        const schema = getEffectiveSchema();
         const targetCanonical = getCanonicalServiceId(schema.serviceId);
-        const hasTarget = fetched.some(item => item && getCanonicalServiceId(item.serviceType || item.serviceId || item.category) === targetCanonical);
+        const hasTarget = fetched.some(item => isMatchingCurrentService(item, targetCanonical));
 
         if (!hasTarget) {
           const allRes = await fetch(`${CFG.GAS_API_URL}?bucket=all&t=${Date.now()}`, { cache: "no-store" });
           const allData = await allRes.json();
           if (allData.status === "ok" && Array.isArray(allData.facilities)) {
-            const rescued = allData.facilities.filter(item =>
-              item && getCanonicalServiceId(item.serviceType || item.serviceId || item.category) === targetCanonical
-            );
+            const rescued = allData.facilities.filter(item => isMatchingCurrentService(item, targetCanonical));
             if (rescued.length > 0) {
               fetched = [...fetched, ...rescued];
             }
@@ -623,10 +841,17 @@
   function renderPageShell(schema) {
     const { major, sub } = CFG.resolveService(schema.serviceId);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const enableOpenDays = isOpenDaysFeatureEnabled(schema.serviceId);
     const activeAreas = getActiveAreas();
     document.title = `${sub.name} | ケアナビ Pro 長崎市`;
 
-    // config.js の MAJOR_CATEGORIES に基づく同系統サービス横断ナビゲーション生成（page リンク完全同期）
+    if (!document.querySelector('link[rel="icon"]')) {
+      const link = document.createElement("link");
+      link.rel = "icon";
+      link.href = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏥</text></svg>";
+      document.head.appendChild(link);
+    }
+
     const currentCanonical = getCanonicalServiceId(schema.serviceId);
     const siblingServices = Array.isArray(major?.services) ? major.services : [];
     const crossServiceNavHtml = siblingServices.length > 1 ? `
@@ -679,6 +904,11 @@
               <i id="syncStatusIcon" class="fa-solid fa-cloud text-slate-400"></i>
               <span id="syncStatusText" class="hidden sm:inline">ローカル</span>
             </button>
+            ${enableOpenDays ? `
+              <button type="button" id="openOpenDaysBtn" title="営業曜日（月〜日・祝）を一括設定・編集" class="px-2.5 py-2 rounded-lg border border-teal-200 bg-teal-50/80 hover:bg-teal-100 text-teal-800 text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-calendar-week text-teal-600"></i><span class="hidden md:inline">営業曜日設定</span>
+              </button>
+            ` : ""}
             <button type="button" id="openDisplayMasterBtn" title="このサービスのカード一覧に表示する項目・順番を設定" class="px-2.5 py-2 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 text-xs sm:text-sm font-bold flex items-center gap-1.5">
               <i class="fa-solid fa-sliders"></i><span class="hidden md:inline">表示項目</span>
             </button>
@@ -698,10 +928,8 @@
       ${crossServiceNavHtml}
 
       <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row min-h-[calc(100vh-4rem)]">
-        <!-- 絞り込みサイドバー（スマホでは全画面オーバーレイ＋下部確定ボタン付き） -->
         <aside id="filterDrawer" class="hidden lg:block fixed inset-0 z-50 lg:static lg:z-auto bg-slate-900/60 lg:bg-transparent">
           <div id="filterDrawerPanel" class="w-[88vw] max-w-[360px] lg:w-80 xl:w-[340px] h-full lg:h-auto bg-white lg:border-r border-slate-200 flex flex-col">
-            <!-- ドロワーヘッダー -->
             <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
               <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
                 <i class="fa-solid fa-filter text-teal-600"></i>
@@ -715,9 +943,7 @@
               </div>
             </div>
 
-            <!-- スクロール可能な絞り込み項目本体 -->
             <div class="p-4 overflow-y-auto flex-1 space-y-3.5">
-              <!-- 車での移動時間（絞り込み内に配置） -->
               <div id="driveTimeMount"></div>
 
               <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
@@ -735,7 +961,6 @@
               <div id="dynamicFilterGroups" class="space-y-3"></div>
             </div>
 
-            <!-- スマホ用：絞り込み確定して本ページへ戻る固定フッター -->
             <div class="lg:hidden p-3 border-t border-slate-200 bg-white shrink-0">
               <button type="button" id="applyFilterMobileBtn"
                 class="w-full py-3 rounded-xl ${sub.bar} text-white text-sm font-bold shadow-sm flex items-center justify-center gap-2">
@@ -747,7 +972,6 @@
         </aside>
 
         <main class="flex-1 p-3 sm:p-6 min-w-0">
-          <!-- フリーワード検索バー（本ページのトップに配置） -->
           <div class="bg-white rounded-xl border border-slate-200 p-3 sm:p-3.5 mb-3 shadow-2xs">
             <div class="flex items-center gap-2">
               <div class="relative flex-1">
@@ -793,6 +1017,48 @@
           </div>
         </main>
       </div>
+
+      ${enableOpenDays ? `
+        <!-- 営業曜日一括設定・編集モーダル（病院・診療所 / 訪問歯科診療 専用） -->
+        <div id="openDaysModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-2 sm:p-5">
+          <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-teal-50/80">
+              <div class="min-w-0">
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-calendar-week text-teal-600"></i>
+                  <span>営業曜日 一括設定・編集（${escapeHtml(sub.name)}）</span>
+                </h2>
+                <p class="text-[11px] text-slate-600 mt-0.5">月〜日・祝の営業（診療・訪問対応）曜日をワンクリックで切り替え、クラウドへ一括保存します。</p>
+              </div>
+              <button type="button" id="closeOpenDaysBtn" class="p-1.5 text-slate-400 hover:text-slate-700 shrink-0"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="relative flex-1 min-w-[200px]">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="openDaysSearchInput" placeholder="事業所名・エリア・住所で絞り込み..."
+                  class="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none focus:border-teal-500" />
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-slate-500 font-bold mr-1">表示中 <span id="openDaysTargetCount">0</span>件に一括適用:</span>
+                <button type="button" onclick="window.__bulkApplyOpenDaysPreset('weekday')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-teal-50 font-bold text-slate-700">平日（月〜金）</button>
+                <button type="button" onclick="window.__bulkApplyOpenDaysPreset('weekday_sat')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-teal-50 font-bold text-slate-700">月〜土</button>
+                <button type="button" onclick="window.__bulkApplyOpenDaysPreset('clear')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-rose-50 font-medium text-rose-600">すべて解除</button>
+              </div>
+            </div>
+
+            <div id="openDaysModalList" class="overflow-y-auto flex-1 divide-y divide-slate-100"></div>
+
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-slate-500">※ 保存するとサイドバーの「営業曜日」絞り込みに即座に反映されます</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="cancelOpenDaysBtn" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700">キャンセル</button>
+                <button type="button" id="saveOpenDaysBtn" class="px-5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold shadow-xs">保存する</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ` : ""}
 
       <!-- 事業所詳細モーダル（#detail=ID でダイレクトURL共有可能） -->
       <div id="detailModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/65 flex items-center justify-center p-2 sm:p-5">
@@ -910,7 +1176,6 @@
               <div id="dynamicFormFields" class="space-y-4"></div>
             </div>
 
-            <!-- 事業所写真（複数枚スライド用・Google Driveへ自動保存） -->
             <div class="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -925,7 +1190,6 @@
               <div id="formPhotosPreview" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
             </div>
 
-            <!-- 添付ファイル（パンフレット・料金表・重要事項説明書など・Google Driveへ自動保存） -->
             <div class="bg-blue-50/50 border border-blue-200 rounded-xl p-3.5 space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1070,6 +1334,15 @@
     `;
 
     document.getElementById("syncBtn").onclick = () => syncFromCloud(true);
+
+    if (enableOpenDays) {
+      document.getElementById("openOpenDaysBtn").onclick = openOpenDaysModal;
+      document.getElementById("closeOpenDaysBtn").onclick = () => document.getElementById("openDaysModal").classList.add("hidden");
+      document.getElementById("cancelOpenDaysBtn").onclick = () => document.getElementById("openDaysModal").classList.add("hidden");
+      document.getElementById("saveOpenDaysBtn").onclick = saveOpenDaysModal;
+      document.getElementById("openDaysSearchInput").oninput = renderOpenDaysModalList;
+    }
+
     document.getElementById("openDisplayMasterBtn").onclick = openDisplayMasterModal;
     document.getElementById("closeDisplayMasterBtn").onclick = () => document.getElementById("displayMasterModal").classList.add("hidden");
     document.getElementById("cancelDisplayMasterBtn").onclick = () => document.getElementById("displayMasterModal").classList.add("hidden");
@@ -1364,7 +1637,7 @@
       }
     }
 
-    const schema = window.PAGE_SCHEMA;
+    const schema = getEffectiveSchema();
     const { sub } = CFG.resolveService(schema.serviceId);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const cd = item.customData || {};
@@ -1650,7 +1923,7 @@
   }
 
   function applyFilters() {
-    const schema = window.PAGE_SCHEMA;
+    const schema = getEffectiveSchema();
     const { sub } = CFG.resolveService(schema.serviceId);
     const baseList = getServiceFacilities();
     const filtered = getFilteredTargetFacilities();
@@ -1958,7 +2231,7 @@
   }
 
   function openFormModal(editId = null) {
-    const schema = window.PAGE_SCHEMA;
+    const schema = getEffectiveSchema();
     const { sub } = CFG.resolveService(schema.serviceId);
     const activeAreas = getActiveAreas();
     document.getElementById("facilityForm").reset();
@@ -2029,7 +2302,7 @@
         }
       }
 
-      const schema = window.PAGE_SCHEMA;
+      const schema = getEffectiveSchema();
       const canonicalServiceId = getCanonicalServiceId(schema.serviceId);
       const editId = document.getElementById("formId").value;
       const customData = {};
@@ -2096,7 +2369,7 @@
   // CSV 入出力機能
   // =========================================================================
   function getCsvColumnDefs() {
-    const schema = window.PAGE_SCHEMA;
+    const schema = getEffectiveSchema();
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const baseCols = [
       { key: "id", label: "id", type: "base" },
@@ -2135,7 +2408,7 @@
   }
 
   function exportCsv(templateOnly = false) {
-    const schema = window.PAGE_SCHEMA;
+    const schema = getEffectiveSchema();
     const { sub } = CFG.resolveService(schema.serviceId);
     const cols = getCsvColumnDefs();
     const rows = [cols.map(c => escapeCsvCell(c.label)).join(",")];
@@ -2255,7 +2528,7 @@
         return cols.find(c => c.label === cleanH || c.key === cleanH) || null;
       });
 
-      const schema = window.PAGE_SCHEMA;
+      const schema = getEffectiveSchema();
       const canonicalServiceId = getCanonicalServiceId(schema.serviceId);
       const today = new Date().toISOString().split("T")[0];
       const results = [];
