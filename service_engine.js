@@ -1,7 +1,7 @@
 // =========================================================================
 // ケアナビ Pro 共通エンジン (service_engine.js) 完全版
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応：
-//    1) 診療時間表ビルダー（item.clinicSchedule）
+//    1) 新規登録・編集モーダル内＆単体ビルダーでの診療時間表作成・保存（item.clinicSchedule）
 //    2) 診療科目（大分類→派生順）の拡大絞り込み＆自由記入欄＆絞り込み自動反映
 // ※ 別枠の「営業曜日」は新規入力・絞り込みともに除外
 // ※ 長崎市全20地域包括圏域対応 ＋ 0件時 bucket=all 自動救出
@@ -205,6 +205,7 @@
   let bucketMasters = {};
   let draftDisplayItems = [];
   let draftClinicSchedule = null;
+  let modalDraftClinicSchedule = null;
   let parsedCsvRows = [];
   let draftPhotos = [];
   let draftAttachments = [];
@@ -274,7 +275,6 @@
 
   function ensureClinicFilterGroup(schema) {
     if (!schema) return;
-    // 別枠の「営業曜日」は絞り込み・新規入力ともに除外
     if (Array.isArray(schema.filterGroups)) {
       schema.filterGroups = schema.filterGroups.filter(g => !isWeekdayOrOpenScheduleItem(g));
     }
@@ -522,7 +522,74 @@
   }
 
   // =========================================================================
-  // 診療時間表ビルダーモーダル（病院・診療所 / 歯科）
+  // 新規登録・編集モーダル内 診療時間表ビルダー
+  // =========================================================================
+  function renderModalClinicScheduleBuilderUI() {
+    const box = document.getElementById("modalClinicScheduleBuilder");
+    if (!box || !modalDraftClinicSchedule) return;
+
+    const amHoursEl = document.getElementById("modalCsAmHoursInput");
+    const pmHoursEl = document.getElementById("modalCsPmHoursInput");
+    const notesEl = document.getElementById("modalCsNotesInput");
+    const amRowEl = document.getElementById("modalCsAmCellsRow");
+    const pmRowEl = document.getElementById("modalCsPmCellsRow");
+    const previewEl = document.getElementById("modalCsVisualPreviewBox");
+
+    if (amHoursEl) amHoursEl.value = modalDraftClinicSchedule.amHours;
+    if (pmHoursEl) pmHoursEl.value = modalDraftClinicSchedule.pmHours;
+    if (notesEl) notesEl.value = modalDraftClinicSchedule.notes;
+
+    const renderRowCells = (bandKey, arr) => arr.map((val, idx) => {
+      const isOff = !isScheduleCellOpen(val);
+      const isNote = val.includes("予約") || val.includes("※");
+      const cls = isOff
+        ? "bg-slate-100 text-slate-400"
+        : isNote
+          ? "bg-amber-50 text-amber-800 font-bold"
+          : "bg-white text-slate-900 font-bold text-xs sm:text-sm";
+      return `
+        <td class="p-1 border border-slate-300 ${cls}">
+          <button type="button" onclick="window.__cycleModalCsCell('${bandKey}', ${idx})"
+            class="w-full py-1.5 px-1 rounded hover:ring-2 hover:ring-pink-400 transition whitespace-pre-line leading-tight">
+            ${escapeHtml(String(val || "—").replace(/\s+/g, "\n"))}
+          </button>
+        </td>
+      `;
+    }).join("");
+
+    if (amRowEl) amRowEl.innerHTML = renderRowCells("amDays", modalDraftClinicSchedule.amDays);
+    if (pmRowEl) pmRowEl.innerHTML = renderRowCells("pmDays", modalDraftClinicSchedule.pmDays);
+    if (previewEl) previewEl.innerHTML = renderClinicScheduleTableHtml(modalDraftClinicSchedule, true);
+  }
+
+  window.__cycleModalCsCell = (bandKey, idx) => {
+    if (!modalDraftClinicSchedule || !Array.isArray(modalDraftClinicSchedule[bandKey])) return;
+    const cur = modalDraftClinicSchedule[bandKey][idx] || "○";
+    const nextIdx = (MATRIX_CELL_STATES.indexOf(cur) + 1) % MATRIX_CELL_STATES.length;
+    modalDraftClinicSchedule[bandKey][idx] = MATRIX_CELL_STATES[nextIdx];
+    renderModalClinicScheduleBuilderUI();
+  };
+
+  window.__applyModalCsPreset = (preset) => {
+    if (!modalDraftClinicSchedule) modalDraftClinicSchedule = createDefaultClinicSchedule();
+    if (preset === "standard") {
+      modalDraftClinicSchedule.amDays = ["○", "○", "○", "○", "○", "○"];
+      modalDraftClinicSchedule.pmDays = ["○", "○", "○", "休診", "○", "休診"];
+      modalDraftClinicSchedule.notes = "木曜（午後）・土曜（午後）・日曜・祝日休診";
+    } else if (preset === "weekday_all") {
+      modalDraftClinicSchedule.amDays = ["○", "○", "○", "○", "○", "休診"];
+      modalDraftClinicSchedule.pmDays = ["○", "○", "○", "○", "○", "休診"];
+      modalDraftClinicSchedule.notes = "土曜・日曜・祝日休診";
+    } else if (preset === "clear") {
+      modalDraftClinicSchedule.amDays = ["休診", "休診", "休診", "休診", "休診", "休診"];
+      modalDraftClinicSchedule.pmDays = ["休診", "休診", "休診", "休診", "休診", "休診"];
+      modalDraftClinicSchedule.notes = "";
+    }
+    renderModalClinicScheduleBuilderUI();
+  };
+
+  // =========================================================================
+  // 診療時間表ビルダー単体モーダル（病院・診療所 / 歯科）
   // =========================================================================
   function openClinicScheduleBuilderModal(preselectId = "") {
     if (!isClinicScheduleService()) return;
@@ -1341,7 +1408,7 @@
       </div>
 
       ${enableClinicSchedule ? `
-        <!-- 診療時間表ビルダーモーダル（ピンクヘッダー表・item.clinicSchedule 保存対応） -->
+        <!-- 診療時間表ビルダー単体モーダル（ピンクヘッダー表・item.clinicSchedule 保存対応） -->
         <div id="clinicScheduleBuilderModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/65 flex items-center justify-center p-2 sm:p-5">
           <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
             <div class="px-5 py-3.5 border-b border-slate-200 bg-pink-50 flex items-center justify-between gap-2">
@@ -1538,6 +1605,63 @@
               <div id="dynamicFormFields" class="space-y-4"></div>
             </div>
 
+            ${enableClinicSchedule ? `
+              <div id="modalClinicScheduleBuilder" class="border-t border-pink-200 pt-4 space-y-3 bg-pink-50/40 rounded-xl p-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-xs font-bold text-pink-900 uppercase tracking-wider">
+                      <i class="fa-solid fa-table-cells text-pink-600 mr-1"></i>診療時間・営業曜日表ビルダー
+                    </h3>
+                    <p class="text-[11px] text-slate-600">曜日セルをクリックして「○」「休診」「予約」などを切り替えられます（このまま保存されます）</p>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="window.__applyModalCsPreset('standard')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-pink-50 text-xs font-bold text-slate-700">標準(木土PM休)</button>
+                    <button type="button" onclick="window.__applyModalCsPreset('weekday_all')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-pink-50 text-xs font-bold text-slate-700">平日のみ</button>
+                    <button type="button" onclick="window.__applyModalCsPreset('clear')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-rose-50 text-xs text-rose-600">全休診</button>
+                  </div>
+                </div>
+
+                <div class="border border-slate-300 rounded-xl overflow-x-auto bg-white">
+                  <table class="w-full text-xs text-center border-collapse min-w-[560px]">
+                    <thead>
+                      <tr class="bg-pink-200/80 text-slate-900 font-bold border-b border-slate-300">
+                        <th class="px-2.5 py-2 border-r border-slate-300 w-44">診療時間</th>
+                        ${MATRIX_DAYS.map(d => `<th class="px-2 py-2 border-r border-slate-300 w-14">${d}</th>`).join("")}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="p-1.5 border border-slate-300 bg-slate-50/70">
+                          <textarea id="modalCsAmHoursInput" rows="2" placeholder="9:00〜12:30&#10;【受付 12:00まで】"
+                            class="w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold text-center bg-white"></textarea>
+                        </td>
+                        <td colspan="6" class="p-0"><table class="w-full border-collapse"><tr id="modalCsAmCellsRow"></tr></table></td>
+                      </tr>
+                      <tr>
+                        <td class="p-1.5 border border-slate-300 bg-slate-50/70">
+                          <textarea id="modalCsPmHoursInput" rows="2" placeholder="14:30〜18:00&#10;【受付 17:30まで】"
+                            class="w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold text-center bg-white"></textarea>
+                        </td>
+                        <td colspan="6" class="p-0"><table class="w-full border-collapse"><tr id="modalCsPmCellsRow"></tr></table></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="modalCsNotesInput" class="block text-xs font-bold text-slate-700 mb-1">注釈・休診日備考</label>
+                    <textarea id="modalCsNotesInput" rows="2" placeholder="例：木曜（午後）・土曜（午後）・日曜・祝日休診"
+                      class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs"></textarea>
+                  </div>
+                  <div>
+                    <div class="text-xs font-bold text-slate-700 mb-1">プレビュー</div>
+                    <div id="modalCsVisualPreviewBox" class="bg-white border border-slate-200 rounded-xl p-2.5"></div>
+                  </div>
+                </div>
+              </div>
+            ` : ""}
+
             <div class="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1718,6 +1842,31 @@
         draftClinicSchedule.notes = e.target.value;
         renderClinicScheduleBuilderUI();
       };
+
+      const mAmEl = document.getElementById("modalCsAmHoursInput");
+      const mPmEl = document.getElementById("modalCsPmHoursInput");
+      const mNotesEl = document.getElementById("modalCsNotesInput");
+      if (mAmEl) {
+        mAmEl.oninput = e => {
+          if (!modalDraftClinicSchedule) return;
+          modalDraftClinicSchedule.amHours = e.target.value;
+          renderModalClinicScheduleBuilderUI();
+        };
+      }
+      if (mPmEl) {
+        mPmEl.oninput = e => {
+          if (!modalDraftClinicSchedule) return;
+          modalDraftClinicSchedule.pmHours = e.target.value;
+          renderModalClinicScheduleBuilderUI();
+        };
+      }
+      if (mNotesEl) {
+        mNotesEl.oninput = e => {
+          if (!modalDraftClinicSchedule) return;
+          modalDraftClinicSchedule.notes = e.target.value;
+          renderModalClinicScheduleBuilderUI();
+        };
+      }
     }
 
     document.getElementById("openDisplayMasterBtn").onclick = openDisplayMasterModal;
@@ -2136,9 +2285,9 @@
               <h3 class="text-xs font-bold text-pink-900 uppercase tracking-wider">
                 <i class="fa-solid fa-table-cells text-pink-600 mr-1"></i>診療時間・営業曜日表
               </h3>
-              <button type="button" onclick="window.__closeDetailModal(); window.__openClinicScheduleBuilder('${item.id}')"
+              <button type="button" onclick="window.__closeDetailModal(); window.__editItem('${item.id}')"
                 class="px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 border border-pink-300 text-pink-900 text-xs font-bold">
-                <i class="fa-solid fa-pen-to-square mr-1"></i>診療時間表を編集
+                <i class="fa-solid fa-pen-to-square mr-1"></i>編集画面で診療時間表を変更
               </button>
             </div>
             ${scheduleTableHtml || `<div class="text-xs text-slate-400">診療時間表が未登録です</div>`}
@@ -2683,11 +2832,6 @@
             <span class="text-[11px] text-slate-400">更新: ${escapeHtml(item.updatedAt || "-")}</span>
             <div class="flex items-center gap-1.5 sm:gap-2">
               <button type="button" onclick="window.__deleteItem('${item.id}')" class="px-2 py-1 rounded text-xs text-rose-600 hover:bg-rose-50">削除</button>
-              ${enableClinicSchedule ? `
-                <button type="button" onclick="window.__openClinicScheduleBuilder('${item.id}')" class="px-2 py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 border border-pink-200 text-xs font-bold text-pink-900" title="この医療機関の診療時間表を編集">
-                  <i class="fa-solid fa-table-cells text-pink-600"></i>
-                </button>
-              ` : ""}
               <button type="button" onclick="window.__openDetailModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-teal-800 flex items-center gap-1">
                 <i class="fa-solid fa-up-right-from-square text-[11px]"></i><span>詳細を見る</span>
               </button>
@@ -2735,6 +2879,13 @@
       draftPhotos = getItemPhotos(item).map(p => ({ ...p }));
       draftAttachments = getItemAttachments(item).map(a => ({ ...a }));
 
+      if (item.clinicSchedule && typeof item.clinicSchedule === "object") {
+        modalDraftClinicSchedule = normalizeClinicSchedule(item.clinicSchedule);
+      } else {
+        modalDraftClinicSchedule = createDefaultClinicSchedule();
+        if (item.holidays) modalDraftClinicSchedule.notes = item.holidays;
+      }
+
       const cd = item.customData || {};
       (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
         if (f.type === "checkboxes") {
@@ -2758,9 +2909,11 @@
       });
     } else {
       document.getElementById("modalTitle").textContent = `${sub.name} 新規登録`;
+      modalDraftClinicSchedule = createDefaultClinicSchedule();
     }
 
     renderDraftMediaPreviews();
+    renderModalClinicScheduleBuilderUI();
     document.getElementById("facilityModal").classList.remove("hidden");
   }
 
@@ -2841,6 +2994,9 @@
       };
 
       if (isClinicScheduleService(canonicalServiceId)) {
+        const scSource = modalDraftClinicSchedule || existing?.clinicSchedule || createDefaultClinicSchedule();
+        record.clinicSchedule = normalizeClinicSchedule(scSource);
+
         const extractedDepts = extractDepartmentsForItem(record, schema);
         if (extractedDepts.length > 0) {
           const prevDepts = Array.isArray(record.customData.departments) ? record.customData.departments : [];
