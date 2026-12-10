@@ -5,7 +5,7 @@
 // =========================================================================
 window.CARENAVI_CONFIG = {
   // ★ここに現在お使いの Google Apps Script デプロイURL（.../exec）を設定してください
-  GAS_API_URL: "",
+  GAS_API_URL: "https://script.google.com/macros/s/AKfycbw6E2nuGsNkNoCXZ4zxiGgVpcjsYtoD-6_YzZnlLYDdVFYLIwOB1h-LdeNOMqtJ9Bga9g/exec",
 
   STORAGE_KEY: "carenavi_facilities_v2",
   LEGACY_STORAGE_KEY: "carenavi_facilities_v1",
