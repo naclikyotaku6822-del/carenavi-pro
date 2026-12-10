@@ -1,6 +1,7 @@
 // =========================================================================
 // ケアナビ Pro サービス種別専用ページ共通エンジン (service_engine.js)
-// ※ Google Drive URL保存方式 ＋ 福祉用具バケット表示修正 ＋ 一覧表示項目マスタ完全版
+// ※ Google Drive URL保存方式 ＋ 全サービスID正規化（医療院・短期入所・介護タクシー・事例）
+//    ＋ 訪問看護・訪問リハ在宅系バケット自動統合 ＋ 一覧表示項目マスタ完全版
 // =========================================================================
 (function () {
   const CFG = window.CARENAVI_CONFIG;
@@ -27,12 +28,23 @@
     title: ""
   };
 
+  function getCanonicalServiceId(rawId) {
+    const raw = String(rawId || "").trim();
+    if (!raw) return "";
+    if (typeof CFG.normalizeServiceId === "function") {
+      return CFG.normalizeServiceId(raw);
+    }
+    const resolved = CFG.resolveService(raw);
+    return (resolved && resolved.sub && resolved.sub.id) ? resolved.sub.id : raw;
+  }
+
   function getCurrentBucket() {
     const schema = window.PAGE_SCHEMA || {};
+    const canonical = getCanonicalServiceId(schema.serviceId);
     if (typeof CFG.getBucketByServiceId === "function") {
-      return CFG.getBucketByServiceId(schema.serviceId);
+      return CFG.getBucketByServiceId(canonical);
     }
-    const resolved = CFG.resolveService(schema.serviceId);
+    const resolved = CFG.resolveService(canonical);
     return (resolved && resolved.major && resolved.major.id) ? resolved.major.id : "sonota";
   }
 
@@ -50,14 +62,11 @@
 
   function resolveBucketForItem(item) {
     if (!item) return "sonota";
-    const st = String(item.serviceType || "").trim();
-    if (st === "fukushi_yougu" || st.includes("fukushi") || st.includes("福祉用具")) {
-      return "fukushi_yougu";
-    }
+    const canonical = getCanonicalServiceId(item.serviceType);
     if (typeof CFG.getBucketByServiceId === "function") {
-      return CFG.getBucketByServiceId(st);
+      return CFG.getBucketByServiceId(canonical);
     }
-    const resolved = CFG.resolveService(st);
+    const resolved = CFG.resolveService(canonical);
     return (resolved && resolved.major && resolved.major.id) ? resolved.major.id : "sonota";
   }
 
@@ -67,21 +76,10 @@
     const out = list.map(item => {
       if (!item || typeof item !== "object") return item;
       const rawType = String(item.serviceType || "").trim();
-      if (rawType === "kyotaku_ryoyo" || rawType === "medical_guidance" || rawType === "居宅療養管理指導") {
+      const canonical = getCanonicalServiceId(rawType);
+      if (canonical && canonical !== rawType) {
         changed = true;
-        return { ...item, serviceType: "yakkyoku" };
-      }
-      if (rawType === "byoin_shinryojo" || rawType === "訪問診療" || rawType === "往診") {
-        changed = true;
-        return { ...item, serviceType: "byouin_shinryojo" };
-      }
-      if (rawType === "訪問歯科" || rawType === "訪問歯科診療") {
-        changed = true;
-        return { ...item, serviceType: "shika" };
-      }
-      if (rawType === "福祉用具" || rawType === "福祉用具貸与" || rawType === "福祉用具販売" || rawType === "fukushi_taiyo") {
-        changed = true;
-        return { ...item, serviceType: "fukushi_yougu" };
+        return { ...item, serviceType: canonical };
       }
       return item;
     });
@@ -204,9 +202,11 @@
 
   function getResolvedDisplayConfig(schema) {
     const catalog = getAvailableDisplayCatalog(schema);
-    const serviceId = schema.serviceId;
+    const canonicalId = getCanonicalServiceId(schema.serviceId);
     const savedMap = (bucketMasters && bucketMasters.listDisplayConfig) || {};
-    const savedList = Array.isArray(savedMap[serviceId]) ? savedMap[serviceId] : null;
+    const savedList = Array.isArray(savedMap[canonicalId])
+      ? savedMap[canonicalId]
+      : (Array.isArray(savedMap[schema.serviceId]) ? savedMap[schema.serviceId] : null);
 
     if (!savedList || savedList.length === 0) {
       return catalog.map(c => ({ ...c, visible: c.defaultVisible }));
@@ -336,7 +336,7 @@
 
   async function saveDisplayMasterConfig() {
     const schema = window.PAGE_SCHEMA;
-    const serviceId = schema.serviceId;
+    const canonicalId = getCanonicalServiceId(schema.serviceId);
     if (!bucketMasters || typeof bucketMasters !== "object") {
       bucketMasters = {};
     }
@@ -344,7 +344,7 @@
       bucketMasters.listDisplayConfig = {};
     }
 
-    bucketMasters.listDisplayConfig[serviceId] = draftDisplayItems.map(item => ({
+    bucketMasters.listDisplayConfig[canonicalId] = draftDisplayItems.map(item => ({
       id: item.id,
       visible: Boolean(item.visible)
     }));
@@ -356,7 +356,7 @@
     document.getElementById("displayMasterModal").classList.add("hidden");
     applyFilters();
     await saveMastersToCloud();
-    showToast(`「${CFG.resolveService(serviceId).sub.name}」の一覧表示項目を保存しました`);
+    showToast(`「${CFG.resolveService(canonicalId).sub.name}」の一覧表示項目を保存しました`);
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
@@ -397,15 +397,17 @@
     }
   }
 
-  // ★修正箇所：serviceType の直接一致 ＋ resolveService 一致の両方で判定
   function getServiceFacilities() {
     const schema = window.PAGE_SCHEMA;
+    const targetCanonical = getCanonicalServiceId(schema.serviceId);
     return allFacilities.filter(f => {
       if (!f) return false;
       const rawType = String(f.serviceType || "").trim();
       if (rawType === schema.serviceId) return true;
+      const itemCanonical = getCanonicalServiceId(rawType);
+      if (itemCanonical && itemCanonical === targetCanonical) return true;
       const resolved = CFG.resolveService(rawType);
-      return resolved && resolved.sub && resolved.sub.id === schema.serviceId;
+      return resolved && resolved.sub && resolved.sub.id === targetCanonical;
     });
   }
 
@@ -515,18 +517,46 @@
             localStorage.setItem(getCurrentMastersStorageKey(), JSON.stringify(bucketMasters));
           } catch (e) {}
         }
-        if (Array.isArray(data.facilities)) {
-          const migrated = migrateFacilitiesList(data.facilities);
-          allFacilities = migrated.list.filter(x => resolveBucketForItem(x) === bucket);
-          try {
-            localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
-          } catch (storageErr) {
-            console.warn("localStorage容量上限のためキャッシュ保存をスキップしました", storageErr);
-          }
-          if (migrated.changed) {
-            await saveToCloud();
+        let list = Array.isArray(data.facilities) ? data.facilities : [];
+
+        // 訪問看護・訪問リハなど、以前 iryo_byoin バケットに保存されていたデータがある場合の自動統合救出
+        if (bucket === "kyotaku") {
+          const hasKangoOrRehab = list.some(x => {
+            const c = getCanonicalServiceId(x && x.serviceType);
+            return c === "houmon_kango" || c === "houmon_rehab";
+          });
+          if (!hasKangoOrRehab) {
+            try {
+              const iryoRes = await fetch(`${CFG.GAS_API_URL}?bucket=iryo_byoin&t=${Date.now()}`, { cache: "no-store" });
+              const iryoData = await iryoRes.json();
+              if (Array.isArray(iryoData.facilities)) {
+                const movedItems = iryoData.facilities.filter(x => {
+                  const c = getCanonicalServiceId(x && x.serviceType);
+                  return c === "houmon_kango" || c === "houmon_rehab";
+                });
+                if (movedItems.length > 0) {
+                  movedItems.forEach(m => {
+                    if (!list.some(existing => existing.id === m.id)) {
+                      list.push(m);
+                    }
+                  });
+                }
+              }
+            } catch (e) {}
           }
         }
+
+        const migrated = migrateFacilitiesList(list);
+        allFacilities = migrated.list.filter(x => resolveBucketForItem(x) === bucket);
+        try {
+          localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
+        } catch (storageErr) {
+          console.warn("localStorage容量上限のためキャッシュ保存をスキップしました", storageErr);
+        }
+        if (migrated.changed || list.length !== (Array.isArray(data.facilities) ? data.facilities.length : 0)) {
+          await saveToCloud();
+        }
+
         applyFilters();
         if (currentDetailId) {
           renderDetailModal(currentDetailId, false);
@@ -540,7 +570,6 @@
       setSyncBadge("error", "オフライン");
     }
   }
-
   async function saveToCloud() {
     const bucket = getCurrentBucket();
     const bucketKey = getCurrentBucketStorageKey();
@@ -803,12 +832,13 @@
       if (byId !== -1) return byId;
     }
 
+    const targetCanonical = getCanonicalServiceId(serviceId);
     const normCode = normalizeMatchKey(code);
     const normName = normalizeMatchKey(name);
 
     if (normCode) {
       const byCode = allFacilities.findIndex(f => {
-        const sameService = String(f.serviceType || "").trim() === serviceId || CFG.resolveService(f.serviceType).sub.id === serviceId;
+        const sameService = getCanonicalServiceId(f.serviceType) === targetCanonical;
         return sameService && normalizeMatchKey(f.code) === normCode;
       });
       if (byCode !== -1) return byCode;
@@ -816,7 +846,7 @@
 
     if (normName) {
       const byName = allFacilities.findIndex(f => {
-        const sameService = String(f.serviceType || "").trim() === serviceId || CFG.resolveService(f.serviceType).sub.id === serviceId;
+        const sameService = getCanonicalServiceId(f.serviceType) === targetCanonical;
         return sameService && normalizeMatchKey(f.name) === normName;
       });
       if (byName !== -1) return byName;
@@ -930,7 +960,7 @@
     const file = e.target.files && e.target.files[0];
     const previewBox = document.getElementById("serviceCsvPreviewBox");
     const execBtn = document.getElementById("executeServiceCsvImportBtn");
-    const serviceId = window.PAGE_SCHEMA.serviceId;
+    const serviceId = getCanonicalServiceId(window.PAGE_SCHEMA.serviceId);
     const customFields = Array.isArray(window.PAGE_SCHEMA.formFields) ? window.PAGE_SCHEMA.formFields : [];
     parsedCsvRows = [];
 
@@ -1009,7 +1039,7 @@
   async function executeServiceCsvImport() {
     if (!parsedCsvRows.length) return;
     const schema = window.PAGE_SCHEMA;
-    const serviceId = schema.serviceId;
+    const serviceId = getCanonicalServiceId(schema.serviceId);
     const customFields = Array.isArray(schema.formFields) ? schema.formFields : [];
     const isFacility = isFacilityMajorCategory(serviceId);
     const today = new Date().toISOString().split("T")[0];
@@ -2652,6 +2682,7 @@
 
   function openFormModal(editId = null) {
     const schema = window.PAGE_SCHEMA;
+    const canonicalId = getCanonicalServiceId(schema.serviceId);
     document.getElementById("facilityForm").reset();
     document.getElementById("formId").value = editId || "";
     draftPhotos = [];
@@ -2667,7 +2698,7 @@
     if (editId) {
       const item = allFacilities.find(f => f.id === editId);
       if (!item) return;
-      document.getElementById("formModalTitle").textContent = `${CFG.resolveService(schema.serviceId).sub.name} 編集`;
+      document.getElementById("formModalTitle").textContent = `${CFG.resolveService(canonicalId).sub.name} 編集`;
       document.getElementById("formName").value = item.name || "";
       document.getElementById("formCorp").value = item.corp || "";
       document.getElementById("formCode").value = item.code || "";
@@ -2713,7 +2744,7 @@
         }
       });
     } else {
-      document.getElementById("formModalTitle").textContent = `${CFG.resolveService(schema.serviceId).sub.name} 新規登録`;
+      document.getElementById("formModalTitle").textContent = `${CFG.resolveService(canonicalId).sub.name} 新規登録`;
       document.getElementById("formArea").value = "";
     }
 
@@ -2725,7 +2756,8 @@
   async function saveFacility(e) {
     e.preventDefault();
     const schema = window.PAGE_SCHEMA;
-    const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const canonicalId = getCanonicalServiceId(schema.serviceId);
+    const hideHoursAndHolidays = isFacilityMajorCategory(canonicalId);
     const id = document.getElementById("formId").value;
     const addrVal = document.getElementById("formAddress").value.trim();
     let mainArea = document.getElementById("formArea").value;
@@ -2769,7 +2801,7 @@
 
       const record = {
         id: id || generateAutoId(0),
-        serviceType: schema.serviceId,
+        serviceType: canonicalId,
         name: document.getElementById("formName").value.trim(),
         corp: document.getElementById("formCorp").value.trim(),
         code: document.getElementById("formCode").value.trim(),
