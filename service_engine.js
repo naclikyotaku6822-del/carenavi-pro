@@ -1,51 +1,72 @@
 // =========================================================================
-// ケアナビ Pro サービス種別専用ページ共通エンジン (service_engine.js)
-// ※ Google Drive URL保存方式 ＋ 全サービスID正規化（医療院・短期入所（生活、療養）統合・介護タクシー・事例）
-//    ＋ 訪問看護・訪問リハ在宅系バケット自動統合 ＋ 一覧表示項目マスタ完全版
+// ケアナビ Pro 共通エンジン (service_engine.js)
+// ※ 6バケット完全分離・高速読み込み ＋ サービス別「一覧表示項目マスタ」
+//    ＋ 住所→担当地域包括自動判定 ＋ 事業所詳細モーダル(#detail=ID直リンク)
+//    ＋ Google Drive自動保存(写真・資料) ＋ CSV入出力 ＋ 一括削除
+//    ＋ トップフリーワード検索 ＋ 絞り込み内移動時間 ＋ スマホドロワー完結UI
 // =========================================================================
 (function () {
   const CFG = window.CARENAVI_CONFIG;
   let allFacilities = [];
-  let bucketMasters = {};
-  let filterState = {
+  let bucketMasters = {}; // { [canonicalServiceId]: [ { id, visible }, ... ] }
+  let draftDisplayItems = [];
+  let parsedCsvRows = [];
+  let draftPhotos = [];
+  let draftAttachments = [];
+  let isAreaManuallyOverridden = false;
+  let cardSlideIndex = {};
+  let lightboxState = { photos: [], index: 0, title: "" };
+  let currentDetailId = null;
+
+  const filterState = {
     keyword: "",
     favoriteOnly: false,
     mainAreas: [],
     customFilters: {}
   };
 
-  let draftPhotos = [];
-  let draftAttachments = [];
-  let draftDisplayItems = [];
-  let isAreaManuallyOverridden = false;
-  let parsedCsvRows = [];
-  let currentDetailId = null;
-
-  const cardSlideIndex = {};
-  let lightboxState = {
-    photos: [],
-    index: 0,
-    title: ""
-  };
-
   function getCanonicalServiceId(rawId) {
-    const raw = String(rawId || "").trim();
-    if (!raw) return "";
+    const s = String(rawId || "").trim();
+    if (s === "tanki_ryoyo") return "tanki_seikatsu";
     if (typeof CFG.normalizeServiceId === "function") {
-      return CFG.normalizeServiceId(raw);
+      return CFG.normalizeServiceId(s);
     }
-    const resolved = CFG.resolveService(raw);
-    return (resolved && resolved.sub && resolved.sub.id) ? resolved.sub.id : raw;
+    return s;
+  }
+
+  function isFacilityMajorCategory(serviceId) {
+    const { major } = CFG.resolveService(serviceId);
+    return major && major.id === "shisetsu";
+  }
+
+  function formatSchemaLabel(label) {
+    return String(label || "")
+      .replace(/（※情報更新日時点）/g, "")
+      .replace(/\(※情報更新日時点\)/g, "")
+      .trim();
+  }
+
+  function expandLegacyWeekendValues(arr) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    arr.forEach(v => {
+      if (v === "土日祝対応") {
+        ["土曜対応", "日曜対応", "祝日対応"].forEach(day => {
+          if (!out.includes(day)) out.push(day);
+        });
+      } else if (!out.includes(v)) {
+        out.push(v);
+      }
+    });
+    return out;
   }
 
   function getCurrentBucket() {
     const schema = window.PAGE_SCHEMA || {};
-    const canonical = getCanonicalServiceId(schema.serviceId);
-    if (typeof CFG.getBucketByServiceId === "function") {
-      return CFG.getBucketByServiceId(canonical);
+    if (typeof CFG.getBucketForService === "function") {
+      return CFG.getBucketForService(schema.serviceId);
     }
-    const resolved = CFG.resolveService(canonical);
-    return (resolved && resolved.major && resolved.major.id) ? resolved.major.id : "sonota";
+    return "sonota";
   }
 
   function getCurrentBucketStorageKey() {
@@ -57,193 +78,89 @@
   }
 
   function getCurrentMastersStorageKey() {
-    return `carenavi_masters_v1_${getCurrentBucket()}`;
-  }
-
-  function resolveBucketForItem(item) {
-    if (!item) return "sonota";
-    const canonical = getCanonicalServiceId(item.serviceType);
-    if (typeof CFG.getBucketByServiceId === "function") {
-      return CFG.getBucketByServiceId(canonical);
+    const bucket = getCurrentBucket();
+    if (typeof CFG.getMastersStorageKey === "function") {
+      return CFG.getMastersStorageKey(bucket);
     }
-    const resolved = CFG.resolveService(canonical);
-    return (resolved && resolved.major && resolved.major.id) ? resolved.major.id : "sonota";
+    return `carenavi_masters_v3_${bucket}`;
   }
 
-  function migrateFacilitiesList(list) {
-    if (!Array.isArray(list)) return { list: [], changed: false };
-    let changed = false;
-    const out = list.map(item => {
-      if (!item || typeof item !== "object") return item;
-      const rawType = String(item.serviceType || "").trim();
-      const canonical = getCanonicalServiceId(rawType);
-      if (canonical && canonical !== rawType) {
-        changed = true;
-        return { ...item, serviceType: canonical };
-      }
-      return item;
-    });
-    return { list: out, changed };
-  }
-
-  function expandLegacyWeekendValues(arr) {
-    if (!Array.isArray(arr)) return [];
-    const out = [];
-    arr.forEach(v => {
-      const s = String(v || "").trim();
-      if (!s) return;
-      if (s === "土日祝営業" || s === "土日祝営業あり") {
-        if (!out.includes("土曜営業")) out.push("土曜営業");
-        if (!out.includes("日祝営業")) out.push("日祝営業");
-      } else if (s === "土日祝・夜間対応可" || s === "土日祝対応可") {
-        if (!out.includes("土曜対応可")) out.push("土曜対応可");
-        if (!out.includes("日祝対応可")) out.push("日祝対応可");
-        if (s.includes("夜間") && !out.includes("夜間・早朝対応可")) out.push("夜間・早朝対応可");
-      } else {
-        if (!out.includes(s)) out.push(s);
-      }
-    });
-    return out;
-  }
-
-  function generateAutoId(idx = 0) {
-    const rand = Math.random().toString(36).slice(2, 6);
-    return `fac_${Date.now()}_${idx}_${rand}`;
-  }
-
-  function isFacilityMajorCategory(serviceId) {
-    const resolved = CFG.resolveService(serviceId);
-    return resolved && resolved.major && resolved.major.id === "shisetsu";
-  }
-
-  function formatSchemaLabel(label) {
-    const s = String(label || "");
-    if (!s.includes("空室状況") || s.includes("情報更新日時点")) return s;
-    return s.replace("空室状況", "空室状況（※情報更新日時点）");
+  function generateAutoId(seq = 0) {
+    return "fac_" + Date.now() + "_" + seq + "_" + Math.random().toString(36).slice(2, 6);
   }
 
   // =========================================================================
-  // Google Drive へアップロードして URL を取得する共通関数
+  // サービス別「一覧表示項目マスタ」（選択肢単位でON/OFF・並べ替え）
   // =========================================================================
-  async function uploadDataUrlToDrive(dataUrl, fileName, mimeType) {
-    const src = String(dataUrl || "");
-    if (!src.startsWith("data:")) return src;
-    if (!CFG.GAS_API_URL) return src;
-
-    const res = await fetch(CFG.GAS_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "upload_file",
-        bucket: getCurrentBucket(),
-        fileName: fileName || `upload_${Date.now()}`,
-        mimeType: mimeType || "",
-        dataUrl: src
-      })
-    });
-    const result = await res.json();
-    if (result.status === "ok" && result.url) {
-      return result.url;
-    }
-    throw new Error(result.message || "Google Driveへのアップロードに失敗しました");
-  }
-
-  // =========================================================================
-  // サービス別「一覧表示項目マスタ」定義・取得・編集ロジック
-  // =========================================================================
-  function getAvailableDisplayCatalog(schema) {
+  function getDefaultDisplayCatalog(schema) {
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
-    const baseItems = [
-      { id: "base:corp_code", label: "運営法人名・事業所番号", group: "基本", defaultVisible: true },
-      { id: "base:phone", label: "電話番号 1（代表）", group: "基本", defaultVisible: true },
-      { id: "base:phone2", label: "電話番号 2（直通・携帯）", group: "基本", defaultVisible: true },
-      { id: "base:fax", label: "FAX番号", group: "基本", defaultVisible: true },
-      { id: "base:contact", label: "窓口担当者", group: "基本", defaultVisible: true },
-      { id: "base:address", label: "所在地（住所）", group: "基本", defaultVisible: true },
-      { id: "base:areaText", label: "対応エリア（記述）", group: "基本", defaultVisible: true },
-      ...(hideHoursAndHolidays ? [] : [
-        { id: "base:hours", label: "営業時間", group: "基本", defaultVisible: true },
-        { id: "base:holidays", label: "定休日", group: "基本", defaultVisible: false }
-      ]),
-      { id: "base:attachments", label: "パンフレット・添付資料ボタン", group: "基本", defaultVisible: true },
-      { id: "base:memo", label: "ケアマネ共有メモ", group: "基本", defaultVisible: true }
+    const items = [
+      { id: "base:corp_code", label: "運営法人名・事業所番号", group: "基本情報", defaultVisible: true },
+      { id: "base:phone", label: "電話番号 1（代表）", group: "基本情報", defaultVisible: true },
+      { id: "base:phone2", label: "電話番号 2（直通・携帯）", group: "基本情報", defaultVisible: true },
+      { id: "base:fax", label: "FAX番号", group: "基本情報", defaultVisible: true },
+      { id: "base:contact", label: "窓口担当者", group: "基本情報", defaultVisible: true },
+      { id: "base:address", label: "所在地（住所・地図リンク）", group: "基本情報", defaultVisible: true },
+      { id: "base:areaText", label: "対応エリア（詳細）", group: "基本情報", defaultVisible: true }
     ];
 
-    const customItems = [];
+    if (!hideHoursAndHolidays) {
+      items.push({ id: "base:hours", label: "営業時間", group: "基本情報", defaultVisible: true });
+      items.push({ id: "base:holidays", label: "定休日", group: "基本情報", defaultVisible: true });
+    }
+
     (schema.formFields || []).forEach(f => {
-      const parentShort = f.shortLabel || formatSchemaLabel(f.label);
-      if (f.type === "checkboxes" && Array.isArray(f.options) && f.options.length > 0) {
+      const cleanFieldLabel = formatSchemaLabel(f.label);
+      if (f.type === "checkboxes" && Array.isArray(f.options)) {
         f.options.forEach(opt => {
-          customItems.push({
+          items.push({
             id: `option:${f.key}:${opt}`,
             fieldKey: f.key,
             optionValue: opt,
-            parentLabel: parentShort,
             label: opt,
-            group: "選択肢",
+            group: cleanFieldLabel,
             defaultVisible: true
           });
         });
       } else {
-        customItems.push({
+        items.push({
           id: `custom:${f.key}`,
           fieldKey: f.key,
-          label: formatSchemaLabel(f.label),
-          shortLabel: f.shortLabel || f.label,
-          fieldType: f.type,
-          group: "専用",
+          label: cleanFieldLabel,
+          shortLabel: cleanFieldLabel.replace(/（.*?）/g, "").trim() || cleanFieldLabel,
+          group: "詳細テキスト項目",
           defaultVisible: true
         });
       }
     });
 
-    return [...baseItems, ...customItems];
+    items.push({ id: "base:attachments", label: "パンフレット・添付資料", group: "基本情報", defaultVisible: true });
+    items.push({ id: "base:memo", label: "ケアマネ共有メモ・特色", group: "基本情報", defaultVisible: true });
+
+    return items;
   }
 
   function getResolvedDisplayConfig(schema) {
-    const catalog = getAvailableDisplayCatalog(schema);
+    const catalog = getDefaultDisplayCatalog(schema);
     const canonicalId = getCanonicalServiceId(schema.serviceId);
-    const savedMap = (bucketMasters && bucketMasters.listDisplayConfig) || {};
-    const savedList = Array.isArray(savedMap[canonicalId])
-      ? savedMap[canonicalId]
-      : (Array.isArray(savedMap[schema.serviceId]) ? savedMap[schema.serviceId] : null);
-
-    if (!savedList || savedList.length === 0) {
-      return catalog.map(c => ({ ...c, visible: c.defaultVisible }));
-    }
-
-    const catalogById = {};
-    catalog.forEach(c => { catalogById[c.id] = c; });
-
-    const expandedSaved = [];
-    savedList.forEach(entry => {
-      const id = typeof entry === "string" ? entry : entry.id;
-      const visible = typeof entry === "string" ? true : Boolean(entry.visible);
-      if (id && id.startsWith("custom:") && !catalogById[id]) {
-        const fKey = id.slice("custom:".length);
-        catalog.forEach(c => {
-          if (c.id.startsWith(`option:${fKey}:`)) {
-            expandedSaved.push({ id: c.id, visible });
-          }
-        });
-      } else {
-        expandedSaved.push({ id, visible });
-      }
-    });
-
+    const saved = Array.isArray(bucketMasters[canonicalId]) ? bucketMasters[canonicalId] : [];
+    const map = new Map(catalog.map(c => [c.id, { ...c, visible: c.defaultVisible }]));
     const ordered = [];
     const seen = new Set();
 
-    expandedSaved.forEach(entry => {
-      if (catalogById[entry.id] && !seen.has(entry.id)) {
-        seen.add(entry.id);
-        ordered.push({ ...catalogById[entry.id], visible: entry.visible });
+    saved.forEach(s => {
+      if (s && map.has(s.id) && !seen.has(s.id)) {
+        const item = map.get(s.id);
+        item.visible = Boolean(s.visible);
+        ordered.push(item);
+        seen.add(s.id);
       }
     });
 
     catalog.forEach(c => {
       if (!seen.has(c.id)) {
-        ordered.push({ ...c, visible: c.defaultVisible });
+        ordered.push(map.get(c.id));
+        seen.add(c.id);
       }
     });
 
@@ -252,7 +169,7 @@
 
   function openDisplayMasterModal() {
     const schema = window.PAGE_SCHEMA;
-    draftDisplayItems = getResolvedDisplayConfig(schema);
+    draftDisplayItems = getResolvedDisplayConfig(schema).map(x => ({ ...x }));
     renderDisplayMasterList();
     document.getElementById("displayMasterModal").classList.remove("hidden");
   }
@@ -261,43 +178,28 @@
     const container = document.getElementById("displayMasterList");
     if (!container) return;
 
-    container.innerHTML = draftDisplayItems.map((item, idx) => {
-      const isBase = item.id.startsWith("base:");
-      const isOption = item.id.startsWith("option:");
-      let badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-teal-50 text-teal-700 border border-teal-200">専用</span>`;
-      if (isBase) {
-        badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-slate-100 text-slate-600">基本</span>`;
-      } else if (isOption) {
-        badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-amber-50 text-amber-800 border border-amber-200">選択</span>`;
-      }
-
-      return `
-        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${item.visible ? 'bg-white border-slate-200' : 'bg-slate-50/80 border-slate-200/70 opacity-65'}">
-          <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer select-none">
-            <input type="checkbox" ${item.visible ? "checked" : ""}
-              onchange="window.__toggleDisplayMasterItem(${idx}, this.checked)"
-              class="w-4 h-4 rounded text-indigo-600 shrink-0" />
-            ${badgeHtml}
-            <div class="min-w-0 flex-1">
-              <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(item.label)}</div>
-              ${isOption && item.parentLabel ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(item.parentLabel)}</div>` : ""}
-            </div>
-          </label>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="window.__moveDisplayMasterItem(${idx}, -1)" ${idx === 0 ? "disabled" : ""}
-              title="上へ移動"
-              class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-30 text-slate-600 text-xs flex items-center justify-center">
-              <i class="fa-solid fa-arrow-up"></i>
-            </button>
-            <button type="button" onclick="window.__moveDisplayMasterItem(${idx}, 1)" ${idx === draftDisplayItems.length - 1 ? "disabled" : ""}
-              title="下へ移動"
-              class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-30 text-slate-600 text-xs flex items-center justify-center">
-              <i class="fa-solid fa-arrow-down"></i>
-            </button>
+    container.innerHTML = draftDisplayItems.map((item, idx) => `
+      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${item.visible ? "bg-white border-slate-200" : "bg-slate-50 border-slate-200/70 opacity-65"}">
+        <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+          <input type="checkbox" ${item.visible ? "checked" : ""} onchange="window.__toggleDisplayMasterItem(${idx}, this.checked)"
+            class="w-4 h-4 rounded text-indigo-600 shrink-0" />
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(item.label)}</div>
+            <div class="text-[10px] text-slate-500 truncate">${escapeHtml(item.group)}</div>
           </div>
+        </label>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="window.__moveDisplayMasterItem(${idx}, -1)" ${idx === 0 ? "disabled" : ""}
+            title="上へ移動" class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 text-slate-600 text-xs flex items-center justify-center">
+            <i class="fa-solid fa-arrow-up"></i>
+          </button>
+          <button type="button" onclick="window.__moveDisplayMasterItem(${idx}, 1)" ${idx === draftDisplayItems.length - 1 ? "disabled" : ""}
+            title="下へ移動" class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 text-slate-600 text-xs flex items-center justify-center">
+            <i class="fa-solid fa-arrow-down"></i>
+          </button>
         </div>
-      `;
-    }).join("");
+      </div>
+    `).join("");
   }
 
   window.__toggleDisplayMasterItem = (idx, checked) => {
@@ -326,88 +228,66 @@
 
   function resetDisplayMasterDraft() {
     const schema = window.PAGE_SCHEMA;
-    draftDisplayItems = getAvailableDisplayCatalog(schema).map(c => ({
-      ...c,
-      visible: c.defaultVisible
-    }));
+    draftDisplayItems = getDefaultDisplayCatalog(schema).map(c => ({ ...c, visible: c.defaultVisible }));
     renderDisplayMasterList();
-    showToast("初期設定に戻しました（「保存する」で確定します）");
   }
 
   async function saveDisplayMasterConfig() {
     const schema = window.PAGE_SCHEMA;
     const canonicalId = getCanonicalServiceId(schema.serviceId);
-    if (!bucketMasters || typeof bucketMasters !== "object") {
-      bucketMasters = {};
-    }
-    if (!bucketMasters.listDisplayConfig || typeof bucketMasters.listDisplayConfig !== "object") {
-      bucketMasters.listDisplayConfig = {};
-    }
-
-    bucketMasters.listDisplayConfig[canonicalId] = draftDisplayItems.map(item => ({
+    bucketMasters[canonicalId] = draftDisplayItems.map(item => ({
       id: item.id,
       visible: Boolean(item.visible)
     }));
-
-    try {
-      localStorage.setItem(getCurrentMastersStorageKey(), JSON.stringify(bucketMasters));
-    } catch (e) {}
-
     document.getElementById("displayMasterModal").classList.add("hidden");
     applyFilters();
     await saveMastersToCloud();
-    showToast(`「${CFG.resolveService(canonicalId).sub.name}」の一覧表示項目を保存しました`);
+    showToast("一覧表示項目の設定を保存しました");
   }
 
-  document.addEventListener("DOMContentLoaded", async () => {
-    const schema = window.PAGE_SCHEMA;
-    if (!schema) return;
-
-    renderPageShell(schema);
-    loadLocalCache();
-    initSidebarFilters(schema);
-    initFormFields(schema);
-    applyFilters();
-    handleHashRouting();
-
-    if (typeof window.initDriveTimeWidget === "function") {
-      window.initDriveTimeWidget();
+  // =========================================================================
+  // Google Drive ファイルアップロード共通ヘルパー
+  // =========================================================================
+  async function uploadDataUrlToDrive(dataUrl, fileName, mimeType) {
+    if (!CFG.GAS_API_URL) return dataUrl;
+    const res = await fetch(CFG.GAS_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "upload_file",
+        fileName: fileName,
+        mimeType: mimeType,
+        dataUrl: dataUrl
+      })
+    });
+    const result = await res.json();
+    if (result.status === "ok" && result.url) {
+      return result.url;
     }
+    throw new Error(result.message || "Google Driveへのアップロードに失敗しました");
+  }
 
-    if (CFG.GAS_API_URL) {
-      await syncFromCloud(false);
+  function normalizeItemArea(item) {
+    if (!item) return "";
+    if (item.area && CFG.AREAS.includes(item.area)) return item.area;
+    if (item.area && typeof CFG.normalizeAreaName === "function") {
+      const n = CFG.normalizeAreaName(item.area);
+      if (n) return n;
     }
-  });
-
-  window.addEventListener("hashchange", handleHashRouting);
-
-  function handleHashRouting() {
-    const hash = window.location.hash || "";
-    const match = hash.match(/^#detail=(.+)$/);
-    if (match) {
-      const targetId = decodeURIComponent(match[1]);
-      const exists = allFacilities.some(f => f.id === targetId);
-      if (exists) {
-        renderDetailModal(targetId, false);
-        return;
-      }
+    if (item.address && typeof CFG.detectHoukatsuByAddress === "function") {
+      return CFG.detectHoukatsuByAddress(item.address);
     }
-    if (currentDetailId) {
-      closeDetailModal(false);
-    }
+    return item.area || "";
   }
 
   function getServiceFacilities() {
     const schema = window.PAGE_SCHEMA;
+    if (!schema) return [];
     const targetCanonical = getCanonicalServiceId(schema.serviceId);
-    return allFacilities.filter(f => {
-      if (!f) return false;
-      const rawType = String(f.serviceType || "").trim();
-      if (rawType === schema.serviceId) return true;
-      const itemCanonical = getCanonicalServiceId(rawType);
-      if (itemCanonical && itemCanonical === targetCanonical) return true;
-      const resolved = CFG.resolveService(rawType);
-      return resolved && resolved.sub && resolved.sub.id === targetCanonical;
+    return allFacilities.filter(item => {
+      if (!item || typeof item !== "object") return false;
+      const itemCanonical = getCanonicalServiceId(item.serviceType);
+      return itemCanonical === targetCanonical;
     });
   }
 
@@ -418,35 +298,30 @@
 
     return baseList.filter(item => {
       if (filterState.favoriteOnly && !item.favorite) return false;
-
       const normArea = normalizeItemArea(item);
-      if (filterState.mainAreas.length > 0 && !filterState.mainAreas.includes(normArea)) {
-        return false;
-      }
+      if (filterState.mainAreas.length > 0 && !filterState.mainAreas.includes(normArea)) return false;
 
-      const customData = item.customData || {};
+      const cd = item.customData || {};
       for (const group of (schema.filterGroups || [])) {
         const selected = filterState.customFilters[group.key] || [];
         if (selected.length === 0) continue;
-        const rawItemVals = Array.isArray(customData[group.key])
-          ? customData[group.key]
-          : (customData[group.key] ? [customData[group.key]] : []);
-        const itemVals = expandLegacyWeekendValues(rawItemVals);
-        const fallbackVals = expandLegacyWeekendValues([
-          ...itemVals,
-          ...(item.medicalCares || []),
-          ...(item.additions || [])
-        ]);
+        const val = cd[group.key];
+        const rawArr = Array.isArray(val) ? val : (val ? [val] : []);
+        const valArr = expandLegacyWeekendValues(rawArr);
         if (group.mode === "AND") {
-          if (!selected.every(v => fallbackVals.includes(v))) return false;
+          if (!selected.every(s => valArr.includes(s))) return false;
         } else {
-          if (!selected.some(v => fallbackVals.includes(v))) return false;
+          if (!selected.some(s => valArr.includes(s))) return false;
         }
       }
 
       if (kw) {
-        const blob = [item.name, item.corp, item.phone, item.phone2, item.fax, item.address, normArea, item.areaText, item.homepage, item.contact, item.memo, JSON.stringify(customData)].join(" ").toLowerCase();
-        if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
+        const blob = [
+          item.name, item.corp, item.code, item.phone, item.phone2,
+          item.address, normArea, item.areaText, item.contact, item.memo,
+          JSON.stringify(cd)
+        ].join(" ").toLowerCase();
+        if (!kw.split(/\s+/).every(t => blob.includes(t))) return false;
       }
       return true;
     });
@@ -454,120 +329,115 @@
 
   window.getCategoryFacilities = getServiceFacilities;
   window.getFilteredTargetFacilities = getFilteredTargetFacilities;
-  window.getAllFacilities = () => allFacilities;
   window.applyFilters = applyFilters;
 
-  function normalizeItemArea(item) {
-    if (!item) return "";
-    if (typeof CFG.normalizeAreaName === "function") {
-      return CFG.normalizeAreaName(item.area);
+  document.addEventListener("DOMContentLoaded", async () => {
+    const schema = window.PAGE_SCHEMA;
+    if (!schema) return;
+
+    renderPageShell(schema);
+    initSidebarFilters(schema);
+    initFormFields(schema);
+    if (typeof window.initDriveTimeWidget === "function") {
+      window.initDriveTimeWidget();
     }
-    return item.area || "";
+
+    await loadData();
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        const lb = document.getElementById("photoLightbox");
+        if (lb && !lb.classList.contains("hidden")) {
+          lb.classList.add("hidden");
+          return;
+        }
+        const dm = document.getElementById("detailModal");
+        if (dm && !dm.classList.contains("hidden")) {
+          closeDetailModal(true);
+          return;
+        }
+        const fd = document.getElementById("filterDrawer");
+        if (fd && !fd.classList.contains("hidden") && window.innerWidth < 1024) {
+          closeFilterDrawer();
+          return;
+        }
+      }
+    });
+
+    window.addEventListener("hashchange", checkHashAndOpenDetail);
+  });
+
+  function checkHashAndOpenDetail() {
+    const h = window.location.hash || "";
+    if (h.startsWith("#detail=")) {
+      const targetId = decodeURIComponent(h.slice("#detail=".length));
+      if (targetId && allFacilities.some(f => f.id === targetId)) {
+        renderDetailModal(targetId, false);
+      }
+    }
   }
 
-  function loadLocalCache() {
-    const bucket = getCurrentBucket();
+  async function loadData() {
     const bucketKey = getCurrentBucketStorageKey();
-    try {
-      const mRaw = localStorage.getItem(getCurrentMastersStorageKey());
-      if (mRaw) {
-        bucketMasters = JSON.parse(mRaw) || {};
-      }
-    } catch (e) {
-      bucketMasters = {};
-    }
+    const masterKey = getCurrentMastersStorageKey();
 
     try {
-      const v3 = localStorage.getItem(bucketKey);
-      if (v3) {
-        const parsed = JSON.parse(v3);
-        const migrated = migrateFacilitiesList(parsed);
-        allFacilities = migrated.list.filter(x => resolveBucketForItem(x) === bucket);
-        return;
+      const cached = localStorage.getItem(bucketKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) allFacilities = parsed;
       }
+    } catch (e) {}
 
-      const f2 = localStorage.getItem(CFG.STORAGE_KEY);
-      const f1 = localStorage.getItem(CFG.LEGACY_STORAGE_KEY);
-      const merged = [];
-      if (f2) merged.push(...JSON.parse(f2));
-      if (f1) JSON.parse(f1).forEach(x => { if (!merged.some(m => m.id === x.id)) merged.push(x); });
-      const migrated = migrateFacilitiesList(merged);
-      allFacilities = migrated.list.filter(x => resolveBucketForItem(x) === bucket);
-      if (allFacilities.length > 0) {
-        try {
-          localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
-        } catch (e) {}
+    try {
+      const cachedMasters = localStorage.getItem(masterKey);
+      if (cachedMasters) {
+        const parsedM = JSON.parse(cachedMasters);
+        if (parsedM && typeof parsedM === "object") bucketMasters = parsedM;
       }
-    } catch (e) {
-      allFacilities = [];
+    } catch (e) {}
+
+    applyFilters();
+    checkHashAndOpenDetail();
+
+    if (CFG.GAS_API_URL) {
+      await syncFromCloud(false);
     }
   }
 
   async function syncFromCloud(manual = false) {
+    if (!CFG.GAS_API_URL) return;
     const bucket = getCurrentBucket();
     const bucketKey = getCurrentBucketStorageKey();
+    const masterKey = getCurrentMastersStorageKey();
+
     setSyncBadge("loading", "同期中...");
     try {
       const res = await fetch(`${CFG.GAS_API_URL}?bucket=${encodeURIComponent(bucket)}&t=${Date.now()}`, { cache: "no-store" });
       const data = await res.json();
-      if (data.status === "ok" || data.status === "success") {
+      if (data.status === "ok" && Array.isArray(data.facilities)) {
+        allFacilities = data.facilities;
         if (data.masters && typeof data.masters === "object") {
           bucketMasters = data.masters;
           try {
-            localStorage.setItem(getCurrentMastersStorageKey(), JSON.stringify(bucketMasters));
+            localStorage.setItem(masterKey, JSON.stringify(bucketMasters));
           } catch (e) {}
         }
-        let list = Array.isArray(data.facilities) ? data.facilities : [];
-
-        // 訪問看護・訪問リハなど、以前 iryo_byoin バケットに保存されていたデータがある場合の自動統合救出
-        if (bucket === "kyotaku") {
-          const hasKangoOrRehab = list.some(x => {
-            const c = getCanonicalServiceId(x && x.serviceType);
-            return c === "houmon_kango" || c === "houmon_rehab";
-          });
-          if (!hasKangoOrRehab) {
-            try {
-              const iryoRes = await fetch(`${CFG.GAS_API_URL}?bucket=iryo_byoin&t=${Date.now()}`, { cache: "no-store" });
-              const iryoData = await iryoRes.json();
-              if (Array.isArray(iryoData.facilities)) {
-                const movedItems = iryoData.facilities.filter(x => {
-                  const c = getCanonicalServiceId(x && x.serviceType);
-                  return c === "houmon_kango" || c === "houmon_rehab";
-                });
-                if (movedItems.length > 0) {
-                  movedItems.forEach(m => {
-                    if (!list.some(existing => existing.id === m.id)) {
-                      list.push(m);
-                    }
-                  });
-                }
-              }
-            } catch (e) {}
-          }
-        }
-
-        const migrated = migrateFacilitiesList(list);
-        allFacilities = migrated.list.filter(x => resolveBucketForItem(x) === bucket);
         try {
           localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
         } catch (storageErr) {
           console.warn("localStorage容量上限のためキャッシュ保存をスキップしました", storageErr);
         }
-        if (migrated.changed || list.length !== (Array.isArray(data.facilities) ? data.facilities.length : 0)) {
-          await saveToCloud();
-        }
-
         applyFilters();
-        if (currentDetailId) {
-          renderDetailModal(currentDetailId, false);
-        } else {
-          handleHashRouting();
-        }
+        checkHashAndOpenDetail();
         setSyncBadge("ok", "クラウド同期済");
-        if (manual) showToast("最新データを取得しました");
+        if (manual) showToast("最新データに同期しました");
+      } else {
+        throw new Error(data.message || "取得失敗");
       }
     } catch (e) {
       setSyncBadge("error", "オフライン");
+      if (manual) showToast("クラウド同期に失敗しました");
     }
   }
   async function saveToCloud() {
@@ -597,7 +467,7 @@
       }
     } catch (e) {
       setSyncBadge("error", "保存エラー");
-      showToast("クラウド保存でエラーが発生しました");
+      showToast("クラウド保存エラー: " + (e.message || e));
     }
   }
 
@@ -626,7 +496,7 @@
       }
     } catch (e) {
       setSyncBadge("error", "設定保存エラー");
-      showToast("表示項目設定のクラウド保存でエラーが発生しました");
+      showToast("表示項目設定のクラウド保存エラー: " + (e.message || e));
     }
   }
 
@@ -638,6 +508,20 @@
     if (state === "loading") icon.className = "fa-solid fa-arrows-rotate fa-spin text-teal-600";
     else if (state === "ok") icon.className = "fa-solid fa-cloud-check text-emerald-600";
     else icon.className = "fa-solid fa-cloud-exclamation text-rose-500";
+  }
+
+  function openFilterDrawer() {
+    const drawer = document.getElementById("filterDrawer");
+    if (!drawer) return;
+    drawer.classList.remove("hidden");
+    document.body.classList.add("overflow-hidden", "lg:overflow-auto");
+  }
+
+  function closeFilterDrawer() {
+    const drawer = document.getElementById("filterDrawer");
+    if (!drawer) return;
+    drawer.classList.add("hidden");
+    document.body.classList.remove("overflow-hidden", "lg:overflow-auto");
   }
 
   function renderPageShell(schema) {
@@ -687,50 +571,78 @@
       </header>
 
       <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row min-h-[calc(100vh-4rem)]">
-        <aside id="filterDrawer" class="hidden lg:block fixed inset-0 z-40 lg:static lg:z-auto bg-slate-900/50 lg:bg-transparent">
-          <div class="w-[86vw] max-w-[340px] lg:w-80 xl:w-[340px] h-full lg:h-auto bg-white lg:border-r border-slate-200 p-4 overflow-y-auto space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+        <!-- 絞り込みサイドバー（スマホでは全画面オーバーレイ＋下部確定ボタン付き） -->
+        <aside id="filterDrawer" class="hidden lg:block fixed inset-0 z-50 lg:static lg:z-auto bg-slate-900/60 lg:bg-transparent">
+          <div id="filterDrawerPanel" class="w-[88vw] max-w-[360px] lg:w-80 xl:w-[340px] h-full lg:h-auto bg-white lg:border-r border-slate-200 flex flex-col">
+            <!-- ドロワーヘッダー -->
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
               <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
                 <i class="fa-solid fa-filter text-teal-600"></i>
                 <span>${escapeHtml(sub.name)} 絞り込み</span>
               </div>
               <div class="flex items-center gap-2">
-                <button type="button" id="resetFilterBtn" class="text-xs text-slate-500 hover:text-rose-600 font-medium">条件クリア</button>
-                <button type="button" id="closeFilterDrawerBtn" class="lg:hidden p-1 text-slate-500"><i class="fa-solid fa-xmark text-base"></i></button>
+                <button type="button" id="resetFilterBtn" class="text-xs text-slate-500 hover:text-rose-600 font-medium px-2 py-1 rounded hover:bg-slate-100">条件クリア</button>
+                <button type="button" id="closeFilterDrawerBtn" aria-label="閉じる" class="lg:hidden w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center">
+                  <i class="fa-solid fa-xmark text-base"></i>
+                </button>
               </div>
             </div>
 
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">フリーワード検索</label>
-              <input type="text" id="searchInput" placeholder="事業所名・法人名・電話番号・住所・メモ..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
+            <!-- スクロール可能な絞り込み項目本体 -->
+            <div class="p-4 overflow-y-auto flex-1 space-y-3.5">
+              <!-- 車での移動時間（絞り込み内に配置） -->
+              <div id="driveTimeMount"></div>
+
+              <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                <label class="flex items-center justify-between cursor-pointer">
+                  <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-star text-amber-500 mr-1"></i>お気に入りのみ表示</span>
+                  <input type="checkbox" id="favoriteOnlyToggle" class="rounded text-amber-500 w-4 h-4">
+                </label>
+              </div>
+
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                <label class="block text-xs font-bold text-slate-800">主担当エリア（地域包括）</label>
+                <div id="mainAreaFilters" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <div id="dynamicFilterGroups" class="space-y-3"></div>
             </div>
 
-            <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
-              <label class="flex items-center justify-between cursor-pointer">
-                <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-star text-amber-500 mr-1"></i>お気に入りのみ表示</span>
-                <input type="checkbox" id="favoriteOnlyToggle" class="rounded text-amber-500 w-4 h-4">
-              </label>
+            <!-- スマホ用：絞り込み確定して本ページへ戻る固定フッター -->
+            <div class="lg:hidden p-3 border-t border-slate-200 bg-white shrink-0">
+              <button type="button" id="applyFilterMobileBtn"
+                class="w-full py-3 rounded-xl ${sub.bar} text-white text-sm font-bold shadow-sm flex items-center justify-center gap-2">
+                <i class="fa-solid fa-check"></i>
+                <span>この条件で結果を見る（<span id="drawerResultCount">0</span>件）</span>
+              </button>
             </div>
-
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-              <label class="block text-xs font-bold text-slate-800">主担当エリア（地域包括）</label>
-              <div id="mainAreaFilters" class="flex flex-wrap gap-1.5"></div>
-            </div>
-
-            <div id="dynamicFilterGroups" class="space-y-3"></div>
           </div>
         </aside>
 
         <main class="flex-1 p-3 sm:p-6 min-w-0">
-          <div id="driveTimeMount"></div>
-
-          <div class="bg-white rounded-xl border border-slate-200 p-3.5 mb-4 flex flex-wrap items-center justify-between gap-2">
+          <!-- フリーワード検索バー（本ページのトップに配置） -->
+          <div class="bg-white rounded-xl border border-slate-200 p-3 sm:p-3.5 mb-3 shadow-2xs">
             <div class="flex items-center gap-2">
-              <button type="button" id="openFilterDrawerBtn" class="lg:hidden px-3 py-1.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold">
-                <i class="fa-solid fa-sliders mr-1"></i>絞り込み
+              <div class="relative flex-1">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-xs sm:text-sm"></i>
+                <input type="text" id="searchInput"
+                  placeholder="フリーワード検索（事業所名・法人名・電話番号・住所・メモ...）"
+                  class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs sm:text-sm focus:bg-white focus:border-teal-500 outline-none" />
+                <button type="button" id="clearSearchInputBtn" title="検索ワードをクリア"
+                  class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200 flex items-center justify-center">
+                  <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3 sm:p-3.5 mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button type="button" id="openFilterDrawerBtn" class="lg:hidden px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                <i class="fa-solid fa-sliders"></i><span>絞り込み・移動時間</span>
               </button>
               <div class="flex items-baseline gap-1.5">
-                <span id="resultCount" class="text-2xl font-bold text-teal-600 font-mono">0</span>
+                <span id="resultCount" class="text-xl sm:text-2xl font-bold text-teal-600 font-mono">0</span>
                 <span class="text-xs text-slate-600 font-medium">件を表示中</span>
                 <span class="text-xs text-slate-400">/ 登録全 <span id="totalCount">0</span> 件</span>
               </div>
@@ -1041,8 +953,13 @@
     document.getElementById("closeModalBtn").onclick = () => document.getElementById("facilityModal").classList.add("hidden");
     document.getElementById("cancelModalBtn").onclick = () => document.getElementById("facilityModal").classList.add("hidden");
     document.getElementById("facilityForm").onsubmit = handleSave;
-    document.getElementById("openFilterDrawerBtn").onclick = () => document.getElementById("filterDrawer").classList.remove("hidden");
-    document.getElementById("closeFilterDrawerBtn").onclick = () => document.getElementById("filterDrawer").classList.add("hidden");
+
+    document.getElementById("openFilterDrawerBtn").onclick = openFilterDrawer;
+    document.getElementById("closeFilterDrawerBtn").onclick = closeFilterDrawer;
+    document.getElementById("applyFilterMobileBtn").onclick = closeFilterDrawer;
+    document.getElementById("filterDrawer").onclick = e => {
+      if (e.target.id === "filterDrawer") closeFilterDrawer();
+    };
 
     const addrInput = document.getElementById("formAddress");
     const areaSelect = document.getElementById("formArea");
@@ -1532,7 +1449,20 @@
       };
     });
 
-    document.getElementById("searchInput").oninput = e => { filterState.keyword = e.target.value; applyFilters(); };
+    const searchEl = document.getElementById("searchInput");
+    const clearSearchEl = document.getElementById("clearSearchInputBtn");
+    searchEl.oninput = e => {
+      filterState.keyword = e.target.value;
+      clearSearchEl.classList.toggle("hidden", !filterState.keyword);
+      applyFilters();
+    };
+    clearSearchEl.onclick = () => {
+      searchEl.value = "";
+      filterState.keyword = "";
+      clearSearchEl.classList.add("hidden");
+      applyFilters();
+    };
+
     document.getElementById("favoriteOnlyToggle").onchange = e => { filterState.favoriteOnly = e.target.checked; applyFilters(); };
     document.getElementById("sortSelect").onchange = applyFilters;
 
@@ -1541,12 +1471,16 @@
       filterState.favoriteOnly = false;
       filterState.mainAreas = [];
       Object.keys(filterState.customFilters).forEach(k => filterState.customFilters[k] = []);
-      document.getElementById("searchInput").value = "";
+      searchEl.value = "";
+      clearSearchEl.classList.add("hidden");
       document.getElementById("favoriteOnlyToggle").checked = false;
       document.querySelectorAll(".area-chip, .custom-chip").forEach(btn => {
         btn.classList.remove("bg-teal-600", "text-white", "border-teal-600");
         btn.classList.add("bg-white", "text-slate-700");
       });
+      if (typeof window.__resetDriveFilterState === "function") {
+        window.__resetDriveFilterState();
+      }
       applyFilters();
     };
   }
@@ -1606,6 +1540,8 @@
     });
 
     document.getElementById("resultCount").textContent = filtered.length;
+    const drawerCountEl = document.getElementById("drawerResultCount");
+    if (drawerCountEl) drawerCountEl.textContent = filtered.length;
     document.getElementById("totalCount").textContent = baseList.length;
 
     const container = document.getElementById("facilityContainer");
@@ -2034,24 +1970,23 @@
     const schema = window.PAGE_SCHEMA;
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const baseCols = [
-      { key: "id", label: "ID(編集時維持・新規空欄)", type: "base" },
-      { key: "name", label: "事業所・施設名", type: "base" },
-      { key: "corp", label: "運営法人名", type: "base" },
-      { key: "code", label: "介護保険事業所番号", type: "base" },
+      { key: "id", label: "id", type: "base" },
+      { key: "name", label: "事業所名", type: "base" },
+      { key: "corp", label: "法人名", type: "base" },
+      { key: "code", label: "事業所番号", type: "base" },
       { key: "phone", label: "電話番号1", type: "base" },
       { key: "phone2", label: "電話番号2", type: "base" },
-      { key: "fax", label: "FAX番号", type: "base" },
-      { key: "area", label: "主担当エリア(地域包括)", type: "base" },
+      { key: "fax", label: "FAX", type: "base" },
+      { key: "area", label: "主担当エリア（地域包括）", type: "base" },
       { key: "contact", label: "窓口担当者", type: "base" },
-      { key: "address", label: "所在地(住所)", type: "base" },
-      { key: "areaText", label: "対応エリア(詳細)", type: "base" },
+      { key: "address", label: "所在地", type: "base" },
+      { key: "areaText", label: "対応エリア詳細", type: "base" },
       ...(hideHoursAndHolidays ? [] : [
         { key: "hours", label: "営業時間", type: "base" },
         { key: "holidays", label: "定休日", type: "base" }
       ]),
-      { key: "homepage", label: "ホームページURL", type: "base" },
-      { key: "favorite", label: "お気に入り(1/0)", type: "base" },
-      { key: "memo", label: "ケアマネ共有メモ", type: "base" }
+      { key: "homepage", label: "ホームページ", type: "base" },
+      { key: "memo", label: "メモ", type: "base" }
     ];
     const customCols = (schema.formFields || []).map(f => ({
       key: f.key,
@@ -2063,11 +1998,11 @@
   }
 
   function escapeCsvCell(val) {
-    const str = val == null ? "" : String(val);
-    if (/[",\r\n]/.test(str)) {
-      return `"${str.replace(/"/g, '""')}"`;
+    const s = val == null ? "" : String(val);
+    if (/[",\r\n]/.test(s)) {
+      return `"${s.replace(/"/g, '""')}"`;
     }
-    return str;
+    return s;
   }
 
   function exportCsv(templateOnly = false) {
@@ -2080,24 +2015,22 @@
       const list = getServiceFacilities();
       list.forEach(item => {
         const cd = item.customData || {};
-        const line = cols.map(c => {
+        const row = cols.map(c => {
           if (c.type === "base") {
-            if (c.key === "favorite") return item.favorite ? "1" : "0";
             if (c.key === "area") return escapeCsvCell(normalizeItemArea(item));
             return escapeCsvCell(item[c.key] || "");
           } else {
             const val = cd[c.key];
-            if (Array.isArray(val)) return escapeCsvCell(expandLegacyWeekendValues(val).join(";"));
+            if (Array.isArray(val)) return escapeCsvCell(expandLegacyWeekendValues(val).join("; "));
             return escapeCsvCell(val || "");
           }
         });
-        rows.push(line.join(","));
+        rows.push(row.join(","));
       });
     } else {
       const sampleRow = cols.map(c => {
         if (c.key === "name") return escapeCsvCell(`サンプル${sub.name}`);
         if (c.key === "address") return escapeCsvCell("長崎市茂里町1-1");
-        if (c.key === "area") return escapeCsvCell("");
         return "";
       });
       rows.push(sampleRow.join(","));
@@ -2107,14 +2040,13 @@
     const blob = new Blob([bom + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const today = new Date().toISOString().split("T")[0];
     a.href = url;
     a.download = templateOnly
-      ? `carenavi_${schema.serviceId}_template.csv`
-      : `carenavi_${schema.serviceId}_${dateStr}.csv`;
+      ? `${sub.name}_新規登録テンプレート.csv`
+      : `${sub.name}_一覧_${today}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(templateOnly ? "新規登録用CSVテンプレートを出力しました" : `${sub.name}のCSVを出力しました`);
   }
 
   function openCsvModal() {
@@ -2185,97 +2117,106 @@
         showToast("CSVにデータ行がありません");
         return;
       }
+
       const headers = matrix[0].map(h => h.trim());
-      const colDefs = getCsvColumnDefs();
+      const cols = getCsvColumnDefs();
       const colMap = headers.map(h => {
-        const cleanH = h.replace(/（※情報更新日時点）/g, "").trim();
-        return colDefs.find(c => {
-          const cleanLabel = c.label.replace(/（※情報更新日時点）/g, "").trim();
-          return cleanLabel === cleanH || c.label === h || c.key === h;
-        }) || null;
+        const cleanH = h.replace(/（※情報更新日時点）/g, "").replace(/\(※情報更新日時点\)/g, "").trim();
+        return cols.find(c => c.label === cleanH || c.key === cleanH) || null;
       });
 
       const schema = window.PAGE_SCHEMA;
       const canonicalServiceId = getCanonicalServiceId(schema.serviceId);
       const today = new Date().toISOString().split("T")[0];
-      const records = [];
+      const results = [];
 
       for (let r = 1; r < matrix.length; r++) {
-        const vals = matrix[r];
-        const baseObj = { customData: {} };
-        colMap.forEach((def, idx) => {
-          if (!def) return;
-          const rawVal = (vals[idx] || "").trim();
-          if (def.type === "base") {
-            if (def.key === "favorite") {
-              baseObj.favorite = rawVal === "1" || rawVal.toLowerCase() === "true" || rawVal === "○";
-            } else {
-              baseObj[def.key] = rawVal;
-            }
+        const row = matrix[r];
+        const baseObj = {};
+        const customObj = {};
+
+        colMap.forEach((col, idx) => {
+          if (!col) return;
+          const val = (row[idx] || "").trim();
+          if (col.type === "base") {
+            baseObj[col.key] = val;
           } else {
-            if (def.fieldType === "checkboxes") {
-              const splitVals = rawVal
-                ? rawVal.split(/[;；、]/).map(s => s.trim()).filter(Boolean)
-                : [];
-              baseObj.customData[def.key] = expandLegacyWeekendValues(splitVals);
+            if (col.fieldType === "checkboxes") {
+              const items = val ? val.split(/[;；、]/).map(s => s.trim()).filter(Boolean) : [];
+              customObj[col.key] = expandLegacyWeekendValues(items);
             } else {
-              baseObj.customData[def.key] = rawVal;
+              customObj[col.key] = val;
             }
           }
         });
 
         if (!baseObj.name) continue;
 
-        let resolvedArea = "";
-        if (baseObj.area && CFG.AREAS.includes(baseObj.area)) {
-          resolvedArea = baseObj.area;
-        } else if (baseObj.area && typeof CFG.normalizeAreaName === "function") {
-          resolvedArea = CFG.normalizeAreaName(baseObj.area);
-        } else if (baseObj.address && typeof CFG.detectHoukatsuByAddress === "function") {
+        let resolvedArea = baseObj.area || "";
+        if (resolvedArea && !CFG.AREAS.includes(resolvedArea) && typeof CFG.normalizeAreaName === "function") {
+          resolvedArea = CFG.normalizeAreaName(resolvedArea);
+        }
+        if ((!resolvedArea || !CFG.AREAS.includes(resolvedArea)) && baseObj.address && typeof CFG.detectHoukatsuByAddress === "function") {
           resolvedArea = CFG.detectHoukatsuByAddress(baseObj.address);
         }
-        baseObj.area = resolvedArea || "中央";
+        if (!CFG.AREAS.includes(resolvedArea)) {
+          resolvedArea = CFG.AREAS[0];
+        }
 
         const existing = baseObj.id ? allFacilities.find(f => f.id === baseObj.id) : null;
         const record = {
           ...(existing || {}),
-          ...baseObj,
           id: existing ? existing.id : (baseObj.id || generateAutoId(r)),
           serviceType: canonicalServiceId,
+          name: baseObj.name,
+          corp: baseObj.corp ?? (existing?.corp || ""),
+          code: baseObj.code ?? (existing?.code || ""),
+          phone: baseObj.phone ?? (existing?.phone || ""),
+          phone2: baseObj.phone2 ?? (existing?.phone2 || ""),
+          fax: baseObj.fax ?? (existing?.fax || ""),
+          area: resolvedArea,
+          contact: baseObj.contact ?? (existing?.contact || ""),
+          address: baseObj.address ?? (existing?.address || ""),
+          areaText: baseObj.areaText ?? (existing?.areaText || ""),
+          hours: baseObj.hours ?? (existing?.hours || ""),
+          holidays: baseObj.holidays ?? (existing?.holidays || ""),
+          homepage: baseObj.homepage ?? (existing?.homepage || ""),
+          memo: baseObj.memo ?? (existing?.memo || ""),
+          favorite: existing ? Boolean(existing.favorite) : false,
           updatedAt: today,
           customData: {
             ...(existing?.customData || {}),
-            ...baseObj.customData
+            ...customObj
           }
         };
-        records.push({ record, isUpdate: Boolean(existing) });
+        results.push({ record, isUpdate: Boolean(existing) });
       }
 
-      parsedCsvRows = records;
-      if (records.length === 0) {
-        showToast("有効な事業所行が見つかりませんでした（「事業所・施設名」列が必要です）");
+      parsedCsvRows = results;
+      if (results.length === 0) {
+        showToast("取り込める有効な行が見つかりませんでした（「事業所名」列が必要です）");
         return;
       }
 
-      const newCount = records.filter(x => !x.isUpdate).length;
-      const updCount = records.filter(x => x.isUpdate).length;
+      const newCount = results.filter(x => !x.isUpdate).length;
+      const updCount = results.filter(x => x.isUpdate).length;
       document.getElementById("csvPreviewSummary").textContent =
-        `読み込み成功: 全 ${records.length} 件（新規登録: ${newCount} 件 / 既存上書き更新: ${updCount} 件）`;
+        `読み込み結果: 全 ${results.length} 件（新規追加: ${newCount} 件 / 既存更新: ${updCount} 件）`;
 
       document.getElementById("csvPreviewHead").innerHTML = `
         <tr>
           <th class="px-2.5 py-1.5 border-b">区分</th>
-          <th class="px-2.5 py-1.5 border-b">事業所・施設名</th>
+          <th class="px-2.5 py-1.5 border-b">事業所名</th>
           <th class="px-2.5 py-1.5 border-b">主担当エリア</th>
           <th class="px-2.5 py-1.5 border-b">所在地</th>
         </tr>
       `;
-      document.getElementById("csvPreviewBody").innerHTML = records.slice(0, 30).map(x => `
+      document.getElementById("csvPreviewBody").innerHTML = results.slice(0, 30).map(x => `
         <tr>
           <td class="px-2.5 py-1.5">${x.isUpdate ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">更新</span>' : '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 font-bold">新規</span>'}</td>
           <td class="px-2.5 py-1.5 font-bold">${escapeHtml(x.record.name)}</td>
           <td class="px-2.5 py-1.5">${escapeHtml(x.record.area)}</td>
-          <td class="px-2.5 py-1.5 text-slate-600">${escapeHtml(x.record.address || "")}</td>
+          <td class="px-2.5 py-1.5 text-slate-600">${escapeHtml(x.record.address)}</td>
         </tr>
       `).join("");
 
@@ -2301,7 +2242,7 @@
     document.getElementById("csvModal").classList.add("hidden");
     applyFilters();
     await saveToCloud();
-    showToast(`${count} 件のCSVデータを一括反映しました`);
+    showToast(`${count} 件のCSVデータを一括取り込みしました`);
   }
 
   // =========================================================================
@@ -2311,15 +2252,15 @@
     const list = getServiceFacilities();
     const container = document.getElementById("bulkDeleteList");
     if (list.length === 0) {
-      container.innerHTML = `<p class="text-sm text-slate-500 text-center py-8">削除対象の事業所がありません。</p>`;
+      container.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">登録されているデータがありません</div>`;
     } else {
       container.innerHTML = list.map(item => `
-        <label class="flex items-center justify-between gap-3 py-2.5 px-2 hover:bg-rose-50/50 rounded-lg cursor-pointer">
-          <div class="flex items-center gap-3 min-w-0">
-            <input type="checkbox" class="bulk-del-cb w-4 h-4 rounded text-rose-600" value="${escapeHtml(item.id)}" />
+        <label class="flex items-center justify-between gap-2 py-2.5 px-2 hover:bg-rose-50/50 rounded-lg cursor-pointer">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" class="bulk-del-cb w-4 h-4 rounded text-rose-600 shrink-0" value="${escapeHtml(item.id)}" />
             <div class="min-w-0">
-              <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name)}</div>
-              <div class="text-xs text-slate-500 truncate">${escapeHtml(normalizeItemArea(item) || "-")} / ${escapeHtml(item.address || "住所未登録")}</div>
+              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${escapeHtml(normalizeItemArea(item) || "-")} / ${escapeHtml(item.address || "住所未登録")}</div>
             </div>
           </div>
           <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(item.updatedAt || "")}</span>
