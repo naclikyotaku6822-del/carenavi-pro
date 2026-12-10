@@ -1,6 +1,7 @@
 // =========================================================================
 // ケアナビ Pro 共通エンジン (service_engine.js)
 // ※ 6バケット自動判定＆全件救出フォールバック ＋ 旧serviceType自動正規化
+//    ＋ 同系統サービス横断ナビゲーションバー
 //    ＋ サービス別「一覧表示項目マスタ」＋ 住所→担当地域包括自動判定
 //    ＋ 事業所詳細モーダル(#detail=ID直リンク) ＋ Google Drive自動保存
 //    ＋ CSV入出力 ＋ 一括削除 ＋ トップフリーワード検索 ＋ スマホドロワー完結UI
@@ -126,6 +127,51 @@
     haishoku: "sonota",
     jutaku_kaishu: "sonota",
     jutaku_kaishu_jirei: "jirei"
+  };
+
+  // 同一大区分（居宅系・施設系・医療系・その他）の横断ナビゲーション定義
+  const MAJOR_GROUP_NAV = {
+    kyotaku: {
+      title: "居宅・訪問・通所系サービス",
+      items: [
+        { id: "kyotaku_shien", label: "居宅介護支援", href: "kyotaku_shien.html", icon: "fa-user-tie" },
+        { id: "houmon_kaigo", label: "訪問介護", href: "houmon_kaigo.html", icon: "fa-house-user" },
+        { id: "houmon_kango", label: "訪問看護", href: "houmon_kango.html", icon: "fa-stethoscope" },
+        { id: "houmon_rehab", label: "訪問リハビリ", href: "houmon_rehab.html", icon: "fa-person-walking" },
+        { id: "houmon_nyuyoku", label: "訪問入浴", href: "houmon_nyuyoku.html", icon: "fa-bath" },
+        { id: "tsusho_kaigo", label: "通所介護", href: "tsusho_kaigo.html", icon: "fa-sun" },
+        { id: "tsusho_rehab", label: "通所リハビリ", href: "tsusho_rehab.html", icon: "fa-dumbbell" },
+        { id: "shokibo_kantaki", label: "小規模多機能・看多機", href: "shokibo_kantaki.html", icon: "fa-house-medical" }
+      ]
+    },
+    shisetsu: {
+      title: "施設・居住系・短期入所",
+      items: [
+        { id: "tokuyou", label: "特別養護老人ホーム", href: "tokuyou.html", icon: "fa-building" },
+        { id: "rouken", label: "介護老人保健施設", href: "rouken.html", icon: "fa-hospital-user" },
+        { id: "kaigo_iryoin", label: "介護医療院", href: "kaigo_iryoin.html", icon: "fa-bed-pulse" },
+        { id: "yuuryou_home", label: "有料老人ホーム・サ高住", href: "yuuryou_home.html", icon: "fa-hotel" },
+        { id: "group_home", label: "グループホーム", href: "group_home.html", icon: "fa-house-chimney-user" },
+        { id: "tanki_seikatsu", label: "短期入所（生活・療養）", href: "tanki_seikatsu.html", icon: "fa-suitcase-rolling" }
+      ]
+    },
+    iryo_byoin: {
+      title: "医療・病院・歯科・薬局",
+      items: [
+        { id: "byouin_shinryojo", label: "病院・診療所", href: "byouin_shinryojo.html", icon: "fa-hospital" },
+        { id: "shika", label: "訪問歯科診療", href: "shika.html", icon: "fa-tooth" },
+        { id: "yakkyoku", label: "薬局（居宅療養）", href: "yakkyoku.html", icon: "fa-pills" }
+      ]
+    },
+    sonota: {
+      title: "福祉用具・生活支援",
+      items: [
+        { id: "fukushi_yougu", label: "福祉用具貸与・販売", href: "fukushi_yougu.html", icon: "fa-wheelchair" },
+        { id: "isou_taxi", label: "移送支援・介護タクシー", href: "isou_taxi.html", icon: "fa-taxi" },
+        { id: "haishoku", label: "配食サービス", href: "haishoku.html", icon: "fa-utensils" },
+        { id: "jutaku_kaishu", label: "住宅改修", href: "jutaku_kaishu.html", icon: "fa-hammer" }
+      ]
+    }
   };
 
   function getCanonicalServiceId(rawId) {
@@ -673,6 +719,40 @@
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     document.title = `${sub.name} | ケアナビ Pro 長崎市`;
 
+    // 同系統サービス横断ナビゲーション生成（config.jsの定義があればリンク先を優先同期）
+    const currentCanonical = getCanonicalServiceId(schema.serviceId);
+    const groupKey = (currentCanonical === "fukushi_yougu")
+      ? "sonota"
+      : (SERVICE_TO_BUCKET_MAP[currentCanonical] || "kyotaku");
+    const navGroup = MAJOR_GROUP_NAV[groupKey];
+    const cfgSubs = (CFG.MAJOR_CATEGORIES || []).flatMap(m => m.services || m.items || []);
+
+    const crossServiceNavHtml = navGroup ? `
+      <nav aria-label="同系統サービス横断切替" class="bg-slate-50 border-b border-slate-200">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span class="text-[11px] font-bold text-slate-500 shrink-0 mr-1 hidden sm:inline">
+            <i class="fa-solid fa-layer-group text-teal-600 mr-1"></i>同系統サービス:
+          </span>
+          ${navGroup.items.map(navItem => {
+            const matchedCfg = cfgSubs.find(s => getCanonicalServiceId(s.id) === navItem.id);
+            const href = (matchedCfg && (matchedCfg.href || matchedCfg.url)) || navItem.href;
+            const isActive = navItem.id === currentCanonical;
+            return `
+              <a href="${escapeHtml(href)}"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 shrink-0 ${
+                  isActive
+                    ? `${sub.bar} text-white shadow-2xs`
+                    : "bg-white border border-slate-200 text-slate-700 hover:bg-teal-50 hover:border-teal-300 hover:text-teal-800"
+                }">
+                <i class="fa-solid ${navItem.icon} ${isActive ? "text-white" : "text-slate-400"}"></i>
+                <span>${escapeHtml(navItem.label)}</span>
+              </a>
+            `;
+          }).join("")}
+        </div>
+      </nav>
+    ` : "";
+
     document.getElementById("appRoot").innerHTML = `
       <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
         <div class="max-w-[1600px] mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
@@ -713,6 +793,8 @@
           </div>
         </div>
       </header>
+
+      ${crossServiceNavHtml}
 
       <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row min-h-[calc(100vh-4rem)]">
         <!-- 絞り込みサイドバー（スマホでは全画面オーバーレイ＋下部確定ボタン付き） -->
