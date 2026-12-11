@@ -3,9 +3,9 @@
 // ※ 長崎市町名別地域包括支援センター一覧（R5.10.1現在）完全内蔵・住所自動判定対応
 // ※ 全事業所一括CSVダウンロード機能（各サービス画面＆トップ画面対応）
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応
-// ※ 対応可能な医療処置・管理（13項目＋その他自由記入）新規入力・編集・絞り込み対応
-// ※ 一覧カード表示：「項目名：選択肢・値」ラベル付き表示対応
-// ※ 月額費用「最低〜最高（万円）」2か所入力・費用帯絞り込み・月額並び替え対応
+// ※ 対応可能な医療処置・管理（生活支援・自費・地域資源／福祉用具・住宅改修は除外）
+// ※ 買い物支援・自費代行（kaimono_jihi）9項目支援メニュー＆旧ラベル自動変換対応
+// ※ 有料老人ホーム 月額費用「最低〜最高（万円）」2か所入力・費用帯絞り込み・並び替え対応
 // =========================================================================
 (function () {
   const DEFAULT_AREAS = [
@@ -32,6 +32,51 @@
     "長与・時津",
     "他"
   ];
+
+  // 医療処置・管理を除外するバケット・サービスID
+  const NO_MEDICAL_CARE_BUCKETS = ["sonota", "fukushi_yougu"];
+  const NO_MEDICAL_CARE_SERVICE_IDS = [
+    "kaimono_jihi", "haishoku", "isou_taxi", "ribiyou", "chiiki_salon",
+    "seikatsu_shien", "jihi_service", "sonota_seikatsu", "chiiki_shigen",
+    "fukushi_yougu_taiyo", "fukushi_yougu_hanbai", "jutaku_kaishu"
+  ];
+
+  // 買い物支援・自費代行 支援メニュー（9項目）＋旧ラベル互換マップ
+  const KAIMONO_SUPPORT_OPTIONS = [
+    "買い物代行",
+    "移動スーパー・巡回販売",
+    "ネットスーパー・宅配・日用品配達",
+    "院内付き添い・入退院支援・外出同行",
+    "見守り・安否確認訪問",
+    "草刈り・剪定",
+    "大掃除・ゴミ出し・家具移動・引越し",
+    "遺品整理",
+    "理美容（訪問カット）"
+  ];
+
+  const LEGACY_SUPPORT_KIND_MAP = {
+    "買い物代行・日用品配達": ["買い物代行", "ネットスーパー・宅配・日用品配達"],
+    "ネットスーパー・宅配": ["ネットスーパー・宅配・日用品配達"],
+    "院内付き添い・入退院支援": ["院内付き添い・入退院支援・外出同行"],
+    "草刈り・大掃除・ゴミ出し・家具移動": ["草刈り・剪定", "大掃除・ゴミ出し・家具移動・引越し"]
+  };
+
+  function normalizeSupportKindValues(arr) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    arr.forEach(v => {
+      const s = String(v || "").trim();
+      if (!s) return;
+      if (LEGACY_SUPPORT_KIND_MAP[s]) {
+        LEGACY_SUPPORT_KIND_MAP[s].forEach(mapped => {
+          if (!out.includes(mapped)) out.push(mapped);
+        });
+      } else if (!out.includes(s)) {
+        out.push(s);
+      }
+    });
+    return out;
+  }
 
   // 対応可能な医療処置・管理（13項目＋その他自由記入）
   const MEDICAL_CARE_FIELD_KEY = "medicalCare";
@@ -75,7 +120,7 @@
 
   function formatManYenValue(num) {
     if (num === null || num === undefined || !Number.isFinite(num)) return "";
-    return Number.isInteger(num) ? `${num}万円` : `${num}万円`;
+    return `${num}万円`;
   }
 
   function getMonthlyFeeRangeForItem(item) {
@@ -83,7 +128,6 @@
     let minVal = parseManYenNumber(cd[MONTHLY_FEE_MIN_KEY] ?? item?.[MONTHLY_FEE_MIN_KEY]);
     let maxVal = parseManYenNumber(cd[MONTHLY_FEE_MAX_KEY] ?? item?.[MONTHLY_FEE_MAX_KEY]);
 
-    // 既存テキスト（monthlyFee）から数値レンジをフォールバック抽出
     if (minVal === null && maxVal === null) {
       const legacyText = String(cd.monthlyFee || item?.monthlyFee || "").normalize("NFKC");
       const matches = Array.from(legacyText.matchAll(/(\d+(?:\.\d+)?)\s*万/g)).map(m => parseFloat(m[1])).filter(n => Number.isFinite(n));
@@ -111,7 +155,7 @@
     if (min !== null && max !== null) {
       if (min === max) return formatManYenValue(min);
       const minStr = Number.isInteger(min) ? String(min) : `${min}万`;
-      const maxStr = Number.isInteger(max) ? `${max}万円` : `${max}万円`;
+      const maxStr = `${max}万円`;
       return `${minStr}〜${maxStr}`;
     }
     if (min !== null) return `${formatManYenValue(min)}〜`;
@@ -373,6 +417,7 @@
     const label = String(item.label || item.group || "").trim();
     return (
       key === MEDICAL_CARE_FIELD_KEY ||
+      key === MEDICAL_CARE_FREE_KEY ||
       key === "medicalProcedures" ||
       key === "medicalCareItems" ||
       label.includes("医療処置") ||
@@ -427,10 +472,36 @@
     return Array.from(new Set(notes)).join("、");
   }
 
+  function getCanonicalServiceId(rawId) {
+    const s = String(rawId || "").trim();
+    if (!s) return "";
+    if (typeof CFG.normalizeServiceId === "function") {
+      return CFG.normalizeServiceId(s);
+    }
+    return s;
+  }
+
+  function isMedicalCareExcludedService(serviceId) {
+    const canonical = getCanonicalServiceId(serviceId || (window.PAGE_SCHEMA && window.PAGE_SCHEMA.serviceId));
+    if (!canonical) return false;
+    if (NO_MEDICAL_CARE_SERVICE_IDS.includes(canonical)) return true;
+    const bucket = (typeof CFG.getBucketByServiceId === "function")
+      ? CFG.getBucketByServiceId(canonical)
+      : (CFG.resolveService(canonical)?.major?.id || "");
+    return NO_MEDICAL_CARE_BUCKETS.includes(bucket);
+  }
+
   function ensureMedicalCareSchema(schema) {
     if (!schema) return;
     if (!Array.isArray(schema.formFields)) schema.formFields = [];
     if (!Array.isArray(schema.filterGroups)) schema.filterGroups = [];
+
+    // 生活支援・自費・地域資源（sonota）と福祉用具・住宅改修（fukushi_yougu）からは医療処置を削除
+    if (isMedicalCareExcludedService(schema.serviceId)) {
+      schema.formFields = schema.formFields.filter(f => !isMedicalCareField(f));
+      schema.filterGroups = schema.filterGroups.filter(g => !isMedicalCareField(g));
+      return;
+    }
 
     const existingFieldIdx = schema.formFields.findIndex(isMedicalCareField);
     const medFieldDef = {
@@ -684,15 +755,6 @@
     customFilters: {}
   };
 
-  function getCanonicalServiceId(rawId) {
-    const s = String(rawId || "").trim();
-    if (!s) return "";
-    if (typeof CFG.normalizeServiceId === "function") {
-      return CFG.normalizeServiceId(s);
-    }
-    return s;
-  }
-
   function isClinicScheduleService(serviceId) {
     const canonical = getCanonicalServiceId(serviceId || (window.PAGE_SCHEMA && window.PAGE_SCHEMA.serviceId));
     return CLINIC_SCHEDULE_SERVICES.includes(canonical);
@@ -777,6 +839,46 @@
     }
   }
 
+  function ensureKaimonoSupportSchema(schema) {
+    if (!schema || getCanonicalServiceId(schema.serviceId) !== "kaimono_jihi") return;
+    if (!Array.isArray(schema.filterGroups)) schema.filterGroups = [];
+    if (!Array.isArray(schema.formFields)) schema.formFields = [];
+
+    const fgIdx = schema.filterGroups.findIndex(g => g && g.key === "supportKind");
+    if (fgIdx !== -1) {
+      schema.filterGroups[fgIdx] = {
+        ...schema.filterGroups[fgIdx],
+        label: "支援メニュー",
+        mode: "OR",
+        options: [...KAIMONO_SUPPORT_OPTIONS]
+      };
+    } else {
+      schema.filterGroups.unshift({
+        key: "supportKind",
+        label: "支援メニュー",
+        mode: "OR",
+        options: [...KAIMONO_SUPPORT_OPTIONS]
+      });
+    }
+
+    const ffIdx = schema.formFields.findIndex(f => f && f.key === "supportKind");
+    if (ffIdx !== -1) {
+      schema.formFields[ffIdx] = {
+        ...schema.formFields[ffIdx],
+        label: "支援メニュー",
+        type: "checkboxes",
+        options: [...KAIMONO_SUPPORT_OPTIONS]
+      };
+    } else {
+      schema.formFields.unshift({
+        key: "supportKind",
+        label: "支援メニュー",
+        type: "checkboxes",
+        options: [...KAIMONO_SUPPORT_OPTIONS]
+      });
+    }
+  }
+
   function ensureClinicFilterGroup(schema) {
     if (!schema) return;
     if (Array.isArray(schema.filterGroups)) {
@@ -790,6 +892,7 @@
     }
     ensureMedicalCareSchema(schema);
     ensureYuuryouFeeSchema(schema);
+    ensureKaimonoSupportSchema(schema);
   }
 
   function extractDepartmentsForItem(item, schema) {
@@ -887,13 +990,17 @@
       .trim();
   }
 
-  function expandLegacyWeekendValues(arr) {
+  function expandLegacyValues(arr) {
     if (!Array.isArray(arr)) return [];
     const out = [];
     arr.forEach(v => {
       if (v === "土日祝対応") {
         ["土曜対応", "日曜対応", "祝日対応"].forEach(day => {
           if (!out.includes(day)) out.push(day);
+        });
+      } else if (LEGACY_SUPPORT_KIND_MAP[v]) {
+        LEGACY_SUPPORT_KIND_MAP[v].forEach(mapped => {
+          if (!out.includes(mapped)) out.push(mapped);
         });
       } else if (!out.includes(v)) {
         out.push(v);
@@ -1006,6 +1113,10 @@
         item.customData = {};
       }
       delete item.customData.openSchedule;
+
+      if (Array.isArray(item.customData.supportKind)) {
+        item.customData.supportKind = normalizeSupportKindValues(item.customData.supportKind);
+      }
 
       if (isClinicScheduleService(item.serviceType || item.serviceId)) {
         const extractedDepts = extractDepartmentsForItem(item, schema);
@@ -1163,6 +1274,7 @@
   function getDefaultDisplayCatalog(schema) {
     ensureClinicFilterGroup(schema);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
     const items = [
       { id: "base:corp_code", label: "運営法人名・事業所番号", group: "基本情報", defaultVisible: true },
       { id: "base:phone", label: "電話番号 1（代表）", group: "基本情報", defaultVisible: true },
@@ -1182,7 +1294,7 @@
       items.push({ id: "base:holidays", label: "定休日", group: "基本情報", defaultVisible: true });
     }
 
-    (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
+    (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
       const cleanFieldLabel = formatSchemaLabel(f.label);
       if (f.type === "checkboxes" && Array.isArray(f.options)) {
         const opts = f.key === MEDICAL_CARE_FIELD_KEY
@@ -1213,14 +1325,17 @@
     items.push({ id: "base:attachments", label: "パンフレット・添付資料", group: "基本情報", defaultVisible: true });
     items.push({ id: "base:memo", label: "ケアマネ共有メモ・特色", group: "基本情報", defaultVisible: true });
 
-    return items.filter(item => !isWeekdayOrOpenScheduleItem(item));
+    return items.filter(item => !isWeekdayOrOpenScheduleItem(item) && !(excludeMedCare && isMedicalCareField(item)));
   }
 
   function getResolvedDisplayConfig(schema) {
     const catalog = getDefaultDisplayCatalog(schema);
     const canonicalId = getCanonicalServiceId(schema.serviceId);
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
     const rawSaved = bucketMasters ? bucketMasters[canonicalId] : null;
-    const saved = Array.isArray(rawSaved) ? rawSaved.filter(s => !isWeekdayOrOpenScheduleItem(s)) : [];
+    const saved = Array.isArray(rawSaved)
+      ? rawSaved.filter(s => !isWeekdayOrOpenScheduleItem(s) && !(excludeMedCare && isMedicalCareField(s)))
+      : [];
     const map = new Map(catalog.map(c => [c.id, { ...c, visible: c.defaultVisible }]));
     const ordered = [];
     const seen = new Set();
@@ -1378,11 +1493,40 @@
     const rawType = String(item.serviceType || item.serviceId || item.category || "").trim();
     const itemCanonical = getCanonicalServiceId(rawType);
     if (itemCanonical === targetCanonical) return true;
+
     if (targetCanonical === "byouin_shinryojo") {
       return rawType.includes("病院") || rawType.includes("診療所") || rawType.includes("クリニック") || rawType === "iryo_byoin";
     }
     if (targetCanonical === "shika") {
       return rawType.includes("歯科") || rawType === "shika";
+    }
+    if (
+      targetCanonical === "kaimono_jihi" ||
+      targetCanonical === "seikatsu_shien" ||
+      targetCanonical === "jihi_service" ||
+      targetCanonical === "sonota_seikatsu"
+    ) {
+      return (
+        rawType.includes("買い物") ||
+        rawType.includes("生活支援") ||
+        rawType.includes("自費") ||
+        rawType.includes("家事代行") ||
+        rawType.includes("便利屋") ||
+        rawType === "kaimono_jihi" ||
+        rawType === "seikatsu_shien" ||
+        rawType === "jihi" ||
+        rawType === "sonota"
+      );
+    }
+    if (targetCanonical === "chiiki_shigen" || targetCanonical === "chiiki_salon") {
+      return (
+        rawType.includes("地域資源") ||
+        rawType.includes("サロン") ||
+        rawType.includes("通いの場") ||
+        rawType.includes("ボランティア") ||
+        rawType === "chiiki_shigen" ||
+        rawType === "chiiki_salon"
+      );
     }
     return false;
   }
@@ -1395,8 +1539,12 @@
 
     if (matched.length === 0 && allFacilities.length > 0) {
       const bucket = getCurrentBucket();
-      if (bucket === "fukushi_yougu" || bucket === "jirei") {
-        return allFacilities.filter(item => item && typeof item === "object");
+      if (bucket === "fukushi_yougu" || bucket === "jirei" || bucket === "sonota") {
+        return allFacilities.filter(item => {
+          if (!item || typeof item !== "object") return false;
+          const raw = String(item.serviceType || item.serviceId || "").trim();
+          return !raw || raw === "sonota" || isMatchingCurrentService(item, targetCanonical);
+        });
       }
     }
     return matched;
@@ -1438,7 +1586,7 @@
           rawArr = Array.isArray(val) ? val : (val ? [val] : []);
         }
 
-        const valArr = expandLegacyWeekendValues(rawArr);
+        const valArr = expandLegacyValues(rawArr);
         if (group.mode === "AND") {
           if (!selected.every(s => valArr.includes(s))) return false;
         } else {
@@ -2525,13 +2673,14 @@
     const { sub } = CFG.resolveService(schema.serviceId);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const enableClinicSchedule = isClinicScheduleService(schema.serviceId);
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
     const cd = item.customData || {};
     const normArea = normalizeItemArea(item);
     const photos = getItemPhotos(item);
     const attachments = getItemAttachments(item);
     const scheduleTableHtml = enableClinicSchedule ? renderClinicScheduleTableHtml(item.clinicSchedule, false) : "";
 
-    const detailRowsHtml = (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).map(f => {
+    const detailRowsHtml = (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).map(f => {
       const isMed = isMedicalCareField(f);
       const displayLabel = formatSchemaLabel(f.label);
       let contentHtml = `<span class="text-slate-400">未登録</span>`;
@@ -2547,7 +2696,7 @@
         const freeVal = isMed ? getMedicalCareFreeTextForItem(item) : cd[freeKey];
 
         if (Array.isArray(val) && val.length > 0) {
-          const expanded = expandLegacyWeekendValues(val);
+          const expanded = expandLegacyValues(val);
           contentHtml = `<div class="flex flex-wrap gap-1.5">${expanded.map(v => `<span class="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">${escapeHtml(v)}</span>`).join("")}</div>`;
         } else if (typeof val === "string" && val.trim()) {
           contentHtml = `<span class="text-slate-800 font-medium whitespace-pre-line">${escapeHtml(val)}</span>`;
@@ -2713,6 +2862,7 @@
     ensureClinicFilterGroup(schema);
     const activeAreas = getActiveAreas();
     const serviceItems = getServiceFacilities();
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
 
     const prevMainAreas = [...filterState.mainAreas];
     const prevCustomFilters = {};
@@ -2749,7 +2899,9 @@
     });
 
     const dynBox = document.getElementById("dynamicFilterGroups");
-    const activeGroups = (schema.filterGroups || []).filter(g => !isWeekdayOrOpenScheduleItem(g));
+    const activeGroups = (schema.filterGroups || []).filter(
+      g => !isWeekdayOrOpenScheduleItem(g) && !(excludeMedCare && isMedicalCareField(g))
+    );
 
     dynBox.innerHTML = activeGroups.map(group => {
       const selectedArr = prevCustomFilters[group.key] || [];
@@ -2844,7 +2996,10 @@
   function initFormFields(schema) {
     ensureClinicFilterGroup(schema);
     const container = document.getElementById("dynamicFormFields");
-    const visibleFields = (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f));
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
+    const visibleFields = (schema.formFields || []).filter(
+      f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))
+    );
 
     container.innerHTML = visibleFields.map(f => {
       const displayLabel = formatSchemaLabel(f.label);
@@ -3025,6 +3180,7 @@
 
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const enableClinicSchedule = isClinicScheduleService(schema.serviceId);
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
 
     container.innerHTML = filtered.map(item => {
       const cd = item.customData || {};
@@ -3040,6 +3196,7 @@
 
       visibleDisplayItems.forEach(cfgItem => {
         if (isWeekdayOrOpenScheduleItem(cfgItem)) return;
+        if (excludeMedCare && isMedicalCareField(cfgItem)) return;
 
         if (cfgItem.id === "base:corp_code") {
           const text = [item.corp, item.code ? `事業所番号: ${item.code}` : ""].filter(Boolean).join(" / ");
@@ -3193,7 +3350,7 @@
             : parseDepartmentTokens(cd[freeKey]);
 
           const allowedSet = visibleOptionLookup[fKey] || new Set();
-          const expanded = expandLegacyWeekendValues(Array.isArray(rawVal) ? rawVal : []).filter(v => allowedSet.has(v));
+          const expanded = expandLegacyValues(Array.isArray(rawVal) ? rawVal : []).filter(v => allowedSet.has(v));
 
           const orderedSelected = resolvedDisplayItems
             .filter(d => d.id.startsWith(`option:${fKey}:`) && d.visible && expanded.includes(d.optionValue))
@@ -3236,7 +3393,7 @@
 
           const val = cd[cfgItem.fieldKey];
           if (Array.isArray(val) && val.length > 0) {
-            const expanded = expandLegacyWeekendValues(val);
+            const expanded = expandLegacyValues(val);
             orderedBlocks.push(`
               <div class="text-xs text-slate-700 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
                 ${lbl ? `<span class="font-bold text-slate-600 shrink-0">${escapeHtml(lbl)}：</span>` : ""}
@@ -3339,6 +3496,7 @@
 
     const { sub } = CFG.resolveService(schema.serviceId);
     const activeAreas = getActiveAreas();
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
     document.getElementById("facilityForm").reset();
     document.getElementById("formId").value = editId || "";
     draftPhotos = [];
@@ -3378,7 +3536,7 @@
       const cd = item.customData || {};
       const feeRange = getMonthlyFeeRangeForItem(item);
 
-      (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
+      (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
         if (isMinMaxManYenField(f)) {
           const minKey = f.minKey || MONTHLY_FEE_MIN_KEY;
           const maxKey = f.maxKey || MONTHLY_FEE_MAX_KEY;
@@ -3394,7 +3552,7 @@
           const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
           const vals = isMed
             ? extractMedicalCareForItem(item)
-            : expandLegacyWeekendValues(Array.isArray(cd[fieldKey]) ? cd[fieldKey] : []);
+            : expandLegacyValues(Array.isArray(cd[fieldKey]) ? cd[fieldKey] : []);
           const knownSet = new Set(isMed ? MEDICAL_CARE_OPTIONS : (Array.isArray(f.options) ? f.options : []));
           document.querySelectorAll(`input[name="custom_${fieldKey}"]`).forEach(cb => {
             cb.checked = vals.includes(cb.value);
@@ -3457,6 +3615,7 @@
       const schema = window.PAGE_SCHEMA;
       ensureClinicFilterGroup(schema);
       const canonicalServiceId = getCanonicalServiceId(schema.serviceId);
+      const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
       const editId = document.getElementById("formId").value;
       const existing = editId ? allFacilities.find(f => f.id === editId) : null;
       const customData = {
@@ -3467,7 +3626,7 @@
       let savedFeeMin = null;
       let savedFeeMax = null;
 
-      (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
+      (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
         if (isMinMaxManYenField(f)) {
           const minKey = f.minKey || MONTHLY_FEE_MIN_KEY;
           const maxKey = f.maxKey || MONTHLY_FEE_MAX_KEY;
@@ -3590,6 +3749,7 @@
     const schema = window.PAGE_SCHEMA;
     ensureClinicFilterGroup(schema);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
     const baseCols = [
       { key: "id", label: "id", type: "base" },
       { key: "name", label: "事業所名", type: "base" },
@@ -3610,7 +3770,7 @@
       { key: "memo", label: "メモ", type: "base" }
     ];
     const customCols = [];
-    (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
+    (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
       if (isMinMaxManYenField(f)) {
         customCols.push({ key: f.minKey || MONTHLY_FEE_MIN_KEY, label: "最低月額（万円）", type: "custom", fieldType: "number" });
         customCols.push({ key: f.maxKey || MONTHLY_FEE_MAX_KEY, label: "最高月額（万円）", type: "custom", fieldType: "number" });
@@ -3659,7 +3819,7 @@
               return escapeCsvCell(joined.join("; "));
             }
             const val = cd[c.key];
-            if (Array.isArray(val)) return escapeCsvCell(expandLegacyWeekendValues(val).join("; "));
+            if (Array.isArray(val)) return escapeCsvCell(expandLegacyValues(val).join("; "));
             return escapeCsvCell(val ?? "");
           }
         });
@@ -3926,7 +4086,7 @@
           } else {
             if (col.fieldType === "checkboxes") {
               const items = val ? val.split(/[;；、]/).map(s => s.trim()).filter(Boolean) : [];
-              customObj[col.key] = expandLegacyWeekendValues(items);
+              customObj[col.key] = expandLegacyValues(items);
             } else {
               customObj[col.key] = val;
             }
