@@ -5,6 +5,7 @@
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応
 // ※ 対応可能な医療処置・管理（13項目＋その他自由記入）新規入力・編集・絞り込み対応
 // ※ 一覧カード表示：「項目名：選択肢・値」ラベル付き表示対応
+// ※ 月額費用「最低〜最高（万円）」2か所入力・費用帯絞り込み・月額並び替え対応
 // =========================================================================
 (function () {
   const DEFAULT_AREAS = [
@@ -53,16 +54,94 @@
     "麻薬を用いた疼痛管理"
   ];
 
+  // 月額費用（最低〜最高・万円）ヘルパー
+  const MONTHLY_FEE_MIN_KEY = "monthlyFeeMin";
+  const MONTHLY_FEE_MAX_KEY = "monthlyFeeMax";
+  const COST_BAND_OPTIONS = [
+    "10万円未満",
+    "10万〜13万円台",
+    "14万〜17万円台",
+    "18万〜22万円台",
+    "23万円以上"
+  ];
+
+  function parseManYenNumber(val) {
+    if (val === null || val === undefined || val === "") return null;
+    const normalized = String(val).normalize("NFKC").replace(/[^\d.]/g, "").trim();
+    if (!normalized) return null;
+    const num = parseFloat(normalized);
+    return Number.isFinite(num) && num >= 0 ? num : null;
+  }
+
+  function formatManYenValue(num) {
+    if (num === null || num === undefined || !Number.isFinite(num)) return "";
+    return Number.isInteger(num) ? `${num}万円` : `${num}万円`;
+  }
+
+  function getMonthlyFeeRangeForItem(item) {
+    const cd = (item && item.customData && typeof item.customData === "object") ? item.customData : {};
+    let minVal = parseManYenNumber(cd[MONTHLY_FEE_MIN_KEY] ?? item?.[MONTHLY_FEE_MIN_KEY]);
+    let maxVal = parseManYenNumber(cd[MONTHLY_FEE_MAX_KEY] ?? item?.[MONTHLY_FEE_MAX_KEY]);
+
+    // 既存テキスト（monthlyFee）から数値レンジをフォールバック抽出
+    if (minVal === null && maxVal === null) {
+      const legacyText = String(cd.monthlyFee || item?.monthlyFee || "").normalize("NFKC");
+      const matches = Array.from(legacyText.matchAll(/(\d+(?:\.\d+)?)\s*万/g)).map(m => parseFloat(m[1])).filter(n => Number.isFinite(n));
+      if (matches.length >= 2) {
+        minVal = Math.min(matches[0], matches[1]);
+        maxVal = Math.max(matches[0], matches[1]);
+      } else if (matches.length === 1) {
+        minVal = matches[0];
+        maxVal = matches[0];
+      }
+    }
+
+    if (minVal !== null && maxVal !== null && minVal > maxVal) {
+      const tmp = minVal;
+      minVal = maxVal;
+      maxVal = tmp;
+    }
+
+    return { min: minVal, max: maxVal };
+  }
+
+  function formatMonthlyFeeRangeText(range) {
+    if (!range) return "";
+    const { min, max } = range;
+    if (min !== null && max !== null) {
+      if (min === max) return formatManYenValue(min);
+      const minStr = Number.isInteger(min) ? String(min) : `${min}万`;
+      const maxStr = Number.isInteger(max) ? `${max}万円` : `${max}万円`;
+      return `${minStr}〜${maxStr}`;
+    }
+    if (min !== null) return `${formatManYenValue(min)}〜`;
+    if (max !== null) return `〜${formatManYenValue(max)}`;
+    return "";
+  }
+
+  function detectCostBandFromRange(range) {
+    if (!range) return "";
+    const basis = range.min !== null ? range.min : range.max;
+    if (basis === null || basis === undefined || !Number.isFinite(basis)) return "";
+    if (basis < 10) return "10万円未満";
+    if (basis < 14) return "10万〜13万円台";
+    if (basis < 18) return "14万〜17万円台";
+    if (basis < 23) return "18万〜22万円台";
+    return "23万円以上";
+  }
+
+  function isMinMaxManYenField(field) {
+    return Boolean(field && field.type === "minMaxManYen");
+  }
+
   // 長崎市町名別地域包括支援センター一覧（R5.10.1現在）判定ルール
   const NAGASAKI_HOUKATSU_RULES = [
-    // あ行
     ["相生町", null, "大浦"], ["相川町", null, "小江原・式見"], ["青山町", null, "緑が丘"],
     ["赤首町", null, "三重・外海"], ["赤迫", [1, 3], "岩屋"], ["秋月町", null, "西部"],
     ["飽の浦町", null, "西部"], ["曙町", null, "淵"], ["旭町", null, "西部"],
     ["畝刈町", null, "三重・外海"], ["畦別当町", null, "西浦上・三川"], ["畦町", null, "三重・外海"],
     ["愛宕", [1, 4], "小島・茂木"], ["網場町", null, "日見・橘"], ["油木町", null, "緑が丘"],
     ["油屋町", null, "桜馬場"],
-    // い行
     ["家野町", null, "江平・山里"], ["伊王島町", [1, 2], "深堀・香焼"], ["飯香浦町", null, "小島・茂木"],
     ["以下宿町", null, "南部"], ["池島町", null, "三重・外海"], ["石神町", null, "江平・山里"],
     ["泉", [1, 3], "西浦上・三川"], ["泉町", null, "西浦上・三川"], ["出雲", [1, 3], "大浦"],
@@ -70,17 +149,14 @@
     ["稲田町", null, "大浦"], ["今博多町", null, "片淵・長崎"], ["伊良林", [1, 3], "桜馬場"],
     ["入船町", null, "西部"], ["岩川町", null, "江平・山里"], ["岩瀬道町", null, "西部"],
     ["岩見町", null, "淵"], ["岩屋町", null, "岩屋"],
-    // う行
     ["上田町", null, "大浦"], ["上野町", null, "江平・山里"], ["魚の町", null, "桜馬場"],
     ["現川町", null, "東長崎"], ["馬町", null, "片淵・長崎"], ["梅香崎町", null, "大浦"],
     ["上町", null, "片淵・長崎"],
-    // え行
     ["上小島", [1, 5], "小島・茂木"], ["江川町", null, "土井首"], ["上銭座町", null, "江平・山里"],
     ["江戸町", null, "桜馬場"], ["江の浦町", null, "西部"], ["上戸石町", null, "日見・橘"],
     ["上戸町", [1, 4], "戸町・小ヶ倉"], ["上戸町", null, "戸町・小ヶ倉"], ["恵美須町", null, "片淵・長崎"],
     ["江平", [1, 3], "江平・山里"], ["上西山町", null, "片淵・長崎"], ["エミネント葉山町", null, "岩屋"],
     ["神ノ島町", [1, 3], "西部"], ["江里町", null, "緑が丘"], ["蚊焼町", null, "南部"],
-    // お行
     ["扇町", null, "江平・山里"], ["川内町", null, "日見・橘"], ["大井手町", null, "片淵・長崎"],
     ["川上町", null, "大浦"], ["大浦東町", null, "大浦"], ["川口町", null, "江平・山里"],
     ["大浦町", null, "大浦"], ["川平町", null, "西浦上・三川"], ["大籠町", null, "深堀・香焼"],
@@ -94,7 +170,6 @@
     ["琴海戸根原町", null, "琴海"], ["桶屋町", null, "片淵・長崎"], ["琴海村松町", null, "琴海"],
     ["音無町", null, "緑が丘"], ["銀屋町", null, "桜馬場"], ["尾上町", null, "片淵・長崎"],
     ["御船蔵町", null, "片淵・長崎"],
-    // か〜こ行
     ["草住町", null, "土井首"], ["黒浜町", null, "南部"], ["かき道", [1, 6], "日見・橘"],
     ["柿泊町", null, "小江原・式見"], ["毛井首町", null, "土井首"], ["籠町", null, "大浦"],
     ["けやき台町", null, "西浦上・三川"], ["風頭町", null, "桜馬場"], ["樫山町", null, "三重・外海"],
@@ -120,7 +195,6 @@
     ["諏訪町", null, "桜馬場"], ["藤田尾町", null, "南部"], ["木場町", null, "片淵・長崎"],
     ["常盤町", null, "大浦"], ["小峰町", null, "江平・山里"], ["銭座町", null, "江平・山里"],
     ["戸町", [1, 5], "戸町・小ヶ倉"], ["戸町", null, "戸町・小ヶ倉"], ["米山町", null, "土井首"],
-    // さ〜な行
     ["幸町", null, "江平・山里"], ["園田町", null, "小江原・式見"], ["中川", [1, 2], "桜馬場"],
     ["中小島", [1, 2], "大浦"], ["竿浦町", null, "土井首"], ["大黒町", null, "片淵・長崎"],
     ["中新町", null, "大浦"], ["界", [1, 2], "日見・橘"], ["多以良町", null, "三重・外海"],
@@ -153,7 +227,6 @@
     ["布巻町", null, "南部"], ["古河町", null, "大浦"], ["古道町", null, "土井首"],
     ["茂木町", null, "小島・茂木"], ["野母崎樺島町", null, "南部"], ["文教町", null, "西浦上・三川"],
     ["元町", null, "大浦"], ["野母町", null, "南部"],
-    // は〜わ行
     ["本尾町", null, "江平・山里"], ["平和町", null, "江平・山里"], ["本石灰町", null, "大浦"],
     ["橋口町", null, "江平・山里"], ["弁天町", null, "淵"], ["本原町", null, "江平・山里"],
     ["八郎岳町", null, "土井首"], ["元船町", null, "片淵・長崎"], ["八景町", null, "大浦"],
@@ -183,12 +256,11 @@
     ["平山町", null, "土井首"], ["みなと坂", [1, 2], "西部"], ["光町", null, "江平・山里"],
     ["南町", null, "大浦"], ["南が丘町", null, "大浦"], ["夫婦川町", null, "片淵・長崎"],
     ["南山手町", null, "大浦"], ["深堀町", [1, 6], "深堀・香焼"], ["三原", [1, 1], "江平・山里"],
-    ["福田本町", null, "西部"], ["三原", [2, 3], "西浦上・三川"], ['富士見町', null, '淵'],
+    ["福田本町", null, "西部"], ["三原", [2, 3], "西浦上・三川"], ["富士見町", null, "淵"],
     ["宮崎町", null, "南部"], ["淵町", null, "淵"], ["宮摺町", null, "小島・茂木"],
     ["船石町", null, "東長崎"], ["三芳町", null, "緑が丘"], ["船大工町", null, "大浦"],
     ["古町", null, "片淵・長崎"], ["向町", null, "小江原・式見"], ["古川町", null, "桜馬場"],
     ["目覚町", null, "江平・山里"], ["女の都", [1, 4], "西浦上・三川"],
-    // 表記ゆれ救済（「町」省略形）
     ["深堀", [1, 6], "深堀・香焼"], ["伊王島", [1, 2], "深堀・香焼"], ["上黒崎", null, "三重・外海"],
     ["牧野", null, "小江原・式見"], ["神浦", null, "三重・外海"], ["小ヶ倉", [1, 3], "戸町・小ヶ倉"],
     ["中園", null, "西浦上・三川"], ["緑が丘", null, "緑が丘"]
@@ -233,7 +305,6 @@
   const MATRIX_CELL_STATES = ["○", "休診", "予約", "△", "○ ※1", "予約 ※2", "—"];
   const CLINIC_SCHEDULE_SERVICES = ["byouin_shinryojo", "shika"];
 
-  // 病院・診療所／歯科 拡大版 診療科目フィルタ定義（大分類 → 派生順）
   const MEDICAL_DEPARTMENT_FILTER_GROUP = {
     key: "departments",
     label: "診療科目",
@@ -260,77 +331,40 @@
   };
 
   const DEPARTMENT_ALIAS_MAP = {
-    "総合内科": "内科",
-    "一般内科": "内科",
-    "呼吸器": "呼吸器内科",
-    "循環器": "循環器内科",
-    "消化器": "消化器内科",
-    "胃腸科": "胃腸内科",
-    "糖尿病・内分泌内科": "糖尿病内科",
-    "糖尿病内分泌内科": "糖尿病内科",
-    "内分泌・代謝内科": "代謝内科",
-    "脳神経": "脳神経内科",
-    "リハビリ": "リハビリテーション科",
-    "リハ科": "リハビリテーション科",
-    "脳外": "脳神経外科",
-    "耳鼻科": "耳鼻咽喉科",
-    "耳鼻咽喉": "耳鼻咽喉科",
-    "婦人科・産科": "産婦人科",
-    "小児": "小児科",
-    "口腔外科": "歯科口腔外科",
-    "訪問歯科": "訪問歯科診療",
-    "訪問診療": "在宅医療・訪問診療",
-    "在宅診療": "在宅医療・訪問診療"
+    "総合内科": "内科", "一般内科": "内科", "呼吸器": "呼吸器内科", "循環器": "循環器内科",
+    "消化器": "消化器内科", "胃腸科": "胃腸内科", "糖尿病・内分泌内科": "糖尿病内科",
+    "糖尿病内分泌内科": "糖尿病内科", "内分泌・代謝内科": "代謝内科", "脳神経": "脳神経内科",
+    "リハビリ": "リハビリテーション科", "リハ科": "リハビリテーション科", "脳外": "脳神経外科",
+    "耳鼻科": "耳鼻咽喉科", "耳鼻咽喉": "耳鼻咽喉科", "婦人科・産科": "産婦人科",
+    "小児": "小児科", "口腔外科": "歯科口腔外科", "訪問歯科": "訪問歯科診療",
+    "訪問診療": "在宅医療・訪問診療", "在宅診療": "在宅医療・訪問診療"
   };
 
-  // 対応可能な医療処置・管理の表記ゆれ正規化マップ
   const MEDICAL_CARE_ALIAS_MAP = {
-    "経管栄養": "経管栄養法（胃ろうを含む）",
-    "経管栄養法": "経管栄養法（胃ろうを含む）",
-    "胃ろう": "経管栄養法（胃ろうを含む）",
-    "胃瘻": "経管栄養法（胃ろうを含む）",
+    "経管栄養": "経管栄養法（胃ろうを含む）", "経管栄養法": "経管栄養法（胃ろうを含む）",
+    "胃ろう": "経管栄養法（胃ろうを含む）", "胃瘻": "経管栄養法（胃ろうを含む）",
     "経管栄養法（胃ろうを含む）": "経管栄養法（胃ろうを含む）",
-    "IVH": "在宅中心静脈栄養法（IVH）",
-    "IVH)": "在宅中心静脈栄養法（IVH）",
-    "中心静脈栄養": "在宅中心静脈栄養法（IVH）",
-    "在宅中心静脈栄養法": "在宅中心静脈栄養法（IVH）",
-    "在宅中心静脈栄養法（IVH)": "在宅中心静脈栄養法（IVH）",
-    "在宅中心静脈栄養法（IVH）": "在宅中心静脈栄養法（IVH）",
-    "点滴": "点滴・静脈注射",
-    "静脈注射": "点滴・静脈注射",
-    "点滴・静脈注射": "点滴・静脈注射",
-    "膀胱留置カテーテル": "膀胱留置カテーテル",
-    "尿道カテーテル": "膀胱留置カテーテル",
-    "腎ろう": "腎ろう・膀胱ろう",
-    "膀胱ろう": "腎ろう・膀胱ろう",
-    "腎瘻・膀胱瘻": "腎ろう・膀胱ろう",
+    "IVH": "在宅中心静脈栄養法（IVH）", "IVH)": "在宅中心静脈栄養法（IVH）",
+    "中心静脈栄養": "在宅中心静脈栄養法（IVH）", "在宅中心静脈栄養法": "在宅中心静脈栄養法（IVH）",
+    "在宅中心静脈栄養法（IVH)": "在宅中心静脈栄養法（IVH）", "在宅中心静脈栄養法（IVH）": "在宅中心静脈栄養法（IVH）",
+    "点滴": "点滴・静脈注射", "静脈注射": "点滴・静脈注射", "点滴・静脈注射": "点滴・静脈注射",
+    "膀胱留置カテーテル": "膀胱留置カテーテル", "尿道カテーテル": "膀胱留置カテーテル",
+    "腎ろう": "腎ろう・膀胱ろう", "膀胱ろう": "腎ろう・膀胱ろう", "腎瘻・膀胱瘻": "腎ろう・膀胱ろう",
     "腎ろう・膀胱ろう": "腎ろう・膀胱ろう",
-    "HOT": "在宅酸素療法（HOT）",
-    "HOT)": "在宅酸素療法（HOT）",
-    "在宅酸素": "在宅酸素療法（HOT）",
-    "在宅酸素療法": "在宅酸素療法（HOT）",
-    "在宅酸素療法（HOT)": "在宅酸素療法（HOT）",
+    "HOT": "在宅酸素療法（HOT）", "HOT)": "在宅酸素療法（HOT）", "在宅酸素": "在宅酸素療法（HOT）",
+    "在宅酸素療法": "在宅酸素療法（HOT）", "在宅酸素療法（HOT)": "在宅酸素療法（HOT）",
     "在宅酸素療法（HOT）": "在宅酸素療法（HOT）",
     "人工呼吸器": "人工呼吸療法（レスピレーター、ベンチレーター）",
     "人工呼吸療法": "人工呼吸療法（レスピレーター、ベンチレーター）",
     "レスピレーター": "人工呼吸療法（レスピレーター、ベンチレーター）",
     "ベンチレーター": "人工呼吸療法（レスピレーター、ベンチレーター）",
     "人工呼吸療法（レスピレーター、ベンチレーター）": "人工呼吸療法（レスピレーター、ベンチレーター）",
-    "CAPD": "在宅自己腹膜灌流（CAPD）",
-    "腹膜灌流": "在宅自己腹膜灌流（CAPD）",
-    "在宅自己腹膜灌流": "在宅自己腹膜灌流（CAPD）",
-    "在宅自己腹膜灌流（CAPD）": "在宅自己腹膜灌流（CAPD）",
-    "ストマ": "人工肛門（ストマ）",
-    "人工肛門": "人工肛門（ストマ）",
-    "人工肛門（ストマ）": "人工肛門（ストマ）",
-    "人工膀胱": "人工膀胱",
-    "気管カニューレ": "気管カニューレ",
-    "気管切開": "気管カニューレ",
-    "喀痰吸引": "吸引",
-    "吸引": "吸引",
-    "麻薬": "麻薬を用いた疼痛管理",
-    "疼痛管理": "麻薬を用いた疼痛管理",
-    "麻薬を用いた疼痛管理": "麻薬を用いた疼痛管理"
+    "CAPD": "在宅自己腹膜灌流（CAPD）", "腹膜灌流": "在宅自己腹膜灌流（CAPD）",
+    "在宅自己腹膜灌流": "在宅自己腹膜灌流（CAPD）", "在宅自己腹膜灌流（CAPD）": "在宅自己腹膜灌流（CAPD）",
+    "ストマ": "人工肛門（ストマ）", "人工肛門": "人工肛門（ストマ）", "人工肛門（ストマ）": "人工肛門（ストマ）",
+    "人工膀胱": "人工膀胱", "気管カニューレ": "気管カニューレ", "気管切開": "気管カニューレ",
+    "喀痰吸引": "吸引", "吸引": "吸引", "麻薬": "麻薬を用いた疼痛管理",
+    "疼痛管理": "麻薬を用いた疼痛管理", "麻薬を用いた疼痛管理": "麻薬を用いた疼痛管理"
   };
 
   function isMedicalCareField(item) {
@@ -702,6 +736,47 @@
     syncDepartmentFormFieldOptions(schema, finalOptions);
   }
 
+  function ensureYuuryouFeeSchema(schema) {
+    if (!schema || getCanonicalServiceId(schema.serviceId) !== "yuuryou_home") return;
+    if (!Array.isArray(schema.filterGroups)) schema.filterGroups = [];
+    if (!Array.isArray(schema.formFields)) schema.formFields = [];
+
+    const hasRangeField = schema.formFields.some(f => f && (f.key === "monthlyFeeRange" || f.type === "minMaxManYen"));
+    if (!hasRangeField) {
+      schema.formFields.push({
+        key: "monthlyFeeRange",
+        label: "月額費用（最低〜最高・万円）",
+        shortLabel: "月額費用",
+        type: "minMaxManYen",
+        minKey: MONTHLY_FEE_MIN_KEY,
+        maxKey: MONTHLY_FEE_MAX_KEY,
+        minPlaceholder: "最低（例：12.5）",
+        maxPlaceholder: "最高（例：18.0）"
+      });
+    }
+
+    const bandIdx = schema.filterGroups.findIndex(
+      g => g && (g.key === "costBand" || String(g.label || "").includes("最低月額費用帯"))
+    );
+    if (bandIdx !== -1) {
+      const prev = schema.filterGroups[bandIdx];
+      schema.filterGroups[bandIdx] = {
+        ...prev,
+        key: "costBand",
+        label: "最低月額費用帯",
+        mode: "OR",
+        options: Array.isArray(prev.options) && prev.options.length > 0 ? prev.options : [...COST_BAND_OPTIONS]
+      };
+    } else {
+      schema.filterGroups.push({
+        key: "costBand",
+        label: "最低月額費用帯",
+        mode: "OR",
+        options: [...COST_BAND_OPTIONS]
+      });
+    }
+  }
+
   function ensureClinicFilterGroup(schema) {
     if (!schema) return;
     if (Array.isArray(schema.filterGroups)) {
@@ -714,6 +789,7 @@
       ensureMedicalDepartmentFilterGroup(schema);
     }
     ensureMedicalCareSchema(schema);
+    ensureYuuryouFeeSchema(schema);
   }
 
   function extractDepartmentsForItem(item, schema) {
@@ -953,6 +1029,14 @@
           item.customData[MEDICAL_CARE_FREE_KEY] = freeText;
         }
       }
+
+      const feeRange = getMonthlyFeeRangeForItem(item);
+      if (feeRange.min !== null) item.customData[MONTHLY_FEE_MIN_KEY] = feeRange.min;
+      if (feeRange.max !== null) item.customData[MONTHLY_FEE_MAX_KEY] = feeRange.max;
+      const autoBand = detectCostBandFromRange(feeRange);
+      if (autoBand && !item.customData.costBand) {
+        item.customData.costBand = autoBand;
+      }
     });
   }
 
@@ -1077,7 +1161,7 @@
   // サービス別「一覧表示項目マスタ」（選択肢単位でON/OFF・並べ替え）
   // =========================================================================
   function getDefaultDisplayCatalog(schema) {
-    ensureMedicalCareSchema(schema);
+    ensureClinicFilterGroup(schema);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const items = [
       { id: "base:corp_code", label: "運営法人名・事業所番号", group: "基本情報", defaultVisible: true },
@@ -1119,8 +1203,8 @@
           id: `custom:${f.key}`,
           fieldKey: f.key,
           label: cleanFieldLabel,
-          shortLabel: cleanFieldLabel.replace(/（.*?）/g, "").trim() || cleanFieldLabel,
-          group: "詳細テキスト項目",
+          shortLabel: formatSchemaLabel(f.shortLabel || cleanFieldLabel.replace(/（.*?）/g, "").trim() || cleanFieldLabel),
+          group: isMinMaxManYenField(f) ? "月額費用（最低〜最高）" : "詳細テキスト項目",
           defaultVisible: true
         });
       }
@@ -1345,6 +1429,10 @@
           if (hasOtherMedicalCare(item)) {
             rawArr.push("その他");
           }
+        } else if (group.key === "costBand") {
+          const explicitBand = cd.costBand ? [cd.costBand] : [];
+          const derivedBand = detectCostBandFromRange(getMonthlyFeeRangeForItem(item));
+          rawArr = Array.from(new Set([...explicitBand, ...(derivedBand ? [derivedBand] : [])]));
         } else {
           const val = cd[group.key];
           rawArr = Array.isArray(val) ? val : (val ? [val] : []);
@@ -1600,6 +1688,7 @@
     const { major, sub } = CFG.resolveService(schema.serviceId);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const enableClinicSchedule = isClinicScheduleService(schema.serviceId);
+    const showMonthlyFeeSort = getCanonicalServiceId(schema.serviceId) === "yuuryou_home";
     const activeAreas = getActiveAreas();
     document.title = `${sub.name} | ケアナビ Pro 長崎市`;
 
@@ -1756,6 +1845,8 @@
               <select id="sortSelect" class="bg-slate-50 border border-slate-300 text-xs sm:text-sm rounded-lg px-2.5 py-1.5 font-medium">
                 <option value="updated">更新日が新しい順</option>
                 <option value="favorite">お気に入り優先</option>
+                ${showMonthlyFeeSort ? `<option value="fee_asc">月額料金が安い順</option>` : ""}
+                ${showMonthlyFeeSort ? `<option value="fee_desc">月額料金が高い順</option>` : ""}
                 <option value="drive">移動時間が短い順</option>
                 <option value="name">事業所名（五十音順）</option>
               </select>
@@ -1771,7 +1862,7 @@
         </main>
       </div>
 
-      <!-- 事業所詳細モーダル（#detail=ID でダイレクトURL共有可能） -->
+      <!-- 事業所詳細モーダル -->
       <div id="detailModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/65 flex items-center justify-center p-2 sm:p-5">
         <div id="detailModalContent" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"></div>
       </div>
@@ -2442,23 +2533,31 @@
 
     const detailRowsHtml = (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).map(f => {
       const isMed = isMedicalCareField(f);
-      const val = isMed ? extractMedicalCareForItem(item) : cd[f.key];
-      const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(f.key));
-      const freeVal = isMed ? getMedicalCareFreeTextForItem(item) : cd[freeKey];
       const displayLabel = formatSchemaLabel(f.label);
       let contentHtml = `<span class="text-slate-400">未登録</span>`;
 
-      if (Array.isArray(val) && val.length > 0) {
-        const expanded = expandLegacyWeekendValues(val);
-        contentHtml = `<div class="flex flex-wrap gap-1.5">${expanded.map(v => `<span class="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">${escapeHtml(v)}</span>`).join("")}</div>`;
-      } else if (typeof val === "string" && val.trim()) {
-        contentHtml = `<span class="text-slate-800 font-medium whitespace-pre-line">${escapeHtml(val)}</span>`;
-      }
+      if (isMinMaxManYenField(f)) {
+        const rangeText = formatMonthlyFeeRangeText(getMonthlyFeeRangeForItem(item));
+        if (rangeText) {
+          contentHtml = `<span class="text-slate-900 font-bold">${escapeHtml(rangeText)}</span>`;
+        }
+      } else {
+        const val = isMed ? extractMedicalCareForItem(item) : cd[f.key];
+        const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(f.key));
+        const freeVal = isMed ? getMedicalCareFreeTextForItem(item) : cd[freeKey];
 
-      if (typeof freeVal === "string" && freeVal.trim()) {
-        contentHtml += `<div class="mt-1.5 text-xs text-teal-900 bg-teal-50/70 border border-teal-200 rounded-md px-2.5 py-1"><span class="font-bold">その他（自由記入）:</span> ${escapeHtml(freeVal)}</div>`;
-      } else if (isMed && hasOtherMedicalCare(item)) {
-        contentHtml += `<div class="mt-1.5 text-xs text-teal-900 bg-teal-50/70 border border-teal-200 rounded-md px-2.5 py-1"><span class="font-bold">その他（自由記入）:</span> あり</div>`;
+        if (Array.isArray(val) && val.length > 0) {
+          const expanded = expandLegacyWeekendValues(val);
+          contentHtml = `<div class="flex flex-wrap gap-1.5">${expanded.map(v => `<span class="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">${escapeHtml(v)}</span>`).join("")}</div>`;
+        } else if (typeof val === "string" && val.trim()) {
+          contentHtml = `<span class="text-slate-800 font-medium whitespace-pre-line">${escapeHtml(val)}</span>`;
+        }
+
+        if (typeof freeVal === "string" && freeVal.trim()) {
+          contentHtml += `<div class="mt-1.5 text-xs text-teal-900 bg-teal-50/70 border border-teal-200 rounded-md px-2.5 py-1"><span class="font-bold">その他（自由記入）:</span> ${escapeHtml(freeVal)}</div>`;
+        } else if (isMed && hasOtherMedicalCare(item)) {
+          contentHtml += `<div class="mt-1.5 text-xs text-teal-900 bg-teal-50/70 border border-teal-200 rounded-md px-2.5 py-1"><span class="font-bold">その他（自由記入）:</span> あり</div>`;
+        }
       }
 
       return `
@@ -2749,6 +2848,33 @@
 
     container.innerHTML = visibleFields.map(f => {
       const displayLabel = formatSchemaLabel(f.label);
+
+      if (isMinMaxManYenField(f)) {
+        const minKey = f.minKey || MONTHLY_FEE_MIN_KEY;
+        const maxKey = f.maxKey || MONTHLY_FEE_MAX_KEY;
+        return `
+          <div class="bg-teal-50/40 border border-teal-200 rounded-xl p-3.5 space-y-2">
+            <label class="block text-xs font-bold text-slate-800">${escapeHtml(displayLabel)}</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1.5">
+                <input type="number" step="0.1" min="0" id="custom_${escapeHtml(minKey)}"
+                  placeholder="${escapeHtml(f.minPlaceholder || "最低（万円）")}"
+                  class="w-36 px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono focus:border-teal-500 outline-none" />
+                <span class="text-xs font-bold text-slate-700">万円</span>
+              </div>
+              <span class="text-sm font-bold text-slate-500">〜</span>
+              <div class="flex items-center gap-1.5">
+                <input type="number" step="0.1" min="0" id="custom_${escapeHtml(maxKey)}"
+                  placeholder="${escapeHtml(f.maxPlaceholder || "最高（万円）")}"
+                  class="w-36 px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono focus:border-teal-500 outline-none" />
+                <span class="text-xs font-bold text-slate-700">万円</span>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500">※ 片方のみの入力でも保存・絞り込み・並び替えが可能です（例：12.5 〜 18.0）</p>
+          </div>
+        `;
+      }
+
       if (f.type === "checkboxes") {
         const isMed = isMedicalCareField(f);
         const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
@@ -2796,6 +2922,20 @@
           </div>
         `;
       }
+
+      if (f.type === "select") {
+        const opts = Array.isArray(f.options) ? f.options : [];
+        return `
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">${escapeHtml(displayLabel)}</label>
+            <select id="custom_${escapeHtml(f.key)}" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm">
+              <option value="">選択してください</option>
+              ${opts.map(opt => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join("")}
+            </select>
+          </div>
+        `;
+      }
+
       if (f.type === "textarea") {
         return `
           <div>
@@ -2804,6 +2944,7 @@
           </div>
         `;
       }
+
       return `
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">${escapeHtml(displayLabel)}</label>
@@ -2812,7 +2953,6 @@
       `;
     }).join("");
 
-    // 「その他（自由記入）」チェックボックス連動
     const medOtherCb = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_cb`);
     const medOtherWrap = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_wrap`);
     const medOtherInput = document.getElementById(`custom_${MEDICAL_CARE_FREE_KEY}`);
@@ -2836,6 +2976,20 @@
     const sortBy = document.getElementById("sortSelect").value;
     filtered.sort((a, b) => {
       if (sortBy === "favorite" && a.favorite !== b.favorite) return b.favorite ? 1 : -1;
+      if (sortBy === "fee_asc") {
+        const ra = getMonthlyFeeRangeForItem(a);
+        const rb = getMonthlyFeeRangeForItem(b);
+        const va = ra.min !== null ? ra.min : (ra.max !== null ? ra.max : Number.POSITIVE_INFINITY);
+        const vb = rb.min !== null ? rb.min : (rb.max !== null ? rb.max : Number.POSITIVE_INFINITY);
+        if (va !== vb) return va - vb;
+      }
+      if (sortBy === "fee_desc") {
+        const ra = getMonthlyFeeRangeForItem(a);
+        const rb = getMonthlyFeeRangeForItem(b);
+        const va = ra.max !== null ? ra.max : (ra.min !== null ? ra.min : Number.NEGATIVE_INFINITY);
+        const vb = rb.max !== null ? rb.max : (rb.min !== null ? rb.min : Number.NEGATIVE_INFINITY);
+        if (va !== vb) return vb - va;
+      }
       if (sortBy === "drive") {
         const da = window.__driveCache?.[a.id]?.durationSec ?? 999999;
         const db = window.__driveCache?.[b.id]?.durationSec ?? 999999;
@@ -3064,8 +3218,23 @@
         }
 
         if (cfgItem.id.startsWith("custom:")) {
-          const val = cd[cfgItem.fieldKey];
+          const fieldDef = (schema.formFields || []).find(ff => ff && ff.key === cfgItem.fieldKey);
           const lbl = formatSchemaLabel(cfgItem.shortLabel || cfgItem.label);
+
+          if (isMinMaxManYenField(fieldDef)) {
+            const rangeText = formatMonthlyFeeRangeText(getMonthlyFeeRangeForItem(item));
+            if (rangeText) {
+              orderedBlocks.push(`
+                <div class="text-xs bg-teal-50/60 border border-teal-200 rounded-lg px-2.5 py-1.5">
+                  <span class="font-bold text-slate-700">${escapeHtml(lbl || "月額費用")}：</span>
+                  <span class="font-bold text-teal-900 font-mono">${escapeHtml(rangeText)}</span>
+                </div>
+              `);
+            }
+            return;
+          }
+
+          const val = cd[cfgItem.fieldKey];
           if (Array.isArray(val) && val.length > 0) {
             const expanded = expandLegacyWeekendValues(val);
             orderedBlocks.push(`
@@ -3207,7 +3376,19 @@
       }
 
       const cd = item.customData || {};
+      const feeRange = getMonthlyFeeRangeForItem(item);
+
       (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
+        if (isMinMaxManYenField(f)) {
+          const minKey = f.minKey || MONTHLY_FEE_MIN_KEY;
+          const maxKey = f.maxKey || MONTHLY_FEE_MAX_KEY;
+          const minEl = document.getElementById(`custom_${minKey}`);
+          const maxEl = document.getElementById(`custom_${maxKey}`);
+          if (minEl) minEl.value = feeRange.min !== null ? String(feeRange.min) : "";
+          if (maxEl) maxEl.value = feeRange.max !== null ? String(feeRange.max) : "";
+          return;
+        }
+
         if (f.type === "checkboxes") {
           const isMed = isMedicalCareField(f);
           const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
@@ -3283,7 +3464,29 @@
       };
       delete customData.openSchedule;
 
+      let savedFeeMin = null;
+      let savedFeeMax = null;
+
       (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
+        if (isMinMaxManYenField(f)) {
+          const minKey = f.minKey || MONTHLY_FEE_MIN_KEY;
+          const maxKey = f.maxKey || MONTHLY_FEE_MAX_KEY;
+          const minEl = document.getElementById(`custom_${minKey}`);
+          const maxEl = document.getElementById(`custom_${maxKey}`);
+          let minVal = parseManYenNumber(minEl ? minEl.value : "");
+          let maxVal = parseManYenNumber(maxEl ? maxEl.value : "");
+          if (minVal !== null && maxVal !== null && minVal > maxVal) {
+            const tmp = minVal;
+            minVal = maxVal;
+            maxVal = tmp;
+          }
+          customData[minKey] = minVal;
+          customData[maxKey] = maxVal;
+          savedFeeMin = minVal;
+          savedFeeMax = maxVal;
+          return;
+        }
+
         if (f.type === "checkboxes") {
           const isMed = isMedicalCareField(f);
           const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
@@ -3314,6 +3517,11 @@
           customData[f.key] = el ? el.value.trim() : "";
         }
       });
+
+      const autoBand = detectCostBandFromRange({ min: savedFeeMin, max: savedFeeMax });
+      if (autoBand) {
+        customData.costBand = autoBand;
+      }
 
       customData.photos = draftPhotos;
       customData.attachments = draftAttachments;
@@ -3401,12 +3609,20 @@
       { key: "homepage", label: "ホームページ", type: "base" },
       { key: "memo", label: "メモ", type: "base" }
     ];
-    const customCols = (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).map(f => ({
-      key: f.key,
-      label: formatSchemaLabel(f.label),
-      type: "custom",
-      fieldType: f.type
-    }));
+    const customCols = [];
+    (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
+      if (isMinMaxManYenField(f)) {
+        customCols.push({ key: f.minKey || MONTHLY_FEE_MIN_KEY, label: "最低月額（万円）", type: "custom", fieldType: "number" });
+        customCols.push({ key: f.maxKey || MONTHLY_FEE_MAX_KEY, label: "最高月額（万円）", type: "custom", fieldType: "number" });
+      } else {
+        customCols.push({
+          key: f.key,
+          label: formatSchemaLabel(f.label),
+          type: "custom",
+          fieldType: f.type
+        });
+      }
+    });
     return [...baseCols, ...customCols];
   }
 
@@ -3444,7 +3660,7 @@
             }
             const val = cd[c.key];
             if (Array.isArray(val)) return escapeCsvCell(expandLegacyWeekendValues(val).join("; "));
-            return escapeCsvCell(val || "");
+            return escapeCsvCell(val ?? "");
           }
         });
         rows.push(row.join(","));
@@ -3453,6 +3669,8 @@
       const sampleRow = cols.map(c => {
         if (c.key === "name") return escapeCsvCell(`サンプル${sub.name}`);
         if (c.key === "address") return escapeCsvCell("長崎市茂里町1-1");
+        if (c.key === MONTHLY_FEE_MIN_KEY) return "12.5";
+        if (c.key === MONTHLY_FEE_MAX_KEY) return "18.0";
         return "";
       });
       rows.push(sampleRow.join(","));
@@ -3703,6 +3921,8 @@
             const freeStr = parseMedicalCareFreeText(val);
             customObj[MEDICAL_CARE_FIELD_KEY] = medTokens;
             customObj[MEDICAL_CARE_FREE_KEY] = freeStr;
+          } else if (col.fieldType === "number") {
+            customObj[col.key] = parseManYenNumber(val);
           } else {
             if (col.fieldType === "checkboxes") {
               const items = val ? val.split(/[;；、]/).map(s => s.trim()).filter(Boolean) : [];
@@ -3734,6 +3954,15 @@
           ? buildClinicScheduleFromCsvRow(rowObj, existing?.clinicSchedule || null)
           : null;
 
+        const mergedCustom = {
+          ...(existing?.customData || {}),
+          ...customObj
+        };
+        const autoBand = detectCostBandFromRange(getMonthlyFeeRangeForItem({ customData: mergedCustom }));
+        if (autoBand && !mergedCustom.costBand) {
+          mergedCustom.costBand = autoBand;
+        }
+
         const record = {
           ...(existing || {}),
           id: existing ? existing.id : (baseObj.id || generateAutoId(r)),
@@ -3755,10 +3984,7 @@
           ...(parsedSchedule ? { clinicSchedule: parsedSchedule } : {}),
           favorite: existing ? Boolean(existing.favorite) : false,
           updatedAt: today,
-          customData: {
-            ...(existing?.customData || {}),
-            ...customObj
-          }
+          customData: mergedCustom
         };
         delete record.customData.openSchedule;
         results.push({ record, isUpdate: Boolean(existing) });
