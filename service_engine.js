@@ -3,6 +3,7 @@
 // ※ 長崎市町名別地域包括支援センター一覧（R5.10.1現在）完全内蔵・住所自動判定対応
 // ※ 全事業所一括CSVダウンロード機能（各サービス画面＆トップ画面対応）
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応
+// ※ 対応可能な医療処置・管理（13項目＋その他自由記入）新規入力・編集・絞り込み対応
 // =========================================================================
 (function () {
   const DEFAULT_AREAS = [
@@ -28,6 +29,27 @@
     "東長崎",
     "長与・時津",
     "他"
+  ];
+
+  // 対応可能な医療処置・管理（13項目＋その他自由記入）
+  const MEDICAL_CARE_FIELD_KEY = "medicalCare";
+  const MEDICAL_CARE_FREE_KEY = "medicalCare_custom";
+  const MEDICAL_CARE_LABEL = "対応可能な医療処置・管理";
+  const MEDICAL_CARE_OTHER_LABEL = "その他（自由記入）";
+  const MEDICAL_CARE_OPTIONS = [
+    "経管栄養法（胃ろうを含む）",
+    "在宅中心静脈栄養法（IVH）",
+    "点滴・静脈注射",
+    "膀胱留置カテーテル",
+    "腎ろう・膀胱ろう",
+    "在宅酸素療法（HOT）",
+    "人工呼吸療法（レスピレーター、ベンチレーター）",
+    "在宅自己腹膜灌流（CAPD）",
+    "人工肛門（ストマ）",
+    "人工膀胱",
+    "気管カニューレ",
+    "吸引",
+    "麻薬を用いた疼痛管理"
   ];
 
   // 長崎市町名別地域包括支援センター一覧（R5.10.1現在）判定ルール
@@ -260,6 +282,239 @@
     "在宅診療": "在宅医療・訪問診療"
   };
 
+  // 対応可能な医療処置・管理の表記ゆれ正規化マップ
+  const MEDICAL_CARE_ALIAS_MAP = {
+    "経管栄養": "経管栄養法（胃ろうを含む）",
+    "経管栄養法": "経管栄養法（胃ろうを含む）",
+    "胃ろう": "経管栄養法（胃ろうを含む）",
+    "胃瘻": "経管栄養法（胃ろうを含む）",
+    "経管栄養法（胃ろうを含む）": "経管栄養法（胃ろうを含む）",
+    "IVH": "在宅中心静脈栄養法（IVH）",
+    "IVH)":"在宅中心静脈栄養法（IVH）",
+    "中心静脈栄養": "在宅中心静脈栄養法（IVH）",
+    "在宅中心静脈栄養法": "在宅中心静脈栄養法（IVH）",
+    "在宅中心静脈栄養法（IVH)": "在宅中心静脈栄養法（IVH）",
+    "在宅中心静脈栄養法（IVH）": "在宅中心静脈栄養法（IVH）",
+    "点滴": "点滴・静脈注射",
+    "静脈注射": "点滴・静脈注射",
+    "点滴・静脈注射": "点滴・静脈注射",
+    "膀胱留置カテーテル": "膀胱留置カテーテル",
+    "尿道カテーテル": "膀胱留置カテーテル",
+    "腎ろう": "腎ろう・膀胱ろう",
+    "膀胱ろう": "腎ろう・膀胱ろう",
+    "腎瘻・膀胱瘻": "腎ろう・膀胱ろう",
+    "腎ろう・膀胱ろう": "腎ろう・膀胱ろう",
+    "HOT": "在宅酸素療法（HOT）",
+    "HOT)": "在宅酸素療法（HOT）",
+    "在宅酸素": "在宅酸素療法（HOT）",
+    "在宅酸素療法": "在宅酸素療法（HOT）",
+    "在宅酸素療法（HOT)": "在宅酸素療法（HOT）",
+    "在宅酸素療法（HOT）": "在宅酸素療法（HOT）",
+    "人工呼吸器": "人工呼吸療法（レスピレーター、ベンチレーター）",
+    "人工呼吸療法": "人工呼吸療法（レスピレーター、ベンチレーター）",
+    "レスピレーター": "人工呼吸療法（レスピレーター、ベンチレーター）",
+    "ベンチレーター": "人工呼吸療法（レスピレーター、ベンチレーター）",
+    "人工呼吸療法（レスピレーター、ベンチレーター）": "人工呼吸療法（レスピレーター、ベンチレーター）",
+    "CAPD": "在宅自己腹膜灌流（CAPD）",
+    "腹膜灌流": "在宅自己腹膜灌流（CAPD）",
+    "在宅自己腹膜灌流": "在宅自己腹膜灌流（CAPD）",
+    "在宅自己腹膜灌流（CAPD）": "在宅自己腹膜灌流（CAPD）",
+    "ストマ": "人工肛門（ストマ）",
+    "人工肛門": "人工肛門（ストマ）",
+    "人工肛門（ストマ）": "人工肛門（ストマ）",
+    "人工膀胱": "人工膀胱",
+    "気管カニューレ": "気管カニューレ",
+    "気管切開": "気管カニューレ",
+    "喀痰吸引": "吸引",
+    "吸引": "吸引",
+    "麻薬": "麻薬を用いた疼痛管理",
+    "疼痛管理": "麻薬を用いた疼痛管理",
+    "麻薬を用いた疼痛管理": "麻薬を用いた疼痛管理"
+  };
+
+  function isMedicalCareField(item) {
+    if (!item) return false;
+    const key = String(item.key || item.fieldKey || "").trim();
+    const label = String(item.label || item.group || "").trim();
+    return (
+      key === MEDICAL_CARE_FIELD_KEY ||
+      key === "medicalProcedures" ||
+      key === "medicalCareItems" ||
+      label.includes("医療処置") ||
+      label.includes("医療管理")
+    );
+  }
+
+  function normalizeMedicalCareToken(tok) {
+    const t = String(tok || "").normalize("NFKC").trim();
+    if (!t) return "";
+    return MEDICAL_CARE_ALIAS_MAP[t] || t;
+  }
+
+  function parseMedicalCareTokens(raw) {
+    const out = [];
+    if (Array.isArray(raw)) {
+      raw.forEach(v => out.push(...parseMedicalCareTokens(v)));
+      return out;
+    }
+    if (typeof raw === "string" && raw.trim()) {
+      raw.split(/[;；\n]+/).forEach(tok => {
+        const cleaned = tok.replace(/^(?:その他(?:（自由記入）)?[：:]\s*)/, "").trim();
+        if (!cleaned) return;
+        const mapped = normalizeMedicalCareToken(cleaned);
+        if (mapped) out.push(mapped);
+      });
+    }
+    return Array.from(new Set(out));
+  }
+
+  function parseMedicalCareFreeText(raw) {
+    if (!raw) return "";
+    const parts = Array.isArray(raw) ? raw : String(raw).split(/[;；\n]+/);
+    const notes = [];
+    parts.forEach(p => {
+      const s = String(p || "").normalize("NFKC").trim();
+      if (!s) return;
+      if (/^その他(?:（自由記入）)?[：:]/.test(s)) {
+        const detail = s.replace(/^その他(?:（自由記入）)?[：:]\s*/, "").trim();
+        if (detail) notes.push(detail);
+        return;
+      }
+      const mapped = normalizeMedicalCareToken(s);
+      if (
+        s !== MEDICAL_CARE_OTHER_LABEL &&
+        s !== "その他" &&
+        !MEDICAL_CARE_OPTIONS.includes(mapped)
+      ) {
+        notes.push(s);
+      }
+    });
+    return Array.from(new Set(notes)).join("、");
+  }
+
+  function ensureMedicalCareSchema(schema) {
+    if (!schema) return;
+    if (!Array.isArray(schema.formFields)) schema.formFields = [];
+    if (!Array.isArray(schema.filterGroups)) schema.filterGroups = [];
+
+    const existingFieldIdx = schema.formFields.findIndex(isMedicalCareField);
+    const medFieldDef = {
+      key: MEDICAL_CARE_FIELD_KEY,
+      freeTextKey: MEDICAL_CARE_FREE_KEY,
+      label: MEDICAL_CARE_LABEL,
+      type: "checkboxes",
+      options: [...MEDICAL_CARE_OPTIONS]
+    };
+
+    if (existingFieldIdx !== -1) {
+      const prev = schema.formFields[existingFieldIdx];
+      schema.formFields[existingFieldIdx] = {
+        ...prev,
+        key: MEDICAL_CARE_FIELD_KEY,
+        freeTextKey: MEDICAL_CARE_FREE_KEY,
+        label: MEDICAL_CARE_LABEL,
+        type: "checkboxes",
+        options: [...MEDICAL_CARE_OPTIONS]
+      };
+    } else {
+      schema.formFields.push(medFieldDef);
+    }
+
+    const existingFilterIdx = schema.filterGroups.findIndex(isMedicalCareField);
+    const medFilterDef = {
+      key: MEDICAL_CARE_FIELD_KEY,
+      label: MEDICAL_CARE_LABEL,
+      mode: "OR",
+      options: [...MEDICAL_CARE_OPTIONS, "その他"]
+    };
+
+    if (existingFilterIdx !== -1) {
+      const prev = schema.filterGroups[existingFilterIdx];
+      schema.filterGroups[existingFilterIdx] = {
+        ...prev,
+        key: MEDICAL_CARE_FIELD_KEY,
+        label: prev.label || MEDICAL_CARE_LABEL,
+        mode: prev.mode || "OR",
+        options: [...MEDICAL_CARE_OPTIONS, "その他"]
+      };
+    } else {
+      schema.filterGroups.push(medFilterDef);
+    }
+  }
+
+  function extractMedicalCareForItem(item) {
+    const cd = (item && item.customData && typeof item.customData === "object") ? item.customData : {};
+    const found = new Set();
+    const candidateKeys = [
+      MEDICAL_CARE_FIELD_KEY,
+      MEDICAL_CARE_FREE_KEY,
+      "medicalProcedures",
+      "medicalCareItems",
+      "対応可能な医療処置・管理",
+      "対応可能な医療処置・専門外来・備考"
+    ];
+
+    candidateKeys.forEach(k => {
+      const raw = cd[k] !== undefined ? cd[k] : item[k];
+      parseMedicalCareTokens(raw).forEach(tok => {
+        if (MEDICAL_CARE_OPTIONS.includes(tok)) {
+          found.add(tok);
+        } else if (tok !== MEDICAL_CARE_OTHER_LABEL && tok !== "その他") {
+          found.add(tok);
+        }
+      });
+    });
+
+    return Array.from(found);
+  }
+
+  function hasOtherMedicalCare(item) {
+    const cd = (item && item.customData && typeof item.customData === "object") ? item.customData : {};
+    const freeVal = String(cd[MEDICAL_CARE_FREE_KEY] || "").trim();
+    if (freeVal) return true;
+
+    const rawList = [
+      cd[MEDICAL_CARE_FIELD_KEY],
+      cd["対応可能な医療処置・管理"],
+      cd["対応可能な医療処置・専門外来・備考"],
+      item?.[MEDICAL_CARE_FIELD_KEY],
+      item?.["対応可能な医療処置・管理"]
+    ];
+
+    for (const raw of rawList) {
+      const tokens = Array.isArray(raw)
+        ? raw.map(v => String(v || "").trim())
+        : (typeof raw === "string" ? raw.split(/[;；\n]+/).map(v => v.trim()) : []);
+      for (const tok of tokens) {
+        if (!tok) continue;
+        if (
+          tok === MEDICAL_CARE_OTHER_LABEL ||
+          tok === "その他" ||
+          tok.startsWith("その他：") ||
+          tok.startsWith("その他:") ||
+          tok.startsWith("その他（自由記入）：") ||
+          tok.startsWith("その他（自由記入）:")
+        ) {
+          return true;
+        }
+        const mapped = normalizeMedicalCareToken(tok);
+        if (!MEDICAL_CARE_OPTIONS.includes(mapped)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function getMedicalCareFreeTextForItem(item) {
+    const cd = (item && item.customData && typeof item.customData === "object") ? item.customData : {};
+    if (typeof cd[MEDICAL_CARE_FREE_KEY] === "string" && cd[MEDICAL_CARE_FREE_KEY].trim()) {
+      return cd[MEDICAL_CARE_FREE_KEY].trim();
+    }
+    const raw = cd[MEDICAL_CARE_FIELD_KEY] ?? cd["対応可能な医療処置・管理"] ?? item?.[MEDICAL_CARE_FIELD_KEY] ?? "";
+    return parseMedicalCareFreeText(raw);
+  }
+
   function isWeekdayOrOpenScheduleItem(item) {
     if (!item) return false;
     const key = String(item.key || item.fieldKey || "").trim().toLowerCase();
@@ -361,11 +616,12 @@
     detectHoukatsuByAddress: detectHoukatsuFromAddress
   };
 
-  // config.js 側に detectHoukatsuByAddress が未定義でも確実に長崎市判定関数をセットする
   if (typeof CFG.detectHoukatsuByAddress !== "function") {
     CFG.detectHoukatsuByAddress = detectHoukatsuFromAddress;
   }
   window.detectHoukatsuFromAddress = detectHoukatsuFromAddress;
+  window.MEDICAL_CARE_OPTIONS = [...MEDICAL_CARE_OPTIONS];
+  window.MEDICAL_CARE_OTHER_LABEL = MEDICAL_CARE_OTHER_LABEL;
 
   function getActiveAreas() {
     if (Array.isArray(CFG.AREAS) && CFG.AREAS.length > 0) {
@@ -456,6 +712,7 @@
     if (isClinicScheduleService(schema.serviceId)) {
       ensureMedicalDepartmentFilterGroup(schema);
     }
+    ensureMedicalCareSchema(schema);
   }
 
   function extractDepartmentsForItem(item, schema) {
@@ -668,15 +925,32 @@
     if (!Array.isArray(list)) return;
     list.forEach(item => {
       if (!item || typeof item !== "object") return;
-      if (!isClinicScheduleService(item.serviceType || item.serviceId)) return;
       if (!item.customData || typeof item.customData !== "object") {
         item.customData = {};
       }
       delete item.customData.openSchedule;
-      const extractedDepts = extractDepartmentsForItem(item, schema);
-      if (extractedDepts.length > 0) {
-        const existingDepts = Array.isArray(item.customData.departments) ? item.customData.departments : [];
-        item.customData.departments = Array.from(new Set([...existingDepts, ...extractedDepts]));
+
+      if (isClinicScheduleService(item.serviceType || item.serviceId)) {
+        const extractedDepts = extractDepartmentsForItem(item, schema);
+        if (extractedDepts.length > 0) {
+          const existingDepts = Array.isArray(item.customData.departments) ? item.customData.departments : [];
+          item.customData.departments = Array.from(new Set([...existingDepts, ...extractedDepts]));
+        }
+      }
+
+      const medTokens = extractMedicalCareForItem(item);
+      const freeText = getMedicalCareFreeTextForItem(item);
+      if (medTokens.length > 0 || freeText) {
+        const existingMed = Array.isArray(item.customData[MEDICAL_CARE_FIELD_KEY])
+          ? item.customData[MEDICAL_CARE_FIELD_KEY].map(normalizeMedicalCareToken)
+          : [];
+        const merged = Array.from(new Set([...existingMed, ...medTokens]));
+        if (merged.length > 0) {
+          item.customData[MEDICAL_CARE_FIELD_KEY] = merged;
+        }
+        if (freeText && !item.customData[MEDICAL_CARE_FREE_KEY]) {
+          item.customData[MEDICAL_CARE_FREE_KEY] = freeText;
+        }
       }
     });
   }
@@ -802,6 +1076,7 @@
   // サービス別「一覧表示項目マスタ」（選択肢単位でON/OFF・並べ替え）
   // =========================================================================
   function getDefaultDisplayCatalog(schema) {
+    ensureMedicalCareSchema(schema);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const items = [
       { id: "base:corp_code", label: "運営法人名・事業所番号", group: "基本情報", defaultVisible: true },
@@ -825,7 +1100,10 @@
     (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
       const cleanFieldLabel = formatSchemaLabel(f.label);
       if (f.type === "checkboxes" && Array.isArray(f.options)) {
-        f.options.forEach(opt => {
+        const opts = f.key === MEDICAL_CARE_FIELD_KEY
+          ? [...MEDICAL_CARE_OPTIONS, MEDICAL_CARE_OTHER_LABEL]
+          : f.options;
+        opts.forEach(opt => {
           items.push({
             id: `option:${f.key}:${opt}`,
             fieldKey: f.key,
@@ -1061,6 +1339,11 @@
         let rawArr = [];
         if (group.key === "departments") {
           rawArr = extractDepartmentsForItem(item, schema);
+        } else if (group.key === MEDICAL_CARE_FIELD_KEY) {
+          rawArr = extractMedicalCareForItem(item);
+          if (hasOtherMedicalCare(item)) {
+            rawArr.push("その他");
+          }
         } else {
           const val = cd[group.key];
           rawArr = Array.isArray(val) ? val : (val ? [val] : []);
@@ -1867,7 +2150,6 @@
       if (e.target.id === "filterDrawer") closeFilterDrawer();
     };
 
-    // 住所入力からの主担当エリア（地域包括）自動判定イベント
     const addrInput = document.getElementById("formAddress");
     const areaSelect = document.getElementById("formArea");
     const autoBadge = document.getElementById("areaAutoDetectedBadge");
@@ -2147,6 +2429,7 @@
     }
 
     const schema = window.PAGE_SCHEMA;
+    ensureClinicFilterGroup(schema);
     const { sub } = CFG.resolveService(schema.serviceId);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const enableClinicSchedule = isClinicScheduleService(schema.serviceId);
@@ -2157,9 +2440,10 @@
     const scheduleTableHtml = enableClinicSchedule ? renderClinicScheduleTableHtml(item.clinicSchedule, false) : "";
 
     const detailRowsHtml = (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).map(f => {
-      const val = cd[f.key];
-      const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
-      const freeVal = cd[freeKey];
+      const isMed = isMedicalCareField(f);
+      const val = isMed ? extractMedicalCareForItem(item) : cd[f.key];
+      const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(f.key));
+      const freeVal = isMed ? getMedicalCareFreeTextForItem(item) : cd[freeKey];
       const displayLabel = formatSchemaLabel(f.label);
       let contentHtml = `<span class="text-slate-400">未登録</span>`;
 
@@ -2171,7 +2455,9 @@
       }
 
       if (typeof freeVal === "string" && freeVal.trim()) {
-        contentHtml += `<div class="mt-1.5 text-xs text-teal-900 bg-teal-50/70 border border-teal-200 rounded-md px-2.5 py-1"><span class="font-bold">自由記入:</span> ${escapeHtml(freeVal)}</div>`;
+        contentHtml += `<div class="mt-1.5 text-xs text-teal-900 bg-teal-50/70 border border-teal-200 rounded-md px-2.5 py-1"><span class="font-bold">その他（自由記入）:</span> ${escapeHtml(freeVal)}</div>`;
+      } else if (isMed && hasOtherMedicalCare(item)) {
+        contentHtml += `<div class="mt-1.5 text-xs text-teal-900 bg-teal-50/70 border border-teal-200 rounded-md px-2.5 py-1"><span class="font-bold">その他（自由記入）:</span> あり</div>`;
       }
 
       return `
@@ -2369,9 +2655,12 @@
       const selectedArr = prevCustomFilters[group.key] || [];
       filterState.customFilters[group.key] = [...selectedArr];
       const isDeptGroup = group.key === "departments";
+      const isMedGroup = isMedicalCareField(group);
       const groupOptions = isDeptGroup
         ? getDepartmentFilterOptions(schema, serviceItems)
-        : (group.options || []);
+        : isMedGroup
+          ? [...MEDICAL_CARE_OPTIONS, "その他"]
+          : (group.options || []);
 
       return `
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
@@ -2379,7 +2668,7 @@
             <label class="text-xs font-bold text-slate-800">${escapeHtml(group.label)}</label>
             <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold">${group.mode === "AND" ? "すべて一致" : "いずれか一致"}</span>
           </div>
-          <div class="flex flex-wrap gap-1.5 ${isDeptGroup ? "max-h-48 overflow-y-auto pr-1" : ""}">
+          <div class="flex flex-wrap gap-1.5 ${(isDeptGroup || isMedGroup) ? "max-h-48 overflow-y-auto pr-1" : ""}">
             ${groupOptions.map(opt => {
               const isSelected = selectedArr.includes(opt);
               return `
@@ -2460,19 +2749,39 @@
     container.innerHTML = visibleFields.map(f => {
       const displayLabel = formatSchemaLabel(f.label);
       if (f.type === "checkboxes") {
-        const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
+        const isMed = isMedicalCareField(f);
+        const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
+        const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(f.key));
         const isDept = f.key === "departments" || f.key === "department" || String(f.label || "").includes("診療科目");
+        const opts = isMed ? [...MEDICAL_CARE_OPTIONS] : (f.options || []);
+
         return `
           <div class="space-y-2">
             <label class="block text-xs font-bold text-slate-700">${escapeHtml(displayLabel)}</label>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-              ${f.options.map(opt => `
-                <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs cursor-pointer">
-                  <input type="checkbox" name="custom_${f.key}" value="${escapeHtml(opt)}" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${opts.map(opt => `
+                <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs cursor-pointer hover:bg-teal-50/50">
+                  <input type="checkbox" name="custom_${escapeHtml(fieldKey)}" value="${escapeHtml(opt)}" />
                   <span>${escapeHtml(opt)}</span>
                 </label>
               `).join("")}
+              ${isMed ? `
+                <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-teal-300 bg-teal-50/40 text-xs font-bold text-teal-900 cursor-pointer hover:bg-teal-50">
+                  <input type="checkbox" id="custom_${escapeHtml(fieldKey)}_other_cb" name="custom_${escapeHtml(fieldKey)}_other" value="${escapeHtml(MEDICAL_CARE_OTHER_LABEL)}" />
+                  <span>${escapeHtml(MEDICAL_CARE_OTHER_LABEL)}</span>
+                </label>
+              ` : ""}
             </div>
+            ${isMed ? `
+              <div id="custom_${escapeHtml(fieldKey)}_other_wrap" class="hidden pt-1">
+                <label for="custom_${escapeHtml(freeKey)}" class="block text-[11px] font-bold text-teal-800 mb-1">
+                  ${escapeHtml(MEDICAL_CARE_OTHER_LABEL)}の内容
+                </label>
+                <input type="text" id="custom_${escapeHtml(freeKey)}"
+                  placeholder="その他の対応可能な医療処置・管理を入力（例：腹膜透析排液交換、在宅自己注射、褥瘡処置など）"
+                  class="w-full px-3 py-2 border border-teal-300 bg-teal-50/30 rounded-lg text-xs sm:text-sm focus:bg-white focus:border-teal-500 outline-none" />
+              </div>
+            ` : ""}
             ${isDept ? `
               <div class="pt-1">
                 <label for="custom_${escapeHtml(freeKey)}" class="block text-[11px] font-bold text-teal-800 mb-1">
@@ -2501,10 +2810,24 @@
         </div>
       `;
     }).join("");
+
+    // 「その他（自由記入）」チェックボックス連動
+    const medOtherCb = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_cb`);
+    const medOtherWrap = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_wrap`);
+    const medOtherInput = document.getElementById(`custom_${MEDICAL_CARE_FREE_KEY}`);
+    if (medOtherCb && medOtherWrap) {
+      medOtherCb.onchange = () => {
+        medOtherWrap.classList.toggle("hidden", !medOtherCb.checked);
+        if (!medOtherCb.checked && medOtherInput) {
+          medOtherInput.value = "";
+        }
+      };
+    }
   }
 
   function applyFilters() {
     const schema = window.PAGE_SCHEMA;
+    ensureClinicFilterGroup(schema);
     const { sub } = CFG.resolveService(schema.serviceId);
     const baseList = getServiceFacilities();
     const filtered = getFilteredTargetFacilities();
@@ -2705,10 +3028,13 @@
           if (renderedOptionGroups.has(fKey)) return;
           renderedOptionGroups.add(fKey);
 
-          const rawVal = cd[fKey];
+          const isMed = fKey === MEDICAL_CARE_FIELD_KEY;
+          const rawVal = isMed ? extractMedicalCareForItem(item) : cd[fKey];
           const fieldDef = (schema.formFields || []).find(ff => ff && ff.key === fKey);
-          const freeKey = (fieldDef && fieldDef.freeTextKey) || getDepartmentCustomKey(fKey);
-          const freeTokens = parseDepartmentTokens(cd[freeKey]);
+          const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : ((fieldDef && fieldDef.freeTextKey) || getDepartmentCustomKey(fKey));
+          const freeTokens = isMed
+            ? (getMedicalCareFreeTextForItem(item) ? getMedicalCareFreeTextForItem(item).split(/[、,;；]+/).map(s => s.trim()).filter(Boolean) : [])
+            : parseDepartmentTokens(cd[freeKey]);
 
           const allowedSet = visibleOptionLookup[fKey] || new Set();
           const expanded = expandLegacyWeekendValues(Array.isArray(rawVal) ? rawVal : []).filter(v => allowedSet.has(v));
@@ -2717,7 +3043,10 @@
             .filter(d => d.id.startsWith(`option:${fKey}:`) && d.visible && expanded.includes(d.optionValue))
             .map(d => d.optionValue);
 
-          const customOnlyTags = freeTokens.filter(t => !orderedSelected.includes(t));
+          const otherAllowed = !isMed || allowedSet.has(MEDICAL_CARE_OTHER_LABEL);
+          const customOnlyTags = otherAllowed
+            ? freeTokens.filter(t => !orderedSelected.includes(t))
+            : [];
           const finalTags = Array.from(new Set([...(orderedSelected.length > 0 ? orderedSelected : expanded), ...customOnlyTags]));
           if (finalTags.length === 0) return;
 
@@ -2872,18 +3201,33 @@
       const cd = item.customData || {};
       (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
         if (f.type === "checkboxes") {
-          const vals = expandLegacyWeekendValues(Array.isArray(cd[f.key]) ? cd[f.key] : []);
-          const knownSet = new Set(Array.isArray(f.options) ? f.options : []);
-          document.querySelectorAll(`input[name="custom_${f.key}"]`).forEach(cb => {
+          const isMed = isMedicalCareField(f);
+          const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
+          const vals = isMed
+            ? extractMedicalCareForItem(item)
+            : expandLegacyWeekendValues(Array.isArray(cd[fieldKey]) ? cd[fieldKey] : []);
+          const knownSet = new Set(isMed ? MEDICAL_CARE_OPTIONS : (Array.isArray(f.options) ? f.options : []));
+          document.querySelectorAll(`input[name="custom_${fieldKey}"]`).forEach(cb => {
             cb.checked = vals.includes(cb.value);
           });
-          const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
+          const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(fieldKey));
           const freeEl = document.getElementById(`custom_${freeKey}`);
+          const rawFree = isMed
+            ? getMedicalCareFreeTextForItem(item)
+            : (typeof cd[freeKey] === "string" ? cd[freeKey].trim() : "");
+          const extraFromArr = vals.filter(v => !knownSet.has(v));
+          const mergedFree = rawFree || extraFromArr.join("、");
+
           if (freeEl) {
-            const rawFree = typeof cd[freeKey] === "string" ? cd[freeKey].trim() : "";
-            const extraFromArr = vals.filter(v => !knownSet.has(v));
-            const mergedFree = rawFree || extraFromArr.join("、");
             freeEl.value = mergedFree;
+          }
+
+          if (isMed) {
+            const otherCb = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_cb`);
+            const otherWrap = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_wrap`);
+            const hasOther = hasOtherMedicalCare(item) || Boolean(mergedFree);
+            if (otherCb) otherCb.checked = hasOther;
+            if (otherWrap) otherWrap.classList.toggle("hidden", !hasOther);
           }
         } else {
           const el = document.getElementById(`custom_${f.key}`);
@@ -2933,14 +3277,30 @@
 
       (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f)).forEach(f => {
         if (f.type === "checkboxes") {
-          const checkedVals = Array.from(document.querySelectorAll(`input[name="custom_${f.key}"]:checked`)).map(cb => cb.value);
-          const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
+          const isMed = isMedicalCareField(f);
+          const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
+          const checkedVals = Array.from(document.querySelectorAll(`input[name="custom_${fieldKey}"]:checked`)).map(cb => cb.value);
+          const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(fieldKey));
           const freeEl = document.getElementById(`custom_${freeKey}`);
           const freeRaw = freeEl ? freeEl.value.trim() : "";
-          const freeTokens = parseDepartmentTokens(freeRaw);
 
-          customData[freeKey] = freeRaw;
-          customData[f.key] = Array.from(new Set([...checkedVals, ...freeTokens]));
+          if (isMed) {
+            const otherCb = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_cb`);
+            const otherChecked = Boolean(otherCb && otherCb.checked);
+            const freeTokens = freeRaw
+              ? freeRaw.split(/[、,;；\n]+/).map(s => s.trim()).filter(Boolean)
+              : [];
+            customData[MEDICAL_CARE_FREE_KEY] = otherChecked ? freeRaw : "";
+            const mergedMed = Array.from(new Set([
+              ...checkedVals.map(normalizeMedicalCareToken),
+              ...(otherChecked ? freeTokens : [])
+            ]));
+            customData[MEDICAL_CARE_FIELD_KEY] = mergedMed;
+          } else {
+            const freeTokens = parseDepartmentTokens(freeRaw);
+            customData[freeKey] = freeRaw;
+            customData[fieldKey] = Array.from(new Set([...checkedVals, ...freeTokens]));
+          }
         } else {
           const el = document.getElementById(`custom_${f.key}`);
           customData[f.key] = el ? el.value.trim() : "";
@@ -3012,6 +3372,7 @@
   // =========================================================================
   function getCsvColumnDefs() {
     const schema = window.PAGE_SCHEMA;
+    ensureClinicFilterGroup(schema);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
     const baseCols = [
       { key: "id", label: "id", type: "base" },
@@ -3064,6 +3425,15 @@
             if (c.key === "area") return escapeCsvCell(normalizeItemArea(item));
             return escapeCsvCell(item[c.key] || "");
           } else {
+            if (c.key === MEDICAL_CARE_FIELD_KEY) {
+              const medList = extractMedicalCareForItem(item);
+              const freeStr = getMedicalCareFreeTextForItem(item);
+              const joined = [
+                ...medList,
+                ...(freeStr ? [`${MEDICAL_CARE_OTHER_LABEL}：${freeStr}`] : [])
+              ];
+              return escapeCsvCell(joined.join("; "));
+            }
             const val = cd[c.key];
             if (Array.isArray(val)) return escapeCsvCell(expandLegacyWeekendValues(val).join("; "));
             return escapeCsvCell(val || "");
@@ -3093,7 +3463,6 @@
     URL.revokeObjectURL(url);
   }
 
-  // 全事業所一括CSVダウンロード（全サービス統合・BOM付きUTF-8）
   async function exportAllFacilitiesCsvFromEngine() {
     const btn = document.getElementById("exportAllBucketsCsvBtn");
     const origHtml = btn ? btn.innerHTML : "";
@@ -3321,6 +3690,11 @@
           const val = (row[idx] || "").trim();
           if (col.type === "base") {
             baseObj[col.key] = val;
+          } else if (col.key === MEDICAL_CARE_FIELD_KEY) {
+            const medTokens = parseMedicalCareTokens(val);
+            const freeStr = parseMedicalCareFreeText(val);
+            customObj[MEDICAL_CARE_FIELD_KEY] = medTokens;
+            customObj[MEDICAL_CARE_FREE_KEY] = freeStr;
           } else {
             if (col.fieldType === "checkboxes") {
               const items = val ? val.split(/[;；、]/).map(s => s.trim()).filter(Boolean) : [];
