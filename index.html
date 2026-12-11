@@ -25,6 +25,10 @@
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="exportAllCsvBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-file-csv"></i>
+          <span>全事業所一括CSV出力</span>
+        </button>
         <button type="button" id="refreshSummaryBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-1.5">
           <i id="syncIcon" class="fa-solid fa-cloud text-slate-400"></i>
           <span id="syncLabel">ローカル確認中</span>
@@ -83,6 +87,7 @@
         renderCategoryCards({});
         updateCountsFromLocalStorage();
 
+        document.getElementById("exportAllCsvBtn").onclick = exportAllFacilitiesCSV;
         document.getElementById("refreshSummaryBtn").onclick = () => fetchSummaryFromCloud(true);
         document.getElementById("globalSearchBtn").onclick = runGlobalSearch;
         document.getElementById("globalSearchInput").addEventListener("keydown", e => {
@@ -176,7 +181,7 @@
         });
       }
 
-      function updateCountsFromLocalStorage() {
+      function getLocalStorageFacilities() {
         const buckets = CFG.BUCKETS || ["kyotaku", "shisetsu", "iryo_byoin", "sonota", "fukushi_yougu", "jirei"];
         const bucketCounts = {};
         const combined = [];
@@ -198,7 +203,11 @@
             }
           } catch (e) {}
         });
+        return { bucketCounts, combined, total };
+      }
 
+      function updateCountsFromLocalStorage() {
+        const { bucketCounts, combined, total } = getLocalStorageFacilities();
         if (combined.length > 0) {
           allCachedFacilities = combined;
           renderCategoryCards(bucketCounts);
@@ -211,7 +220,6 @@
         if (!CFG.GAS_API_URL) return;
         setSyncState("loading", "同期中...");
         try {
-          // action=summary と bucket=all で各サービス別の正確な件数と横断検索キャッシュを取得
           const res = await fetch(`${CFG.GAS_API_URL}?action=summary&bucket=all&t=${Date.now()}`, { cache: "no-store" });
           const data = await res.json();
           if (data.status === "ok") {
@@ -231,6 +239,148 @@
         } catch (e) {
           console.error(e);
           setSyncState("error", "オフライン");
+        }
+      }
+
+      // 全事業所一括CSVダウンロード機能
+      async function exportAllFacilitiesCSV() {
+        const btn = document.getElementById("exportAllCsvBtn");
+        const origHtml = btn ? btn.innerHTML : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>CSV作成中...</span>`;
+        }
+
+        try {
+          if (!Array.isArray(allCachedFacilities) || allCachedFacilities.length === 0) {
+            if (CFG.GAS_API_URL) {
+              await fetchSummaryFromCloud(false);
+            }
+          }
+          let source = Array.isArray(allCachedFacilities) && allCachedFacilities.length > 0
+            ? allCachedFacilities
+            : getLocalStorageFacilities().combined;
+
+          if (!source || source.length === 0) {
+            alert("ダウンロードできる事業所データが見つかりませんでした。");
+            return;
+          }
+
+          // ID重複排除
+          const seen = new Set();
+          const uniqueItems = [];
+          source.forEach(item => {
+            if (!item || typeof item !== "object") return;
+            const id = String(item.id || `tmp_${Math.random().toString(36).slice(2)}`);
+            if (!seen.has(id)) {
+              seen.add(id);
+              uniqueItems.push(item);
+            }
+          });
+
+          const baseHeaders = [
+            "ID", "サービス種別ID", "サービス種別名", "事業所名", "運営法人名", "事業所番号",
+            "電話番号1", "電話番号2", "FAX番号", "窓口担当者", "所在地", "主担当エリア",
+            "対応エリア", "ホームページ"
+          ];
+          const tailHeaders = ["お気に入り", "メモ", "更新日"];
+          const customHeadersSet = new Set();
+
+          // サービス種別ごとのラベル定義があれば優先順に登録
+          if (CFG.SERVICE_FIELDS && typeof CFG.SERVICE_FIELDS === "object") {
+            Object.values(CFG.SERVICE_FIELDS).forEach(fields => {
+              if (!Array.isArray(fields)) return;
+              fields.forEach(f => {
+                if (f && f.label && !baseHeaders.includes(f.label) && !tailHeaders.includes(f.label)) {
+                  customHeadersSet.add(f.label);
+                }
+              });
+            });
+          }
+
+          const rows = uniqueItems.map(item => {
+            const sid = typeof CFG.normalizeServiceId === "function"
+              ? CFG.normalizeServiceId(item.serviceType)
+              : String(item.serviceType || "");
+            const resolved = typeof CFG.resolveService === "function"
+              ? CFG.resolveService(sid)
+              : { sub: { name: sid } };
+            const sName = (resolved && resolved.sub && resolved.sub.name) ? resolved.sub.name : sid;
+
+            const autoArea = (!item.area && typeof CFG.detectHoukatsuFromAddress === "function")
+              ? CFG.detectHoukatsuFromAddress(item.address || "")
+              : (item.area || "");
+
+            const rowObj = {
+              "ID": item.id || "",
+              "サービス種別ID": sid,
+              "サービス種別名": sName,
+              "事業所名": item.name || "",
+              "運営法人名": item.corp || "",
+              "事業所番号": item.officeNumber || item.jigyosyoNo || "",
+              "電話番号1": item.phone || "",
+              "電話番号2": item.phone2 || "",
+              "FAX番号": item.fax || "",
+              "窓口担当者": item.contact || "",
+              "所在地": item.address || "",
+              "主担当エリア": autoArea,
+              "対応エリア": Array.isArray(item.areas) ? item.areas.join("；") : (item.areaText || item.areas || ""),
+              "ホームページ": item.homepage || item.url || "",
+              "お気に入り": item.favorite ? "1" : "",
+              "メモ": item.memo || "",
+              "更新日": item.updatedAt || ""
+            };
+
+            const cd = item.customData || {};
+            const fieldDefs = (CFG.SERVICE_FIELDS && CFG.SERVICE_FIELDS[sid]) || [];
+            const keyToLabel = {};
+            fieldDefs.forEach(f => {
+              if (f && f.key && f.label) keyToLabel[f.key] = f.label;
+            });
+
+            Object.entries(cd).forEach(([k, v]) => {
+              const label = keyToLabel[k] || k;
+              if (!baseHeaders.includes(label) && !tailHeaders.includes(label)) {
+                customHeadersSet.add(label);
+                rowObj[label] = Array.isArray(v) ? v.join("；") : (v == null ? "" : String(v));
+              }
+            });
+
+            return rowObj;
+          });
+
+          const headers = [...baseHeaders, ...Array.from(customHeadersSet), ...tailHeaders];
+          const escapeCSV = (val) => {
+            if (val === null || val === undefined) return "";
+            const str = String(val).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+            return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+          };
+
+          const csvBody = [
+            headers.map(escapeCSV).join(","),
+            ...rows.map(r => headers.map(h => escapeCSV(r[h])).join(","))
+          ].join("\r\n");
+
+          const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+          const blob = new Blob([bom, csvBody], { type: "text/csv;charset=utf-8;" });
+          const now = new Date();
+          const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `ケアナビPro_全事業所一括_${ymd}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(a.href);
+        } catch (err) {
+          console.error("全事業所一括CSV出力エラー:", err);
+          alert("全事業所一括CSVのダウンロード中にエラーが発生しました。");
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
         }
       }
 
