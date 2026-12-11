@@ -6,6 +6,7 @@
 // ※ 対応可能な医療処置・管理（生活支援・自費・地域資源／福祉用具・住宅改修は除外）
 // ※ 買い物支援・自費代行（kaimono_jihi）9項目支援メニュー＆旧ラベル自動変換対応
 // ※ 有料老人ホーム 月額費用「最低〜最高（万円）」2か所入力・費用帯絞り込み・並び替え対応
+// ※ sonota（配食・介護タクシー・買い物支援/自費）種別判定拡張・localStorage容量対策対応
 // =========================================================================
 (function () {
   const DEFAULT_AREAS = [
@@ -496,7 +497,6 @@
     if (!Array.isArray(schema.formFields)) schema.formFields = [];
     if (!Array.isArray(schema.filterGroups)) schema.filterGroups = [];
 
-    // 生活支援・自費・地域資源（sonota）と福祉用具・住宅改修（fukushi_yougu）からは医療処置を削除
     if (isMedicalCareExcludedService(schema.serviceId)) {
       schema.formFields = schema.formFields.filter(f => !isMedicalCareField(f));
       schema.filterGroups = schema.filterGroups.filter(g => !isMedicalCareField(g));
@@ -1488,45 +1488,82 @@
     return item.area || "";
   }
 
+  function extractRawServiceStrings(item) {
+    if (!item || typeof item !== "object") return [];
+    const cd = (item.customData && typeof item.customData === "object") ? item.customData : {};
+    return [
+      item.serviceType,
+      item.serviceId,
+      item.category,
+      item.service,
+      item.type,
+      item.serviceName,
+      cd.serviceType,
+      cd.serviceId,
+      cd["サービス種別"],
+      cd["サービス種別ID"]
+    ]
+      .map(v => String(v || "").trim())
+      .filter(Boolean);
+  }
+
   function isMatchingCurrentService(item, targetCanonical) {
     if (!item || typeof item !== "object") return false;
-    const rawType = String(item.serviceType || item.serviceId || item.category || "").trim();
-    const itemCanonical = getCanonicalServiceId(rawType);
-    if (itemCanonical === targetCanonical) return true;
+    const rawList = extractRawServiceStrings(item);
 
-    if (targetCanonical === "byouin_shinryojo") {
-      return rawType.includes("病院") || rawType.includes("診療所") || rawType.includes("クリニック") || rawType === "iryo_byoin";
-    }
-    if (targetCanonical === "shika") {
-      return rawType.includes("歯科") || rawType === "shika";
-    }
-    if (
-      targetCanonical === "kaimono_jihi" ||
-      targetCanonical === "seikatsu_shien" ||
-      targetCanonical === "jihi_service" ||
-      targetCanonical === "sonota_seikatsu"
-    ) {
-      return (
-        rawType.includes("買い物") ||
-        rawType.includes("生活支援") ||
-        rawType.includes("自費") ||
-        rawType.includes("家事代行") ||
-        rawType.includes("便利屋") ||
-        rawType === "kaimono_jihi" ||
-        rawType === "seikatsu_shien" ||
-        rawType === "jihi" ||
-        rawType === "sonota"
-      );
-    }
-    if (targetCanonical === "chiiki_shigen" || targetCanonical === "chiiki_salon") {
-      return (
-        rawType.includes("地域資源") ||
-        rawType.includes("サロン") ||
-        rawType.includes("通いの場") ||
-        rawType.includes("ボランティア") ||
-        rawType === "chiiki_shigen" ||
-        rawType === "chiiki_salon"
-      );
+    for (const rawType of rawList) {
+      const itemCanonical = getCanonicalServiceId(rawType);
+      if (itemCanonical === targetCanonical) return true;
+
+      if (targetCanonical === "byouin_shinryojo") {
+        if (rawType.includes("病院") || rawType.includes("診療所") || rawType.includes("クリニック") || rawType === "iryo_byoin") return true;
+      }
+      if (targetCanonical === "shika") {
+        if (rawType.includes("歯科") || rawType === "shika") return true;
+      }
+      if (targetCanonical === "haishoku") {
+        if (rawType.includes("配食") || rawType.includes("弁当") || rawType === "haishoku" || rawType === "haishoku_service") return true;
+      }
+      if (targetCanonical === "isou_taxi") {
+        if (rawType.includes("タクシー") || rawType.includes("移送") || rawType.includes("福祉有償") || rawType === "isou_taxi" || rawType === "kaigo_taxi" || rawType === "fukushi_taxi") return true;
+      }
+      if (
+        targetCanonical === "kaimono_jihi" ||
+        targetCanonical === "seikatsu_shien" ||
+        targetCanonical === "jihi_service" ||
+        targetCanonical === "sonota_seikatsu"
+      ) {
+        if (
+          rawType.includes("買い物") ||
+          rawType.includes("生活支援") ||
+          rawType.includes("自費") ||
+          rawType.includes("家事代行") ||
+          rawType.includes("便利屋") ||
+          rawType.includes("理美容") ||
+          rawType.includes("サロン") ||
+          rawType.includes("地域資源") ||
+          rawType === "kaimono_jihi" ||
+          rawType === "seikatsu_shien" ||
+          rawType === "jihi" ||
+          rawType === "jihi_service" ||
+          rawType === "sonota_seikatsu" ||
+          rawType === "sonota"
+        ) {
+          return true;
+        }
+      }
+      if (targetCanonical === "chiiki_shigen" || targetCanonical === "chiiki_salon") {
+        if (
+          rawType.includes("地域資源") ||
+          rawType.includes("サロン") ||
+          rawType.includes("通いの場") ||
+          rawType.includes("ボランティア") ||
+          rawType === "chiiki_shigen" ||
+          rawType === "chiiki_salon"
+        ) {
+          return true;
+        }
+      }
     }
     return false;
   }
@@ -1542,8 +1579,9 @@
       if (bucket === "fukushi_yougu" || bucket === "jirei" || bucket === "sonota") {
         return allFacilities.filter(item => {
           if (!item || typeof item !== "object") return false;
-          const raw = String(item.serviceType || item.serviceId || "").trim();
-          return !raw || raw === "sonota" || isMatchingCurrentService(item, targetCanonical);
+          const rawList = extractRawServiceStrings(item);
+          if (rawList.length === 0) return true;
+          return rawList.some(r => r === "sonota") || isMatchingCurrentService(item, targetCanonical);
         });
       }
     }
@@ -1732,7 +1770,15 @@
         try {
           localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
         } catch (storageErr) {
-          console.warn("localStorage容量上限のためキャッシュ保存をスキップしました", storageErr);
+          console.warn("localStorage容量上限のため軽量版キャッシュを保存します", storageErr);
+          try {
+            const slim = allFacilities.map(f => ({
+              ...f,
+              photos: Array.isArray(f.photos) ? f.photos.filter(p => p && !String(p.url || p.dataUrl || "").startsWith("data:")) : [],
+              customData: f.customData ? { ...f.customData, photos: undefined } : {}
+            }));
+            localStorage.setItem(bucketKey, JSON.stringify(slim));
+          } catch (e2) {}
         }
         initSidebarFilters(schema);
         applyFilters();
@@ -1754,7 +1800,15 @@
     try {
       localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
     } catch (storageErr) {
-      console.warn("localStorage容量上限のためキャッシュ保存をスキップしました", storageErr);
+      console.warn("localStorage容量上限のため軽量版キャッシュを保存します", storageErr);
+      try {
+        const slim = allFacilities.map(f => ({
+          ...f,
+          photos: Array.isArray(f.photos) ? f.photos.filter(p => p && !String(p.url || p.dataUrl || "").startsWith("data:")) : [],
+          customData: f.customData ? { ...f.customData, photos: undefined } : {}
+        }));
+        localStorage.setItem(bucketKey, JSON.stringify(slim));
+      } catch (e2) {}
     }
     if (!CFG.GAS_API_URL) return;
     setSyncBadge("loading", "保存中...");
