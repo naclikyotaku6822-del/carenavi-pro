@@ -88,7 +88,7 @@
           placeholder: "例：2階個室2室空きあり、見学随時受付"
         },
 
-        // 3. 入居一時金・月額料金・最低月額費用帯
+        // 3. 入居一時金・月額費用（最低〜最高 2か所入力＋内訳・補足）
         {
           key: "initialFee",
           label: "入居一時金（敷金・初期費用）",
@@ -97,18 +97,21 @@
           placeholder: "例：0円（敷金10万円・退去時精算）"
         },
         {
-          key: "monthlyFee",
-          label: "月額料金（家賃・管理費・食費等の内訳）",
-          shortLabel: "月額料金",
-          type: "text",
-          placeholder: "例：合計 13.5万円（家賃5.5万・管理費3万・食費5万）＋介護保険自己負担"
+          key: "monthlyFeeRange",
+          label: "月額費用（最低〜最高・万円）",
+          shortLabel: "月額費用",
+          type: "minMaxManYen",
+          minKey: "monthlyFeeMin",
+          maxKey: "monthlyFeeMax",
+          minPlaceholder: "最低（例：12.5）",
+          maxPlaceholder: "最高（例：18.0）"
         },
         {
-          key: "costBand",
-          label: "最低月額費用帯（絞り込み用）",
-          shortLabel: "最低月額帯",
-          type: "select",
-          options: ["10万円未満", "10万〜13万円台", "14万〜17万円台", "18万〜22万円台", "23万円以上"]
+          key: "monthlyFee",
+          label: "月額料金 内訳・補足（家賃・管理費・食費等）",
+          shortLabel: "月額内訳",
+          type: "text",
+          placeholder: "例：家賃5.5万・管理費3万・食費5万＋介護保険自己負担"
         },
         {
           key: "feeNote",
