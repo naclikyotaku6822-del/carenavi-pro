@@ -2,7 +2,8 @@
 // ケアナビ Pro 共通エンジン (service_engine.js) 完全版
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応：
 //    1) 新規登録・編集モーダル内での診療時間表作成・保存（item.clinicSchedule）
-//    2) 診療科目（大分類→派生順）の拡大絞り込み＆自由記入欄＆絞り込み自動反映
+//    2) CSVインポート時の診療時間表列（午前/午後・月〜土・注釈）自動反映
+//    3) 診療科目（大分類→派生順）の拡大絞り込み＆自由記入欄＆絞り込み自動反映
 // ※ 別枠の「営業曜日」は新規入力・絞り込みともに除外
 // ※ 長崎市全20地域包括圏域対応 ＋ 0件時 bucket=all 自動救出
 // ※ 同系統サービス横断ナビゲーション ＋ 一覧表示項目マスタ
@@ -416,7 +417,7 @@
   }
 
   // =========================================================================
-  // 診療時間表（item.clinicSchedule）の正規化・HTML描画
+  // 診療時間表（item.clinicSchedule）の正規化・CSV変換・HTML描画
   // =========================================================================
   function createDefaultClinicSchedule() {
     return {
@@ -441,6 +442,50 @@
       pmDays: pmDays.map(v => String(v || "—")),
       notes: String(src.notes || "")
     };
+  }
+
+  function buildClinicScheduleFromCsvRow(rowObj, existingSchedule = null) {
+    const amTime = (rowObj["午前診療時間"] || "").trim();
+    const amRec = (rowObj["午前受付"] || "").trim();
+    const pmTime = (rowObj["午後診療時間"] || "").trim();
+    const pmRec = (rowObj["午後受付"] || "").trim();
+    const notes = (rowObj["診療時間注釈・休診日"] || "").trim();
+
+    const dayKeysAm = ["午前_月", "午前_火", "午前_水", "午前_木", "午前_金", "午前_土"];
+    const dayKeysPm = ["午後_月", "午後_火", "午後_水", "午後_木", "午後_金", "午後_土"];
+
+    const amDays = dayKeysAm.map(k => {
+      const v = (rowObj[k] || "").trim();
+      return v || "—";
+    });
+    const pmDays = dayKeysPm.map(k => {
+      const v = (rowObj[k] || "").trim();
+      return v || "—";
+    });
+
+    const hasAnyCsvSchedule =
+      Boolean(amTime || amRec || pmTime || pmRec || notes) ||
+      amDays.some(d => d !== "—") ||
+      pmDays.some(d => d !== "—");
+
+    if (!hasAnyCsvSchedule) {
+      return existingSchedule ? normalizeClinicSchedule(existingSchedule) : null;
+    }
+
+    const formatBandText = (timeStr, recStr, fallback) => {
+      const parts = [];
+      if (timeStr) parts.push(timeStr);
+      if (recStr) parts.push(`【受付 ${recStr}】`);
+      return parts.length > 0 ? parts.join("\n") : fallback;
+    };
+
+    return normalizeClinicSchedule({
+      amHours: formatBandText(amTime, amRec, "9:00〜12:30"),
+      pmHours: formatBandText(pmTime, pmRec, "14:00〜18:00"),
+      amDays,
+      pmDays,
+      notes
+    });
   }
 
   function isScheduleCellOpen(val) {
@@ -2961,6 +3006,11 @@
         const row = matrix[r];
         const baseObj = {};
         const customObj = {};
+        const rowObj = {};
+
+        headers.forEach((h, idx) => {
+          rowObj[h] = (row[idx] || "").trim();
+        });
 
         colMap.forEach((col, idx) => {
           if (!col) return;
@@ -2994,6 +3044,10 @@
         }
 
         const existing = baseObj.id ? allFacilities.find(f => f.id === baseObj.id) : null;
+        const parsedSchedule = isClinicScheduleService(canonicalServiceId)
+          ? buildClinicScheduleFromCsvRow(rowObj, existing?.clinicSchedule || null)
+          : null;
+
         const record = {
           ...(existing || {}),
           id: existing ? existing.id : (baseObj.id || generateAutoId(r)),
@@ -3012,6 +3066,7 @@
           holidays: baseObj.holidays ?? (existing?.holidays || ""),
           homepage: baseObj.homepage ?? (existing?.homepage || ""),
           memo: baseObj.memo ?? (existing?.memo || ""),
+          ...(parsedSchedule ? { clinicSchedule: parsedSchedule } : {}),
           favorite: existing ? Boolean(existing.favorite) : false,
           updatedAt: today,
           customData: {
