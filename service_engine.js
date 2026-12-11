@@ -4,6 +4,7 @@
 // ※ 全事業所一括CSVダウンロード機能（各サービス画面＆トップ画面対応）
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応
 // ※ 対応可能な医療処置・管理（13項目＋その他自由記入）新規入力・編集・絞り込み対応
+// ※ 一覧カード表示：「項目名：選択肢・値」ラベル付き表示対応
 // =========================================================================
 (function () {
   const DEFAULT_AREAS = [
@@ -290,7 +291,7 @@
     "胃瘻": "経管栄養法（胃ろうを含む）",
     "経管栄養法（胃ろうを含む）": "経管栄養法（胃ろうを含む）",
     "IVH": "在宅中心静脈栄養法（IVH）",
-    "IVH)":"在宅中心静脈栄養法（IVH）",
+    "IVH)": "在宅中心静脈栄養法（IVH）",
     "中心静脈栄養": "在宅中心静脈栄養法（IVH）",
     "在宅中心静脈栄養法": "在宅中心静脈栄養法（IVH）",
     "在宅中心静脈栄養法（IVH)": "在宅中心静脈栄養法（IVH）",
@@ -3031,6 +3032,7 @@
           const isMed = fKey === MEDICAL_CARE_FIELD_KEY;
           const rawVal = isMed ? extractMedicalCareForItem(item) : cd[fKey];
           const fieldDef = (schema.formFields || []).find(ff => ff && ff.key === fKey);
+          const groupLabel = formatSchemaLabel((fieldDef && fieldDef.label) || cfgItem.group || "");
           const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : ((fieldDef && fieldDef.freeTextKey) || getDepartmentCustomKey(fKey));
           const freeTokens = isMed
             ? (getMedicalCareFreeTextForItem(item) ? getMedicalCareFreeTextForItem(item).split(/[、,;；]+/).map(s => s.trim()).filter(Boolean) : [])
@@ -3051,8 +3053,11 @@
           if (finalTags.length === 0) return;
 
           orderedBlocks.push(`
-            <div class="flex flex-wrap gap-1.5 pt-0.5">
-              ${finalTags.map(v => `<span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-xs font-medium">${escapeHtml(v)}</span>`).join("")}
+            <div class="text-xs text-slate-700 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+              ${groupLabel ? `<span class="font-bold text-slate-600 shrink-0">${escapeHtml(groupLabel)}：</span>` : ""}
+              <span class="inline-flex flex-wrap items-center gap-1">
+                ${finalTags.map(v => `<span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-xs font-medium">${escapeHtml(v)}</span>`).join("")}
+              </span>
             </div>
           `);
           return;
@@ -3064,14 +3069,17 @@
           if (Array.isArray(val) && val.length > 0) {
             const expanded = expandLegacyWeekendValues(val);
             orderedBlocks.push(`
-              <div class="flex flex-wrap gap-1.5 pt-0.5">
-                ${expanded.map(v => `<span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-xs font-medium">${escapeHtml(v)}</span>`).join("")}
+              <div class="text-xs text-slate-700 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+                ${lbl ? `<span class="font-bold text-slate-600 shrink-0">${escapeHtml(lbl)}：</span>` : ""}
+                <span class="inline-flex flex-wrap items-center gap-1">
+                  ${expanded.map(v => `<span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-xs font-medium">${escapeHtml(v)}</span>`).join("")}
+                </span>
               </div>
             `);
           } else if (typeof val === "string" && val.trim()) {
             orderedBlocks.push(`
               <div class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
-                <span class="font-bold text-slate-600">${escapeHtml(lbl)}:</span>
+                <span class="font-bold text-slate-600">${escapeHtml(lbl)}：</span>
                 <span class="text-slate-800">${escapeHtml(val)}</span>
               </div>
             `);
