@@ -1,14 +1,8 @@
 // =========================================================================
 // ケアナビ Pro 共通エンジン (service_engine.js) 完全版
-// ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応：
-//    1) 新規登録・編集モーダル内での診療時間表作成・保存（item.clinicSchedule）
-//    2) CSVインポート時の診療時間表列（午前/午後・月〜土・注釈）自動反映
-//    3) 診療科目（大分類→派生順）の拡大絞り込み＆自由記入欄＆絞り込み自動反映
-// ※ 別枠の「営業曜日」は新規入力・絞り込みともに除外
-// ※ 長崎市全20地域包括圏域対応 ＋ 0件時 bucket=all 自動救出
-// ※ 同系統サービス横断ナビゲーション ＋ 一覧表示項目マスタ
-// ※ 事業所詳細モーダル(#detail=ID直リンク) ＋ Google Drive自動保存
-// ※ CSV入出力 ＋ 一括削除 ＋ トップフリーワード検索 ＋ スマホドロワー完結UI
+// ※ 長崎市町名別地域包括支援センター一覧（R5.10.1現在）完全内蔵・住所自動判定対応
+// ※ 全事業所一括CSVダウンロード機能（各サービス画面＆トップ画面対応）
+// ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応
 // =========================================================================
 (function () {
   const DEFAULT_AREAS = [
@@ -32,8 +26,185 @@
     "琴海",
     "日見・橘",
     "東長崎",
+    "長与・時津",
     "他"
   ];
+
+  // 長崎市町名別地域包括支援センター一覧（R5.10.1現在）判定ルール
+  const NAGASAKI_HOUKATSU_RULES = [
+    // あ行
+    ["相生町", null, "大浦"], ["相川町", null, "小江原・式見"], ["青山町", null, "緑が丘"],
+    ["赤首町", null, "三重・外海"], ["赤迫", [1, 3], "岩屋"], ["秋月町", null, "西部"],
+    ["飽の浦町", null, "西部"], ["曙町", null, "淵"], ["旭町", null, "西部"],
+    ["畝刈町", null, "三重・外海"], ["畦別当町", null, "西浦上・三川"], ["畦町", null, "三重・外海"],
+    ["愛宕", [1, 4], "小島・茂木"], ["網場町", null, "日見・橘"], ["油木町", null, "緑が丘"],
+    ["油屋町", null, "桜馬場"],
+    // い行
+    ["家野町", null, "江平・山里"], ["伊王島町", [1, 2], "深堀・香焼"], ["飯香浦町", null, "小島・茂木"],
+    ["以下宿町", null, "南部"], ["池島町", null, "三重・外海"], ["石神町", null, "江平・山里"],
+    ["泉", [1, 3], "西浦上・三川"], ["泉町", null, "西浦上・三川"], ["出雲", [1, 3], "大浦"],
+    ["伊勢町", null, "桜馬場"], ["磯道町", null, "土井首"], ["稲佐町", null, "淵"],
+    ["稲田町", null, "大浦"], ["今博多町", null, "片淵・長崎"], ["伊良林", [1, 3], "桜馬場"],
+    ["入船町", null, "西部"], ["岩川町", null, "江平・山里"], ["岩瀬道町", null, "西部"],
+    ["岩見町", null, "淵"], ["岩屋町", null, "岩屋"],
+    // う行
+    ["上田町", null, "大浦"], ["上野町", null, "江平・山里"], ["魚の町", null, "桜馬場"],
+    ["現川町", null, "東長崎"], ["馬町", null, "片淵・長崎"], ["梅香崎町", null, "大浦"],
+    ["上町", null, "片淵・長崎"],
+    // え行
+    ["上小島", [1, 5], "小島・茂木"], ["江川町", null, "土井首"], ["上銭座町", null, "江平・山里"],
+    ["江戸町", null, "桜馬場"], ["江の浦町", null, "西部"], ["上戸石町", null, "日見・橘"],
+    ["上戸町", [1, 4], "戸町・小ヶ倉"], ["上戸町", null, "戸町・小ヶ倉"], ["恵美須町", null, "片淵・長崎"],
+    ["江平", [1, 3], "江平・山里"], ["上西山町", null, "片淵・長崎"], ["エミネント葉山町", null, "岩屋"],
+    ["神ノ島町", [1, 3], "西部"], ["江里町", null, "緑が丘"], ["蚊焼町", null, "南部"],
+    // お行
+    ["扇町", null, "江平・山里"], ["川内町", null, "日見・橘"], ["大井手町", null, "片淵・長崎"],
+    ["川上町", null, "大浦"], ["大浦東町", null, "大浦"], ["川口町", null, "江平・山里"],
+    ["大浦町", null, "大浦"], ["川平町", null, "西浦上・三川"], ["大籠町", null, "深堀・香焼"],
+    ["川原町", null, "南部"], ["大崎町", null, "小島・茂木"], ["館内町", null, "大浦"],
+    ["大園町", null, "滑石・横尾"], ["太田尾町", null, "小島・茂木"], ["北浦町", null, "小島・茂木"],
+    ["大谷町", null, "西部"], ["木鉢町", [1, 2], "西部"], ["大手", [1, 3], "西浦上・三川"],
+    ["京太郎町", null, "土井首"], ["大鳥町", null, "西部"], ["京泊", [1, 3], "三重・外海"],
+    ["大橋町", null, "江平・山里"], ["琴海大平町", null, "琴海"], ["大浜町", null, "西部"],
+    ["琴海尾戸町", null, "琴海"], ["大宮町", null, "滑石・横尾"], ["琴海形上町", null, "琴海"],
+    ["大山町", null, "戸町・小ヶ倉"], ["琴海戸根町", null, "琴海"], ["岡町", null, "江平・山里"],
+    ["琴海戸根原町", null, "琴海"], ["桶屋町", null, "片淵・長崎"], ["琴海村松町", null, "琴海"],
+    ["音無町", null, "緑が丘"], ["銀屋町", null, "桜馬場"], ["尾上町", null, "片淵・長崎"],
+    ["御船蔵町", null, "片淵・長崎"],
+    // か〜こ行
+    ["草住町", null, "土井首"], ["黒浜町", null, "南部"], ["かき道", [1, 6], "日見・橘"],
+    ["柿泊町", null, "小江原・式見"], ["毛井首町", null, "土井首"], ["籠町", null, "大浦"],
+    ["けやき台町", null, "西浦上・三川"], ["風頭町", null, "桜馬場"], ["樫山町", null, "三重・外海"],
+    ["麹屋町", null, "桜馬場"], ["鍛冶屋町", null, "桜馬場"], ["興善町", null, "片淵・長崎"],
+    ["春日町", null, "日見・橘"], ["神浦江川町", null, "三重・外海"], ["片淵", [1, 5], "片淵・長崎"],
+    ["神浦扇山町", null, "三重・外海"], ["勝山町", null, "片淵・長崎"], ["神浦上大中尾町", null, "三重・外海"],
+    ["金堀町", null, "緑が丘"], ["神浦北大中尾町", null, "三重・外海"], ["金屋町", null, "片淵・長崎"],
+    ["神浦下大中尾町", null, "三重・外海"], ["鹿尾町", null, "土井首"], ["神浦上道徳町", null, "三重・外海"],
+    ["樺島町", null, "片淵・長崎"], ["神浦下道徳町", null, "三重・外海"], ["上浦町", null, "小江原・式見"],
+    ["神浦口福町", null, "三重・外海"], ["上大野町", null, "三重・外海"], ["神浦夏井町", null, "三重・外海"],
+    ["上黒崎町", null, "三重・外海"], ["神浦丸尾町", null, "三重・外海"], ["神浦向町", null, "三重・外海"],
+    ["小浦町", null, "西部"], ["新戸町", [1, 4], "戸町・小ヶ倉"], ["出来大工町", null, "片淵・長崎"],
+    ["紺屋町", null, "桜馬場"], ["ダイヤランド", [1, 4], "戸町・小ヶ倉"], ["中里町", null, "東長崎"],
+    ["香焼町", null, "深堀・香焼"], ["新地町", null, "大浦"], ["小江原", [1, 5], "小江原・式見"],
+    ["新中川町", null, "桜馬場"], ["手熊町", null, "小江原・式見"], ["小江町", null, "西部"],
+    ["十人町", null, "大浦"], ["出島町", null, "桜馬場"], ["小ケ倉町", [1, 3], "戸町・小ヶ倉"],
+    ["小ヶ倉町", [1, 3], "戸町・小ヶ倉"], ["城栄町", null, "淵"], ["寺町", null, "桜馬場"],
+    ["古賀町", null, "東長崎"], ["新牧野町", null, "三重・外海"], ["天神町", null, "江平・山里"],
+    ["国分町", null, "戸町・小ヶ倉"], ["末石町", null, "土井首"], ["小菅町", null, "戸町・小ヶ倉"],
+    ["芒塚町", null, "日見・橘"], ["戸石町", null, "日見・橘"], ["小瀬戸町", null, "西部"],
+    ["住吉台町", null, "西浦上・三川"], ["土井首町", null, "土井首"], ["小曽根町", null, "大浦"],
+    ["住吉町", null, "西浦上・三川"], ["銅座町", null, "桜馬場"], ["五島町", null, "片淵・長崎"],
+    ["諏訪町", null, "桜馬場"], ["藤田尾町", null, "南部"], ["木場町", null, "片淵・長崎"],
+    ["常盤町", null, "大浦"], ["小峰町", null, "江平・山里"], ["銭座町", null, "江平・山里"],
+    ["戸町", [1, 5], "戸町・小ヶ倉"], ["戸町", null, "戸町・小ヶ倉"], ["米山町", null, "土井首"],
+    // さ〜な行
+    ["幸町", null, "江平・山里"], ["園田町", null, "小江原・式見"], ["中川", [1, 2], "桜馬場"],
+    ["中小島", [1, 2], "大浦"], ["竿浦町", null, "土井首"], ["大黒町", null, "片淵・長崎"],
+    ["中新町", null, "大浦"], ["界", [1, 2], "日見・橘"], ["多以良町", null, "三重・外海"],
+    ["中園町", null, "西浦上・三川"], ["栄町", null, "桜馬場"], ["高丘", [1, 2], "大浦"],
+    ["中町", null, "片淵・長崎"], ["坂本", [1, 3], "江平・山里"], ["高尾町", null, "江平・山里"],
+    ["長浦町", null, "琴海"], ["桜木町", null, "小島・茂木"], ["高島町", null, "深堀・香焼"],
+    ["永田町", null, "三重・外海"], ["さくらの里", [1, 3], "三重・外海"], ["高城台", [1, 2], "東長崎"],
+    ["浪の平町", null, "大浦"], ["桜馬場", [1, 2], "桜馬場"], ["高浜町", null, "南部"],
+    ["滑石", [1, 2], "岩屋"], ["桜町", null, "片淵・長崎"], ["高平町", null, "小島・茂木"],
+    ["滑石", [3, 6], "滑石・横尾"], ["三京町", null, "三重・外海"], ["田上", [1, 4], "小島・茂木"],
+    ["鳴滝", [1, 3], "桜馬場"], ["三景台町", null, "小島・茂木"], ["宝町", null, "江平・山里"],
+    ["鳴見台", [1, 2], "三重・外海"], ["三和町", null, "土井首"], ["竹の久保町", null, "淵"],
+    ["鳴見町", null, "三重・外海"], ["立岩町", null, "緑が丘"], ["南越町", null, "南部"],
+    ["椎の木町", null, "大浦"], ["立山", [1, 5], "片淵・長崎"], ["塩浜町", null, "西部"],
+    ["田手原町", null, "小島・茂木"], ["賑町", null, "桜馬場"], ["潮見町", null, "日見・橘"],
+    ["田中町", null, "東長崎"], ["西町", null, "緑が丘"], ["式見町", null, "小江原・式見"],
+    ["玉園町", null, "片淵・長崎"], ["西海町", null, "琴海"], ["下町", null, "大浦"],
+    ["為石町", null, "南部"], ["虹が丘町", null, "岩屋"], ["清水町", null, "緑が丘"],
+    ["錦", [1, 3], "緑が丘"], ["下大野町", null, "三重・外海"], ["筑後町", null, "片淵・長崎"],
+    ["西北町", null, "岩屋"], ["下黒崎町", null, "三重・外海"], ["千々町", null, "小島・茂木"],
+    ["西小島", [1, 2], "大浦"], ["下西山町", null, "片淵・長崎"], ["千歳町", null, "西浦上・三川"],
+    ["西琴平町", null, "大浦"], ["宿町", null, "日見・橘"], ["西坂町", null, "片淵・長崎"],
+    ["昭和", [1, 3], "西浦上・三川"], ["築町", null, "桜馬場"], ["西出津町", null, "三重・外海"],
+    ["白鳥町", null, "緑が丘"], ["辻町", null, "江平・山里"], ["西立神町", null, "西部"],
+    ["白木町", null, "小島・茂木"], ["つつじが丘", [1, 5], "東長崎"], ["西泊町", null, "西部"],
+    ["城山台", [1, 1], "緑が丘"], ["椿が丘町", null, "南部"], ["西山", [1, 4], "片淵・長崎"],
+    ["城山台", [2, 2], "小江原・式見"], ["鶴の尾町", null, "東長崎"], ["西山台", [1, 2], "西浦上・三川"],
+    ["城山町", null, "淵"], ["鶴見台", [1, 2], "土井首"], ["西山本町", null, "片淵・長崎"],
+    ["新小が倉", [1, 2], "戸町・小ヶ倉"], ["新小ヶ倉", [1, 2], "戸町・小ヶ倉"], ["新大工町", null, "桜馬場"],
+    ["布巻町", null, "南部"], ["古河町", null, "大浦"], ["古道町", null, "土井首"],
+    ["茂木町", null, "小島・茂木"], ["野母崎樺島町", null, "南部"], ["文教町", null, "西浦上・三川"],
+    ["元町", null, "大浦"], ["野母町", null, "南部"],
+    // は〜わ行
+    ["本尾町", null, "江平・山里"], ["平和町", null, "江平・山里"], ["本石灰町", null, "大浦"],
+    ["橋口町", null, "江平・山里"], ["弁天町", null, "淵"], ["本原町", null, "江平・山里"],
+    ["八郎岳町", null, "土井首"], ["元船町", null, "片淵・長崎"], ["八景町", null, "大浦"],
+    ["宝栄町", null, "淵"], ["茂里町", null, "江平・山里"], ["花丘町", null, "西浦上・三川"],
+    ["豊洋台", [1, 2], "三重・外海"], ["花園町", null, "緑が丘"], ["北栄町", null, "滑石・横尾"],
+    ["八百屋町", null, "片淵・長崎"], ["浜町", null, "桜馬場"], ["北陽町", null, "滑石・横尾"],
+    ["矢上町", null, "東長崎"], ["浜口町", null, "江平・山里"], ["星取", [1, 2], "大浦"],
+    ["八千代町", null, "片淵・長崎"], ["浜平", [1, 2], "小島・茂木"], ["本河内", [1, 4], "桜馬場"],
+    ["八つ尾町", null, "小島・茂木"], ["早坂町", null, "小島・茂木"], ["梁川町", null, "淵"],
+    ["葉山", [1, 2], "岩屋"], ["牧島町", null, "日見・橘"], ["柳谷町", null, "西浦上・三川"],
+    ["春木町", null, "淵"], ["牧野町", null, "小江原・式見"], ["柳田町", null, "土井首"],
+    ["晴海台町", null, "南部"], ["松が枝町", null, "大浦"], ["松ヶ枝町", null, "大浦"],
+    ["矢の平", [1, 4], "桜馬場"], ["松崎町", null, "三重・外海"], ["八幡町", null, "桜馬場"],
+    ["東町", null, "東長崎"], ["松原町", null, "東長崎"], ["弥生町", null, "小島・茂木"],
+    ["東小島町", null, "小島・茂木"], ["松山町", null, "江平・山里"], ["東琴平", [1, 2], "大浦"],
+    ["丸尾町", null, "淵"], ["横尾", [1, 5], "滑石・横尾"], ["東出津町", null, "三重・外海"],
+    ["丸山町", null, "大浦"], ["四杖町", null, "小江原・式見"], ["東立神町", null, "西部"],
+    ["万才町", null, "片淵・長崎"], ["寄合町", null, "大浦"], ["東古川町", null, "桜馬場"],
+    ["万屋町", null, "桜馬場"], ["万町", null, "桜馬場"], ["東山手町", null, "大浦"],
+    ["東山町", null, "大浦"], ["三重町", null, "三重・外海"], ["炉粕町", null, "片淵・長崎"],
+    ["彦見町", null, "土井首"], ["三重田中町", null, "三重・外海"], ["日の出町", null, "西部"],
+    ["三川町", null, "西浦上・三川"], ["若草町", null, "緑が丘"], ["平瀬町", null, "土井首"],
+    ["見崎町", null, "小江原・式見"], ["若竹町", null, "岩屋"], ["平戸小屋町", null, "西部"],
+    ["水の浦町", null, "西部"], ["若葉町", null, "西浦上・三川"], ["平野町", null, "江平・山里"],
+    ["三ツ山町", null, "西浦上・三川"], ["脇岬町", null, "南部"], ["平間町", null, "東長崎"],
+    ["緑町", null, "江平・山里"], ["平山台", [1, 2], "土井首"], ["緑が丘町", null, "緑が丘"],
+    ["平山町", null, "土井首"], ["みなと坂", [1, 2], "西部"], ["光町", null, "江平・山里"],
+    ["南町", null, "大浦"], ["南が丘町", null, "大浦"], ["夫婦川町", null, "片淵・長崎"],
+    ["南山手町", null, "大浦"], ["深堀町", [1, 6], "深堀・香焼"], ["三原", [1, 1], "江平・山里"],
+    ["福田本町", null, "西部"], ["三原", [2, 3], "西浦上・三川"], ['富士見町', null, '淵'],
+    ["宮崎町", null, "南部"], ["淵町", null, "淵"], ["宮摺町", null, "小島・茂木"],
+    ["船石町", null, "東長崎"], ["三芳町", null, "緑が丘"], ["船大工町", null, "大浦"],
+    ["古町", null, "片淵・長崎"], ["向町", null, "小江原・式見"], ["古川町", null, "桜馬場"],
+    ["目覚町", null, "江平・山里"], ["女の都", [1, 4], "西浦上・三川"],
+    // 表記ゆれ救済（「町」省略形）
+    ["深堀", [1, 6], "深堀・香焼"], ["伊王島", [1, 2], "深堀・香焼"], ["上黒崎", null, "三重・外海"],
+    ["牧野", null, "小江原・式見"], ["神浦", null, "三重・外海"], ["小ヶ倉", [1, 3], "戸町・小ヶ倉"],
+    ["中園", null, "西浦上・三川"], ["緑が丘", null, "緑が丘"]
+  ].sort((a, b) => b[0].length - a[0].length);
+
+  function detectHoukatsuFromAddress(address) {
+    if (!address) return "";
+    let s = String(address).normalize("NFKC").trim();
+    s = s.replace(/^〒?\d{3}-?\d{4}\s*/, "");
+    s = s.replace(/^(長崎県)?\s*長崎市\s*/, "").trim();
+    if (!s) return "";
+
+    if (s.includes("長与町") || s.includes("時津町")) return "長与・時津";
+    if (/^(諫早市|大村市|西海市|雲仙市|島原市|南島原市|佐世保市)/.test(s)) return "他";
+
+    const candidates = NAGASAKI_HOUKATSU_RULES.filter(r => s.startsWith(r[0]));
+    if (candidates.length === 0) return "";
+
+    const maxLen = candidates[0][0].length;
+    const best = candidates.filter(r => r[0].length === maxLen);
+    if (best.length === 1 && !best[0][1]) return best[0][2];
+
+    const rest = s.slice(maxLen).trim();
+    let chome = null;
+    const mChome = rest.match(/^(\d+|一|二|三|四|五|六)\s*丁目/);
+    if (mChome) {
+      const kMap = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6 };
+      chome = kMap[mChome[1]] || parseInt(mChome[1], 10);
+    } else {
+      const mHyphen = rest.match(/^(\d+)[-－‐]/);
+      if (mHyphen) chome = parseInt(mHyphen[1], 10);
+    }
+
+    for (const [, range, houkatsu] of best) {
+      if (range && chome !== null && chome >= range[0] && chome <= range[1]) return houkatsu;
+    }
+    const fallback = best.find(r => !r[1]);
+    return fallback ? fallback[2] : "";
+  }
 
   const MATRIX_DAYS = ["月", "火", "水", "木", "金", "土"];
   const MATRIX_CELL_STATES = ["○", "休診", "予約", "△", "○ ※1", "予約 ※2", "—"];
@@ -45,27 +216,22 @@
     label: "診療科目",
     mode: "OR",
     options: [
-      // 1. 内科系（大分類「内科」→ 派生）
       "内科", "呼吸器内科", "循環器内科", "消化器内科", "胃腸内科",
       "腎臓内科", "糖尿病内科", "代謝内科", "内分泌内科", "血液内科",
       "脳神経内科", "神経内科", "アレルギー科", "リウマチ科", "感染症内科",
       "老年内科", "心療内科", "緩和ケア内科",
-      // 2. 外科・整形・脳外・形成・皮膚・泌尿器系（各大分類 → 派生）
       "外科", "消化器外科", "呼吸器外科", "心臓血管外科", "乳腺外科", "肛門外科",
       "整形外科", "スポーツ整形外科", "リハビリテーション科",
       "脳神経外科",
       "形成外科", "美容外科",
       "皮膚科", "美容皮膚科",
       "泌尿器科",
-      // 3. 眼科・耳鼻咽喉科・産婦人科・小児科・精神科系（各大分類 → 派生）
       "眼科",
       "耳鼻咽喉科", "気管食道科",
       "産婦人科", "産科", "婦人科",
       "小児科", "小児外科", "新生児科",
       "精神科", "児童精神科",
-      // 4. 歯科・口腔系（大分類「歯科」→ 派生）
       "歯科", "矯正歯科", "小児歯科", "歯科口腔外科", "訪問歯科診療",
-      // 5. 在宅・放射線・麻酔・病理・救急系
       "在宅医療・訪問診療", "放射線科", "麻酔科", "病理診断科", "救急科"
     ]
   };
@@ -192,8 +358,14 @@
       sub: { id: id, name: "サービス一覧", desc: "", page: "index.html", icon: "fa-building", bar: "bg-teal-600", badge: "bg-teal-50 text-teal-800 border-teal-200" }
     }),
     normalizeAreaName: (a) => String(a || "").trim(),
-    detectHoukatsuByAddress: () => "片淵・長崎"
+    detectHoukatsuByAddress: detectHoukatsuFromAddress
   };
+
+  // config.js 側に detectHoukatsuByAddress が未定義でも確実に長崎市判定関数をセットする
+  if (typeof CFG.detectHoukatsuByAddress !== "function") {
+    CFG.detectHoukatsuByAddress = detectHoukatsuFromAddress;
+  }
+  window.detectHoukatsuFromAddress = detectHoukatsuFromAddress;
 
   function getActiveAreas() {
     if (Array.isArray(CFG.AREAS) && CFG.AREAS.length > 0) {
@@ -454,14 +626,8 @@
     const dayKeysAm = ["午前_月", "午前_火", "午前_水", "午前_木", "午前_金", "午前_土"];
     const dayKeysPm = ["午後_月", "午後_火", "午後_水", "午後_木", "午後_金", "午後_土"];
 
-    const amDays = dayKeysAm.map(k => {
-      const v = (rowObj[k] || "").trim();
-      return v || "—";
-    });
-    const pmDays = dayKeysPm.map(k => {
-      const v = (rowObj[k] || "").trim();
-      return v || "—";
-    });
+    const amDays = dayKeysAm.map(k => (rowObj[k] || "").trim() || "—");
+    const pmDays = dayKeysPm.map(k => (rowObj[k] || "").trim() || "—");
 
     const hasAnyCsvSchedule =
       Boolean(amTime || amRec || pmTime || pmRec || notes) ||
@@ -829,8 +995,8 @@
       return item.area;
     }
 
-    if (item.address && typeof CFG.detectHoukatsuByAddress === "function") {
-      const detected = CFG.detectHoukatsuByAddress(item.address);
+    if (item.address) {
+      const detected = detectHoukatsuFromAddress(item.address);
       if (detected && activeAreas.includes(detected)) {
         return detected;
       }
@@ -1061,6 +1227,7 @@
       if (manual) showToast("クラウド同期に失敗しました");
     }
   }
+
   async function saveToCloud() {
     const bucket = getCurrentBucket();
     const bucketKey = getCurrentBucketStorageKey();
@@ -1570,7 +1737,7 @@
             <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-3">
               <div class="font-bold text-emerald-900">1. CSVエクスポート（書き出し・ひな形ダウンロード）</div>
               <p class="text-xs text-slate-600">
-                「${escapeHtml(sub.name)}」の全項目（基本項目＋専用詳細項目）をExcelで開けるUTF-8（BOM付き）CSVとして出力します。
+                「${escapeHtml(sub.name)}」のCSV出力、または全サービス統合の一括CSVバックアップを出力します。
               </p>
               <div class="flex flex-wrap gap-2">
                 <button type="button" id="exportServiceCsvBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5">
@@ -1578,6 +1745,9 @@
                 </button>
                 <button type="button" id="exportTemplateCsvBtn" class="px-4 py-2 rounded-lg bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-bold flex items-center gap-1.5">
                   <i class="fa-solid fa-file-lines"></i><span>新規登録用テンプレート（空CSV）出力</span>
+                </button>
+                <button type="button" id="exportAllBucketsCsvBtn" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                  <i class="fa-solid fa-database"></i><span>全事業所一括CSVダウンロード（全サービス）</span>
                 </button>
               </div>
             </div>
@@ -1697,6 +1867,7 @@
       if (e.target.id === "filterDrawer") closeFilterDrawer();
     };
 
+    // 住所入力からの主担当エリア（地域包括）自動判定イベント
     const addrInput = document.getElementById("formAddress");
     const areaSelect = document.getElementById("formArea");
     const autoBadge = document.getElementById("areaAutoDetectedBadge");
@@ -1704,16 +1875,17 @@
       isAreaManuallyOverridden = true;
       autoBadge.classList.add("hidden");
     });
-    addrInput.addEventListener("input", () => {
+    const runAutoAreaDetect = () => {
       if (isAreaManuallyOverridden) return;
-      if (typeof CFG.detectHoukatsuByAddress === "function") {
-        const detected = CFG.detectHoukatsuByAddress(addrInput.value);
-        if (detected && activeAreas.includes(detected)) {
-          areaSelect.value = detected;
-          autoBadge.classList.remove("hidden");
-        }
+      const detected = detectHoukatsuFromAddress(addrInput.value);
+      if (detected && activeAreas.includes(detected)) {
+        areaSelect.value = detected;
+        autoBadge.classList.remove("hidden");
       }
-    });
+    };
+    addrInput.addEventListener("input", runAutoAreaDetect);
+    addrInput.addEventListener("change", runAutoAreaDetect);
+    addrInput.addEventListener("blur", runAutoAreaDetect);
 
     document.getElementById("formPhotosInput").onchange = async e => {
       const files = Array.from(e.target.files || []);
@@ -1782,6 +1954,7 @@
     document.getElementById("closeCsvBtn").onclick = () => document.getElementById("csvModal").classList.add("hidden");
     document.getElementById("exportServiceCsvBtn").onclick = () => exportCsv(false);
     document.getElementById("exportTemplateCsvBtn").onclick = () => exportCsv(true);
+    document.getElementById("exportAllBucketsCsvBtn").onclick = exportAllFacilitiesCsvFromEngine;
     document.getElementById("csvFileInput").onchange = handleCsvFileSelect;
     document.getElementById("executeCsvImportBtn").onclick = executeCsvImport;
 
@@ -2835,7 +3008,7 @@
   }
 
   // =========================================================================
-  // CSV 入出力機能
+  // CSV 入出力機能（サービス別出力 ＋ 全事業所一括CSV出力）
   // =========================================================================
   function getCsvColumnDefs() {
     const schema = window.PAGE_SCHEMA;
@@ -2869,8 +3042,8 @@
   }
 
   function escapeCsvCell(val) {
-    const s = val == null ? "" : String(val);
-    if (/[",\r\n]/.test(s)) {
+    const s = val == null ? "" : String(val).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    if (/[",\n]/.test(s)) {
       return `"${s.replace(/"/g, '""')}"`;
     }
     return s;
@@ -2919,6 +3092,137 @@
     a.click();
     URL.revokeObjectURL(url);
   }
+
+  // 全事業所一括CSVダウンロード（全サービス統合・BOM付きUTF-8）
+  async function exportAllFacilitiesCsvFromEngine() {
+    const btn = document.getElementById("exportAllBucketsCsvBtn");
+    const origHtml = btn ? btn.innerHTML : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>全データ取得中...</span>`;
+    }
+
+    try {
+      let source = [];
+      if (CFG.GAS_API_URL) {
+        try {
+          const res = await fetch(`${CFG.GAS_API_URL}?bucket=all&t=${Date.now()}`, { cache: "no-store" });
+          const data = await res.json();
+          if (data.status === "ok" && Array.isArray(data.facilities)) {
+            source = data.facilities;
+          }
+        } catch (e) {
+          console.warn("クラウド全取得失敗、ローカルキャッシュにフォールバックします", e);
+        }
+      }
+
+      if (!Array.isArray(source) || source.length === 0) {
+        const buckets = CFG.BUCKETS || ["kyotaku", "shisetsu", "iryo_byoin", "sonota", "fukushi_yougu", "jirei"];
+        buckets.forEach(b => {
+          const k = typeof CFG.getBucketStorageKey === "function"
+            ? CFG.getBucketStorageKey(b)
+            : `carenavi_facilities_v3_${b}`;
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) source.push(...parsed);
+            }
+          } catch (e) {}
+        });
+        if (source.length === 0) source = [...allFacilities];
+      }
+
+      if (source.length === 0) {
+        showToast("出力対象の事業所データが見つかりませんでした");
+        return;
+      }
+
+      const seen = new Set();
+      const uniqueItems = [];
+      source.forEach(item => {
+        if (!item || typeof item !== "object") return;
+        const id = String(item.id || generateAutoId(uniqueItems.length));
+        if (!seen.has(id)) {
+          seen.add(id);
+          uniqueItems.push(item);
+        }
+      });
+
+      const baseHeaders = [
+        "ID", "サービス種別ID", "サービス種別名", "事業所名", "運営法人名", "事業所番号",
+        "電話番号1", "電話番号2", "FAX番号", "窓口担当者", "所在地", "主担当エリア",
+        "対応エリア", "ホームページ"
+      ];
+      const tailHeaders = ["お気に入り", "メモ", "更新日"];
+      const customHeadersSet = new Set();
+
+      const rows = uniqueItems.map(item => {
+        const sid = getCanonicalServiceId(item.serviceType);
+        const resolved = CFG.resolveService(sid);
+        const sName = resolved?.sub?.name || sid;
+
+        const rowObj = {
+          "ID": item.id || "",
+          "サービス種別ID": sid,
+          "サービス種別名": sName,
+          "事業所名": item.name || "",
+          "運営法人名": item.corp || "",
+          "事業所番号": item.code || "",
+          "電話番号1": item.phone || "",
+          "電話番号2": item.phone2 || "",
+          "FAX番号": item.fax || "",
+          "窓口担当者": item.contact || "",
+          "所在地": item.address || "",
+          "主担当エリア": normalizeItemArea(item),
+          "対応エリア": item.areaText || "",
+          "ホームページ": item.homepage || "",
+          "お気に入り": item.favorite ? "1" : "",
+          "メモ": item.memo || "",
+          "更新日": item.updatedAt || ""
+        };
+
+        const cd = item.customData || {};
+        Object.entries(cd).forEach(([k, v]) => {
+          if (k === "photos" || k === "attachments" || k === "openSchedule") return;
+          if (!baseHeaders.includes(k) && !tailHeaders.includes(k)) {
+            customHeadersSet.add(k);
+            rowObj[k] = Array.isArray(v) ? v.join("；") : (v == null ? "" : String(v));
+          }
+        });
+
+        return rowObj;
+      });
+
+      const headers = [...baseHeaders, ...Array.from(customHeadersSet), ...tailHeaders];
+      const csvText = [
+        headers.map(escapeCsvCell).join(","),
+        ...rows.map(r => headers.map(h => escapeCsvCell(r[h])).join(","))
+      ].join("\r\n");
+
+      const blob = new Blob(["\uFEFF" + csvText], { type: "text/csv;charset=utf-8;" });
+      const now = new Date();
+      const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ケアナビPro_全事業所一括_${ymd}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      showToast(`全事業所一括CSV（${uniqueItems.length}件）をダウンロードしました`);
+    } catch (err) {
+      console.error(err);
+      showToast("全事業所一括CSVの作成に失敗しました");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+  }
+  window.exportAllFacilitiesCSV = exportAllFacilitiesCsvFromEngine;
 
   function openCsvModal() {
     parsedCsvRows = [];
@@ -3033,8 +3337,8 @@
         if (resolvedArea && !activeAreas.includes(resolvedArea) && typeof CFG.normalizeAreaName === "function") {
           resolvedArea = CFG.normalizeAreaName(resolvedArea);
         }
-        if ((!resolvedArea || !activeAreas.includes(resolvedArea) || resolvedArea === "他") && baseObj.address && typeof CFG.detectHoukatsuByAddress === "function") {
-          const detected = CFG.detectHoukatsuByAddress(baseObj.address);
+        if ((!resolvedArea || !activeAreas.includes(resolvedArea) || resolvedArea === "他") && baseObj.address) {
+          const detected = detectHoukatsuFromAddress(baseObj.address);
           if (detected && activeAreas.includes(detected)) {
             resolvedArea = detected;
           }
