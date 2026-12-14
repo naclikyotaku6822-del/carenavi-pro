@@ -114,30 +114,6 @@
         else icon.className = "fa-solid fa-cloud-exclamation text-rose-500";
       }
 
-      function normalizeSearchText(val) {
-        if (val == null) return "";
-        return String(val).normalize("NFKC").toLowerCase().trim();
-      }
-
-      function extractAllText(node, depth = 0, seen = new WeakSet()) {
-        if (node == null || depth > 7) return "";
-        const type = typeof node;
-        if (type === "string" || type === "number" || type === "boolean") {
-          return String(node);
-        }
-        if (Array.isArray(node)) {
-          return node.map(v => extractAllText(v, depth + 1, seen)).join(" ");
-        }
-        if (type === "object") {
-          if (seen.has(node)) return "";
-          seen.add(node);
-          return Object.values(node)
-            .map(v => extractAllText(v, depth + 1, seen))
-            .join(" ");
-        }
-        return "";
-      }
-
       function renderCategoryCards(bucketCounts) {
         const container = document.getElementById("categorySections");
         const majors = CFG.MAJOR_CATEGORIES || [];
@@ -227,59 +203,13 @@
             }
           } catch (e) {}
         });
-
-        // v3バケットが空の場合に備えた v2 / v1 フォールバック
-        if (combined.length === 0) {
-          [CFG.STORAGE_KEY, CFG.LEGACY_STORAGE_KEY, "carenavi_facilities_v2", "carenavi_facilities_v1"]
-            .filter(Boolean)
-            .forEach(legacyKey => {
-              try {
-                const raw = localStorage.getItem(legacyKey);
-                if (!raw) return;
-                const parsed = JSON.parse(raw);
-                const list = Array.isArray(parsed)
-                  ? parsed
-                  : (parsed && Array.isArray(parsed.facilities) ? parsed.facilities : []);
-                if (list.length > 0) {
-                  combined.push(...list);
-                  total += list.length;
-                }
-              } catch (e) {}
-            });
-        }
-
         return { bucketCounts, combined, total };
-      }
-
-      function buildCombinedFacilitiesPool() {
-        const localData = getLocalStorageFacilities().combined || [];
-        const cloudData = Array.isArray(allCachedFacilities) ? allCachedFacilities : [];
-        const mergedMap = new Map();
-
-        const putItem = (item, preferCloud = false) => {
-          if (!item || typeof item !== "object") return;
-          const idVal = item.id != null ? String(item.id).trim() : "";
-          const key = idVal !== ""
-            ? `id:${idVal}`
-            : `noid:${item.serviceType || ""}|${item.name || ""}|${item.address || ""}|${mergedMap.size}`;
-
-          if (!mergedMap.has(key)) {
-            mergedMap.set(key, { ...item });
-          } else {
-            const prev = mergedMap.get(key);
-            mergedMap.set(key, preferCloud ? { ...prev, ...item } : { ...item, ...prev });
-          }
-        };
-
-        localData.forEach(it => putItem(it, false));
-        cloudData.forEach(it => putItem(it, true));
-
-        return Array.from(mergedMap.values());
       }
 
       function updateCountsFromLocalStorage() {
         const { bucketCounts, combined, total } = getLocalStorageFacilities();
         if (combined.length > 0) {
+          allCachedFacilities = combined;
           renderCategoryCards(bucketCounts);
           applyListCountsToBadges(combined);
           document.getElementById("grandTotalCount").textContent = total;
@@ -295,22 +225,13 @@
           if (data.status === "ok") {
             const counts = data.counts || {};
             const facilities = Array.isArray(data.facilities) ? data.facilities : [];
-
-            if (facilities.length > 0) {
-              allCachedFacilities = facilities;
-            } else if (!Array.isArray(allCachedFacilities)) {
-              allCachedFacilities = getLocalStorageFacilities().combined;
-            }
-
-            const poolForBadges = (Array.isArray(allCachedFacilities) && allCachedFacilities.length > 0)
-              ? allCachedFacilities
-              : getLocalStorageFacilities().combined;
+            allCachedFacilities = facilities;
 
             renderCategoryCards(counts);
-            applyListCountsToBadges(poolForBadges);
+            applyListCountsToBadges(facilities);
 
             const sum = Object.values(counts).reduce((acc, n) => acc + (Number(n) || 0), 0);
-            document.getElementById("grandTotalCount").textContent = sum || poolForBadges.length;
+            document.getElementById("grandTotalCount").textContent = sum || facilities.length;
             setSyncState("ok", "クラウド同期済");
           } else {
             throw new Error(data.message || "取得エラー");
@@ -331,10 +252,14 @@
         }
 
         try {
-          if ((!Array.isArray(allCachedFacilities) || allCachedFacilities.length === 0) && CFG.GAS_API_URL) {
-            await fetchSummaryFromCloud(false);
+          if (!Array.isArray(allCachedFacilities) || allCachedFacilities.length === 0) {
+            if (CFG.GAS_API_URL) {
+              await fetchSummaryFromCloud(false);
+            }
           }
-          const source = buildCombinedFacilitiesPool();
+          let source = Array.isArray(allCachedFacilities) && allCachedFacilities.length > 0
+            ? allCachedFacilities
+            : getLocalStorageFacilities().combined;
 
           if (!source || source.length === 0) {
             alert("ダウンロードできる事業所データが見つかりませんでした。");
@@ -361,6 +286,7 @@
           const tailHeaders = ["お気に入り", "メモ", "更新日"];
           const customHeadersSet = new Set();
 
+          // サービス種別ごとのラベル定義があれば優先順に登録
           if (CFG.SERVICE_FIELDS && typeof CFG.SERVICE_FIELDS === "object") {
             Object.values(CFG.SERVICE_FIELDS).forEach(fields => {
               if (!Array.isArray(fields)) return;
@@ -459,7 +385,7 @@
       }
 
       async function runGlobalSearch() {
-        const kw = normalizeSearchText(document.getElementById("globalSearchInput").value || "");
+        const kw = document.getElementById("globalSearchInput").value.trim().toLowerCase();
         const box = document.getElementById("globalSearchResultsBox");
         const clearBtn = document.getElementById("clearGlobalSearchBtn");
 
@@ -470,40 +396,37 @@
         }
         clearBtn.classList.remove("hidden");
 
-        if ((!Array.isArray(allCachedFacilities) || allCachedFacilities.length === 0) && CFG.GAS_API_URL) {
+        if (!Array.isArray(allCachedFacilities) && CFG.GAS_API_URL) {
           await fetchSummaryFromCloud(false);
         }
 
-        const source = buildCombinedFacilitiesPool();
-        const tokens = kw.split(/\s+/).filter(Boolean);
+        const source = Array.isArray(allCachedFacilities) ? allCachedFacilities : [];
+        const tokens = kw.split(/\s+/);
 
         const hits = source.filter(item => {
-          if (!item || typeof item !== "object") return false;
-
-          const sid = typeof CFG.normalizeServiceId === "function"
-            ? CFG.normalizeServiceId(item.serviceType)
-            : String(item.serviceType || "");
-          const resolved = typeof CFG.resolveService === "function"
-            ? CFG.resolveService(sid)
-            : null;
-          const subName = resolved && resolved.sub && resolved.sub.name ? resolved.sub.name : "";
-          const majorTitle = resolved && resolved.major && resolved.major.title ? resolved.major.title : "";
-
-          const normBlob = normalizeSearchText([
-            sid,
-            subName,
-            majorTitle,
-            extractAllText(item)
-          ].join(" "));
-
-          return tokens.every(t => normBlob.includes(t));
+          if (!item) return false;
+          const blob = [
+            item.name,
+            item.corp,
+            item.phone,
+            item.phone2,
+            item.address,
+            item.area,
+            item.areaText,
+            item.contact,
+            item.memo,
+            item.background,
+            item.points,
+            JSON.stringify(item.customData || {})
+          ].join(" ").toLowerCase();
+          return tokens.every(t => blob.includes(t));
         });
 
         document.getElementById("globalSearchHitCount").textContent = hits.length;
         const listEl = document.getElementById("globalSearchResultsList");
 
         if (hits.length === 0) {
-          listEl.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-4 text-center">一致する事業所・事例は見つかりませんでした（検索対象: ${source.length}件）</div>`;
+          listEl.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-4 text-center">一致する事業所・事例は見つかりませんでした</div>`;
         } else {
           listEl.innerHTML = hits.slice(0, 60).map(item => {
             const resolved = typeof CFG.resolveService === "function"
@@ -512,7 +435,7 @@
             const sub = resolved.sub;
             const href = sub.page === "jirei.html"
               ? "jirei.html"
-              : `${sub.page}#detail=${encodeURIComponent(item.id ?? "")}`;
+              : `${sub.page}#detail=${encodeURIComponent(item.id)}`;
 
             return `
               <a href="${href}" class="block rounded-xl border border-slate-200 hover:border-teal-500 bg-slate-50/70 hover:bg-white p-3 transition space-y-1">
@@ -537,4 +460,4 @@
     })();
   </script>
 </body>
-</html>
+</htm
