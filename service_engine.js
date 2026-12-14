@@ -1,14 +1,21 @@
 // =========================================================================
-// ケアナビ Pro 共通エンジン (service_engine.js) 完全版
+// ケアナビ Pro 共通エンジン (service_engine.js) 高速化完全版
+// ※ ローカル即時描画 + リビジョン番号(rev)差分同期(not_modified対応)
+// ※ 初回描画件数制限（段階的レンダリング / ページネーション）＆画像lazy読み込み
+// ※ 検索キーワード入力デバウンス処理（入力中の連続再描画を防止）
+// ※ localStorage容量対策（QuotaExceededError自動回避・軽量化キャッシュ）
 // ※ 長崎市町名別地域包括支援センター一覧（R5.10.1現在）完全内蔵・住所自動判定対応
 // ※ 全事業所一括CSVダウンロード機能（各サービス画面＆トップ画面対応）
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応
 // ※ 対応可能な医療処置・管理（生活支援・自費・地域資源／福祉用具・住宅改修は除外）
 // ※ 買い物支援・自費代行（kaimono_jihi）9項目支援メニュー＆旧ラベル自動変換対応
 // ※ 有料老人ホーム 月額費用「最低〜最高（万円）」2か所入力・費用帯絞り込み・並び替え対応
-// ※ sonota（配食・介護タクシー・買い物支援/自費）種別判定拡張・localStorage容量対策対応
 // =========================================================================
 (function () {
+  const INITIAL_RENDER_LIMIT = 30;
+  const RENDER_STEP = 30;
+  const SEARCH_DEBOUNCE_MS = 180;
+
   const DEFAULT_AREAS = [
     "片淵・長崎",
     "桜馬場",
@@ -747,6 +754,8 @@
   let cardSlideIndex = {};
   let lightboxState = { photos: [], index: 0, title: "" };
   let currentDetailId = null;
+  let renderLimit = INITIAL_RENDER_LIMIT;
+  let searchDebounceTimer = null;
 
   const filterState = {
     keyword: "",
@@ -1017,12 +1026,41 @@
     return `carenavi_facilities_v3_${bucket}`;
   }
 
+  function getCurrentRevStorageKey() {
+    return `carenavi_rev_v3_${getCurrentBucket()}`;
+  }
+
   function getCurrentMastersStorageKey() {
     const bucket = getCurrentBucket();
     if (typeof CFG.getMastersStorageKey === "function") {
       return CFG.getMastersStorageKey(bucket);
     }
     return `carenavi_masters_v3_${bucket}`;
+  }
+
+  function saveBucketToLocalStorageSafe(bucketKey, list) {
+    try {
+      localStorage.setItem(bucketKey, JSON.stringify(list));
+    } catch (storageErr) {
+      console.warn("localStorage容量上限のため軽量版キャッシュを保存します", storageErr);
+      try {
+        const slim = list.map(f => {
+          const cleanPhotos = Array.isArray(f.photos)
+            ? f.photos.filter(p => p && !String(p.url || p.dataUrl || "").startsWith("data:"))
+            : [];
+          const cleanCd = f.customData ? { ...f.customData } : {};
+          delete cleanCd.photos;
+          return {
+            ...f,
+            photos: cleanPhotos,
+            customData: cleanCd
+          };
+        });
+        localStorage.setItem(bucketKey, JSON.stringify(slim));
+      } catch (e2) {
+        console.warn("軽量版キャッシュ保存も上限超過のためスキップしました", e2);
+      }
+    }
   }
 
   function generateAutoId(seq = 0) {
@@ -1591,7 +1629,6 @@
   function getFilteredTargetFacilities() {
     const schema = window.PAGE_SCHEMA;
     ensureClinicFilterGroup(schema);
-    syncOpenScheduleTagsForList(allFacilities, schema);
     const baseList = getServiceFacilities();
     const kw = filterState.keyword.trim().toLowerCase();
 
@@ -1721,10 +1758,12 @@
       }
     } catch (e) {}
 
+    // 1. ローカルキャッシュがあれば通信完了を待たずに0秒で画面を描画
     initSidebarFilters(schema);
     applyFilters();
     checkHashAndOpenDetail();
 
+    // 2. 裏側でクラウドと差分同期
     if (CFG.GAS_API_URL) {
       await syncFromCloud(false);
     }
@@ -1734,12 +1773,23 @@
     if (!CFG.GAS_API_URL) return;
     const bucket = getCurrentBucket();
     const bucketKey = getCurrentBucketStorageKey();
+    const revKey = getCurrentRevStorageKey();
     const masterKey = getCurrentMastersStorageKey();
+    const savedRev = (!manual && allFacilities.length > 0) ? (localStorage.getItem(revKey) || "") : "";
 
     setSyncBadge("loading", "同期中...");
     try {
-      const res = await fetch(`${CFG.GAS_API_URL}?bucket=${encodeURIComponent(bucket)}&t=${Date.now()}`, { cache: "no-store" });
+      const queryUrl = `${CFG.GAS_API_URL}?bucket=${encodeURIComponent(bucket)}${savedRev ? `&rev=${encodeURIComponent(savedRev)}` : ""}`;
+      const res = await fetch(queryUrl, { cache: "no-store" });
       const data = await res.json();
+
+      // 変更なし（not_modified）の場合はデータ転送・再描画をスキップして即完了
+      if (data.status === "not_modified") {
+        setSyncBadge("ok", "クラウド同期済");
+        if (manual) showToast("すでに最新データです");
+        return;
+      }
+
       if (data.status === "ok" && Array.isArray(data.facilities)) {
         let fetched = data.facilities;
 
@@ -1748,7 +1798,7 @@
         const hasTarget = fetched.some(item => isMatchingCurrentService(item, targetCanonical));
 
         if (!hasTarget) {
-          const allRes = await fetch(`${CFG.GAS_API_URL}?bucket=all&t=${Date.now()}`, { cache: "no-store" });
+          const allRes = await fetch(`${CFG.GAS_API_URL}?bucket=all`, { cache: "no-store" });
           const allData = await allRes.json();
           if (allData.status === "ok" && Array.isArray(allData.facilities)) {
             const rescued = allData.facilities.filter(item => isMatchingCurrentService(item, targetCanonical));
@@ -1767,19 +1817,14 @@
             localStorage.setItem(masterKey, JSON.stringify(bucketMasters));
           } catch (e) {}
         }
-        try {
-          localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
-        } catch (storageErr) {
-          console.warn("localStorage容量上限のため軽量版キャッシュを保存します", storageErr);
+
+        saveBucketToLocalStorageSafe(bucketKey, allFacilities);
+        if (data.rev) {
           try {
-            const slim = allFacilities.map(f => ({
-              ...f,
-              photos: Array.isArray(f.photos) ? f.photos.filter(p => p && !String(p.url || p.dataUrl || "").startsWith("data:")) : [],
-              customData: f.customData ? { ...f.customData, photos: undefined } : {}
-            }));
-            localStorage.setItem(bucketKey, JSON.stringify(slim));
-          } catch (e2) {}
+            localStorage.setItem(revKey, String(data.rev));
+          } catch (e) {}
         }
+
         initSidebarFilters(schema);
         applyFilters();
         checkHashAndOpenDetail();
@@ -1797,19 +1842,10 @@
   async function saveToCloud() {
     const bucket = getCurrentBucket();
     const bucketKey = getCurrentBucketStorageKey();
-    try {
-      localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
-    } catch (storageErr) {
-      console.warn("localStorage容量上限のため軽量版キャッシュを保存します", storageErr);
-      try {
-        const slim = allFacilities.map(f => ({
-          ...f,
-          photos: Array.isArray(f.photos) ? f.photos.filter(p => p && !String(p.url || p.dataUrl || "").startsWith("data:")) : [],
-          customData: f.customData ? { ...f.customData, photos: undefined } : {}
-        }));
-        localStorage.setItem(bucketKey, JSON.stringify(slim));
-      } catch (e2) {}
-    }
+    const revKey = getCurrentRevStorageKey();
+
+    saveBucketToLocalStorageSafe(bucketKey, allFacilities);
+
     if (!CFG.GAS_API_URL) return;
     setSyncBadge("loading", "保存中...");
     try {
@@ -1823,6 +1859,11 @@
       });
       const result = await res.json();
       if (result.status === "ok") {
+        if (result.rev) {
+          try {
+            localStorage.setItem(revKey, String(result.rev));
+          } catch (e) {}
+        }
         setSyncBadge("ok", "クラウド保存済");
       } else {
         throw new Error(result.message || "保存失敗");
@@ -2056,6 +2097,7 @@
           </div>
 
           <div id="facilityContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+          <div id="paginationBar" class="mt-6 text-center"></div>
 
           <div id="emptyState" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center">
             <p class="font-bold text-slate-800 mb-1">該当する「${escapeHtml(sub.name)}」のデータがありません</p>
@@ -2948,6 +2990,7 @@
         btn.classList.toggle("border-teal-600", active);
         btn.classList.toggle("bg-white", !active);
         btn.classList.toggle("text-slate-700", !active);
+        renderLimit = INITIAL_RENDER_LIMIT;
         applyFilters();
       };
     });
@@ -3007,6 +3050,7 @@
         btn.classList.toggle("border-teal-600", active);
         btn.classList.toggle("bg-white", !active);
         btn.classList.toggle("text-slate-700", !active);
+        renderLimit = INITIAL_RENDER_LIMIT;
         applyFilters();
       };
     });
@@ -3016,17 +3060,27 @@
     searchEl.oninput = e => {
       filterState.keyword = e.target.value;
       clearSearchEl.classList.toggle("hidden", !filterState.keyword);
-      applyFilters();
+      renderLimit = INITIAL_RENDER_LIMIT;
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => applyFilters(), SEARCH_DEBOUNCE_MS);
     };
     clearSearchEl.onclick = () => {
       searchEl.value = "";
       filterState.keyword = "";
       clearSearchEl.classList.add("hidden");
+      renderLimit = INITIAL_RENDER_LIMIT;
       applyFilters();
     };
 
-    document.getElementById("favoriteOnlyToggle").onchange = e => { filterState.favoriteOnly = e.target.checked; applyFilters(); };
-    document.getElementById("sortSelect").onchange = applyFilters;
+    document.getElementById("favoriteOnlyToggle").onchange = e => {
+      filterState.favoriteOnly = e.target.checked;
+      renderLimit = INITIAL_RENDER_LIMIT;
+      applyFilters();
+    };
+    document.getElementById("sortSelect").onchange = () => {
+      renderLimit = INITIAL_RENDER_LIMIT;
+      applyFilters();
+    };
 
     document.getElementById("resetFilterBtn").onclick = () => {
       filterState.keyword = "";
@@ -3043,6 +3097,7 @@
       if (typeof window.__resetDriveFilterState === "function") {
         window.__resetDriveFilterState();
       }
+      renderLimit = INITIAL_RENDER_LIMIT;
       applyFilters();
     };
   }
@@ -3175,6 +3230,16 @@
     }
   }
 
+  window.__loadMoreFacilities = (step = RENDER_STEP) => {
+    renderLimit += step;
+    applyFilters();
+  };
+
+  window.__showAllFacilities = () => {
+    renderLimit = Number.MAX_SAFE_INTEGER;
+    applyFilters();
+  };
+
   function applyFilters() {
     const schema = window.PAGE_SCHEMA;
     ensureClinicFilterGroup(schema);
@@ -3208,15 +3273,21 @@
       return (b.updatedAt || "").localeCompare(a.updatedAt || "");
     });
 
-    document.getElementById("resultCount").textContent = filtered.length;
+    const visibleSlice = filtered.slice(0, renderLimit);
+    const remainingCount = filtered.length - visibleSlice.length;
+
+    document.getElementById("resultCount").textContent = visibleSlice.length;
     const drawerCountEl = document.getElementById("drawerResultCount");
     if (drawerCountEl) drawerCountEl.textContent = filtered.length;
     document.getElementById("totalCount").textContent = baseList.length;
 
     const container = document.getElementById("facilityContainer");
+    const paginationBar = document.getElementById("paginationBar");
     const empty = document.getElementById("emptyState");
+
     if (filtered.length === 0) {
       container.innerHTML = "";
+      if (paginationBar) paginationBar.innerHTML = "";
       empty.classList.remove("hidden");
       return;
     }
@@ -3236,7 +3307,7 @@
     const enableClinicSchedule = isClinicScheduleService(schema.serviceId);
     const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
 
-    container.innerHTML = filtered.map(item => {
+    container.innerHTML = visibleSlice.map(item => {
       const cd = item.customData || {};
       const normArea = normalizeItemArea(item);
       const driveInfo = window.__driveCache?.[item.id];
@@ -3474,7 +3545,7 @@
 
             ${photos.length > 0 ? `
               <div class="relative h-48 sm:h-56 bg-slate-900 overflow-hidden group">
-                <img src="${curPhoto.url || curPhoto.dataUrl}" onclick="window.__openFacLightbox('${item.id}', ${curIdx})"
+                <img src="${curPhoto.url || curPhoto.dataUrl}" loading="lazy" onclick="window.__openFacLightbox('${item.id}', ${curIdx})"
                   class="w-full h-full object-cover cursor-zoom-in transition" />
                 <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-bold">
                   <i class="fa-solid fa-camera mr-1"></i>${curIdx + 1} / ${photos.length}枚
@@ -3541,6 +3612,29 @@
         </article>
       `;
     }).join("");
+
+    if (paginationBar) {
+      if (remainingCount > 0) {
+        const nextStep = Math.min(RENDER_STEP, remainingCount);
+        paginationBar.innerHTML = `
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <button type="button" onclick="window.__loadMoreFacilities(${RENDER_STEP})"
+              class="px-5 py-2.5 rounded-xl bg-white hover:bg-teal-50 border border-teal-300 text-teal-800 text-xs sm:text-sm font-bold shadow-2xs flex items-center gap-1.5">
+              <i class="fa-solid fa-chevron-down"></i>
+              <span>次の ${nextStep} 件を表示（残り ${remainingCount} 件）</span>
+            </button>
+            <button type="button" onclick="window.__showAllFacilities()"
+              class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold">
+              すべて表示（全 ${filtered.length} 件）
+            </button>
+          </div>
+        `;
+      } else {
+        paginationBar.innerHTML = filtered.length > INITIAL_RENDER_LIMIT
+          ? `<div class="text-xs text-slate-400">全 ${filtered.length} 件を表示中</div>`
+          : "";
+      }
+    }
   }
 
   function openFormModal(editId = null) {
@@ -3915,7 +4009,7 @@
       let source = [];
       if (CFG.GAS_API_URL) {
         try {
-          const res = await fetch(`${CFG.GAS_API_URL}?bucket=all&t=${Date.now()}`, { cache: "no-store" });
+          const res = await fetch(`${CFG.GAS_API_URL}?bucket=all`, { cache: "no-store" });
           const data = await res.json();
           if (data.status === "ok" && Array.isArray(data.facilities)) {
             source = data.facilities;
