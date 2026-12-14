@@ -3,461 +3,339 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ケアナビ Pro 長崎市 | 介護・医療・福祉・地域資源データベース</title>
+  <title>ケアナビ Pro | 長崎市 介護・医療・生活支援ナビ</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script src="config.js"></script>
 </head>
-<body class="bg-slate-100 text-slate-800 antialiased">
-  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
-    <div class="max-w-[1500px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs shrink-0">
-          <i class="fa-solid fa-compass text-lg"></i>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col">
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-2xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+          <i class="fa-solid fa-compass text-base"></i>
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="font-bold text-slate-900 text-base sm:text-xl tracking-tight truncate">ケアナビ Pro 長崎市</h1>
-            <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold">長崎市 地域資源DB</span>
+            <h1 class="font-bold text-slate-900 text-base sm:text-lg truncate">ケアナビ Pro</h1>
+            <span class="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-bold border border-sky-200">長崎市</span>
           </div>
-          <p class="text-[11px] sm:text-xs text-slate-500 truncate">居宅介護支援・医療・施設・福祉用具・生活支援・住宅改修事例</p>
+          <p class="hidden md:block text-xs text-slate-500 truncate">居宅・施設・医療・福祉用具・生活支援・事例データベース</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
-        <button type="button" id="exportAllCsvBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 transition">
-          <i class="fa-solid fa-file-csv"></i>
-          <span>全事業所一括CSV出力</span>
+        <button type="button" id="refreshSummaryBtn"
+          class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-1.5">
+          <i id="summarySyncIcon" class="fa-solid fa-cloud text-slate-400"></i>
+          <span id="summarySyncText" class="hidden sm:inline">確認中...</span>
         </button>
-        <button type="button" id="refreshSummaryBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-1.5">
-          <i id="syncIcon" class="fa-solid fa-cloud text-slate-400"></i>
-          <span id="syncLabel">ローカル確認中</span>
+        <button type="button" id="openGlobalSearchBtn"
+          class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <span>横断検索</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-[1500px] mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6">
-    <!-- 全サービス横断検索バー -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <i class="fa-solid fa-magnifying-glass text-teal-600"></i>
-          <h2 class="font-bold text-sm sm:text-base text-slate-900">全サービス横断 事業所・事例検索</h2>
-        </div>
-        <div class="text-xs text-slate-500">
-          登録総数: <strong id="grandTotalCount" class="text-teal-700 font-mono text-sm">0</strong> 件
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-7">
+    <!-- 全体サマリーバー -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="text-xs font-bold text-slate-500">登録データ総数（6バケット合計）</div>
+        <div class="flex items-baseline gap-2 mt-0.5">
+          <span id="grandTotalCount" class="text-3xl font-bold text-sky-600 font-mono">0</span>
+          <span class="text-xs text-slate-600 font-medium">件</span>
         </div>
       </div>
-
-      <div class="flex flex-col sm:flex-row gap-2">
-        <input type="text" id="globalSearchInput"
-          placeholder="事業所名・法人名・電話番号・住所・担当エリア・メモで全サービスから一括検索..."
-          class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:border-teal-500 outline-none" />
-        <button type="button" id="globalSearchBtn"
-          class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold flex items-center justify-center gap-1.5 shrink-0">
-          <i class="fa-solid fa-search"></i><span>全サービス検索</span>
-        </button>
-        <button type="button" id="clearGlobalSearchBtn"
-          class="hidden px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold shrink-0">
-          クリア
-        </button>
-      </div>
-
-      <!-- 横断検索結果エリア -->
-      <div id="globalSearchResultsBox" class="hidden pt-2 border-t border-slate-200 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-teal-800">検索結果: <span id="globalSearchHitCount" class="font-mono text-sm">0</span> 件</span>
-          <span class="text-[11px] text-slate-400">クリックすると該当サービスの詳細画面が開きます</span>
-        </div>
-        <div id="globalSearchResultsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
-      </div>
+      <div id="bucketChips" class="flex flex-wrap gap-2 text-xs"></div>
     </section>
 
-    <!-- カテゴリ別サービス一覧 -->
-    <div id="categorySections" class="space-y-6"></div>
+    <div id="categorySectionsRoot" class="space-y-7"></div>
   </main>
+
+  <!-- 全事業所横断検索モーダル（必要時のみ全件取得） -->
+  <div id="globalSearchModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-2 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-magnifying-glass text-sky-600"></i>
+          <span>全サービス横断検索</span>
+        </h2>
+        <button type="button" id="closeGlobalSearchBtn" class="p-1.5 text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+        <div class="flex gap-2">
+          <input type="text" id="globalSearchInput" placeholder="事業所名・地区・住所・電話番号などで横断検索..."
+            class="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
+          <button type="button" id="runGlobalSearchBtn"
+            class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold shrink-0">
+            検索
+          </button>
+        </div>
+        <div id="globalSearchStatus" class="text-xs text-slate-500">キーワードを入力して検索ボタンを押してください。</div>
+        <div id="globalSearchResults" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
 
   <script>
     (function () {
+      "use strict";
+
       const CFG = window.CARENAVI_CONFIG || {};
-      let allCachedFacilities = null;
+      const SUMMARY_CACHE_KEY = "carenavi_home_summary_v1";
 
-      document.addEventListener("DOMContentLoaded", async () => {
-        renderCategoryCards({});
-        updateCountsFromLocalStorage();
-
-        document.getElementById("exportAllCsvBtn").onclick = exportAllFacilitiesCSV;
-        document.getElementById("refreshSummaryBtn").onclick = () => fetchSummaryFromCloud(true);
-        document.getElementById("globalSearchBtn").onclick = runGlobalSearch;
-        document.getElementById("globalSearchInput").addEventListener("keydown", e => {
-          if (e.key === "Enter") runGlobalSearch();
-        });
-        document.getElementById("clearGlobalSearchBtn").onclick = () => {
-          document.getElementById("globalSearchInput").value = "";
-          document.getElementById("globalSearchResultsBox").classList.add("hidden");
-          document.getElementById("clearGlobalSearchBtn").classList.add("hidden");
-        };
-
-        if (CFG.GAS_API_URL) {
-          await fetchSummaryFromCloud(false);
+      const SECTIONS = [
+        {
+          title: "居宅・在宅系サービス",
+          bucket: "kyotaku",
+          badgeClass: "bg-sky-100 text-sky-800",
+          items: [
+            { serviceId: "kyotaku_shien", href: "kyotaku_shien.html", label: "居宅介護支援・地域包括", icon: "fa-clipboard-user" },
+            { serviceId: "houmon_kaigo", href: "houmon_kaigo.html", label: "訪問介護", icon: "fa-hands-holding-child" },
+            { serviceId: "houmon_kango", href: "houmon_kango.html", label: "訪問看護ステーション", icon: "fa-user-nurse" },
+            { serviceId: "houmon_rehab", href: "houmon_rehab.html", label: "訪問リハビリテーション", icon: "fa-person-walking" },
+            { serviceId: "houmon_nyuyoku", href: "houmon_nyuyoku.html", label: "訪問入浴介護", icon: "fa-bath" },
+            { serviceId: "tsusho_kaigo", href: "tsusho_kaigo.html", label: "通所介護（デイサービス）", icon: "fa-users" },
+            { serviceId: "tsusho_rehab", href: "tsusho_rehab.html", label: "通所リハビリ（デイケア）", icon: "fa-dumbbell" },
+            { serviceId: "shokibo_kantaki", href: "shokibo_kantaki.html", label: "小規模多機能・看多機", icon: "fa-house-medical" }
+          ]
+        },
+        {
+          title: "施設・居住・ショートステイ系",
+          bucket: "shisetsu",
+          badgeClass: "bg-indigo-100 text-indigo-800",
+          items: [
+            { serviceId: "yuuryou_home", href: "yuuryou_home.html", label: "有料老人ホーム・サ高住", icon: "fa-building" },
+            { serviceId: "tokuyou", href: "tokuyou.html", label: "特別養護老人ホーム（特養）", icon: "fa-bed" },
+            { serviceId: "rouken", href: "rouken.html", label: "介護老人保健施設（老健）", icon: "fa-hospital-user" },
+            { serviceId: "kaigo_iryoin", href: "kaigo_iryoin.html", label: "介護医療院", icon: "fa-heart-pulse" },
+            { serviceId: "group_home", href: "group_home.html", label: "グループホーム", icon: "fa-house-chimney-user" },
+            { serviceId: "tanki_seikatsu", href: "tanki_seikatsu.html", label: "短期入所（生活・療養）", icon: "fa-moon" },
+            { serviceId: "care_keihi", href: "care_keihi.html", label: "ケアハウス・軽費・養護", icon: "fa-shield-heart" }
+          ]
+        },
+        {
+          title: "医療・歯科・薬局",
+          bucket: "iryo_byoin",
+          badgeClass: "bg-rose-100 text-rose-800",
+          items: [
+            { serviceId: "byouin_shinryojo", href: "byouin_shinryojo.html", label: "病院・診療所（訪問診療・往診）", icon: "fa-hospital" },
+            { serviceId: "shika", href: "shika.html", label: "歯科（訪問歯科・口腔ケア）", icon: "fa-tooth" },
+            { serviceId: "yakkyoku", href: "yakkyoku.html", label: "薬局（在宅訪問・居宅療養管理）", icon: "fa-pills" }
+          ]
+        },
+        {
+          title: "福祉用具・事例集・生活支援",
+          bucket: "sonota",
+          badgeClass: "bg-emerald-100 text-emerald-800",
+          items: [
+            { serviceId: "fukushi_yougu", href: "fukushi_yougu.html", label: "福祉用具貸与・販売", icon: "fa-wheelchair" },
+            { serviceId: "jutaku_kaishu_jirei", href: "jirei.html", label: "福祉用具・住宅改修 事例集", icon: "fa-camera-retro" },
+            { serviceId: "isou_taxi", href: "isou_taxi.html", label: "移送支援・介護福祉タクシー", icon: "fa-taxi" },
+            { serviceId: "haishoku", href: "haishoku.html", label: "配食サービス", icon: "fa-utensils" },
+            { serviceId: "kaimono_jihi", href: "kaimono_jihi.html", label: "買い物支援・自費代行", icon: "fa-basket-shopping" }
+          ]
         }
-      });
+      ];
 
-      function setSyncState(state, text) {
-        const icon = document.getElementById("syncIcon");
-        const label = document.getElementById("syncLabel");
+      const BUCKET_LABELS = {
+        kyotaku: "居宅",
+        shisetsu: "施設",
+        iryo_byoin: "医療",
+        fukushi_yougu: "福祉用具",
+        jirei: "事例",
+        sonota: "その他"
+      };
+
+      let cachedAllFacilities = null;
+
+      function escapeHtml(v) {
+        return v == null
+          ? ""
+          : String(v)
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;");
+      }
+
+      function renderSections() {
+        const root = document.getElementById("categorySectionsRoot");
+        if (!root) return;
+
+        root.innerHTML = SECTIONS.map((sec) => `
+          <section class="space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${sec.badgeClass}">${escapeHtml(sec.title)}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              ${sec.items.map((it) => `
+                <a href="${escapeHtml(it.href)}"
+                  class="bg-white hover:bg-sky-50/50 border border-slate-200 hover:border-sky-300 rounded-2xl p-4 shadow-2xs transition flex items-center justify-between gap-3 group">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-sky-100 text-slate-700 group-hover:text-sky-700 flex items-center justify-center shrink-0 transition">
+                      <i class="fa-solid ${escapeHtml(it.icon)}"></i>
+                    </div>
+                    <span class="font-bold text-sm text-slate-800 truncate">${escapeHtml(it.label)}</span>
+                  </div>
+                  <span data-service-count="${escapeHtml(it.serviceId)}"
+                    class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-xs font-bold shrink-0">
+                    0件
+                  </span>
+                </a>
+              `).join("")}
+            </div>
+          </section>
+        `).join("");
+      }
+
+      function applySummaryCounts(summary) {
+        if (!summary || typeof summary !== "object") return;
+        const counts = summary.counts || {};
+        const serviceCounts = summary.serviceCounts || {};
+
+        let grandTotal = 0;
+        const chipsHtml = Object.keys(BUCKET_LABELS).map((b) => {
+          const c = Number(counts[b] || 0);
+          grandTotal += c;
+          return `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">${escapeHtml(BUCKET_LABELS[b])}: <strong class="font-mono">${c}</strong></span>`;
+        }).join("");
+
+        const grandEl = document.getElementById("grandTotalCount");
+        const chipsEl = document.getElementById("bucketChips");
+        if (grandEl) grandEl.textContent = String(grandTotal);
+        if (chipsEl) chipsEl.innerHTML = chipsHtml;
+
+        document.querySelectorAll("[data-service-count]").forEach((el) => {
+          const sid = el.getAttribute("data-service-count");
+          const c = Number(serviceCounts[sid] || 0);
+          el.textContent = `${c}件`;
+        });
+      }
+
+      function setSyncStatus(state, text) {
+        const icon = document.getElementById("summarySyncIcon");
+        const label = document.getElementById("summarySyncText");
         if (label) label.textContent = text;
         if (!icon) return;
-        if (state === "loading") icon.className = "fa-solid fa-arrows-rotate fa-spin text-teal-600";
+        if (state === "loading") icon.className = "fa-solid fa-arrows-rotate fa-spin text-sky-600";
         else if (state === "ok") icon.className = "fa-solid fa-cloud-check text-emerald-600";
         else icon.className = "fa-solid fa-cloud-exclamation text-rose-500";
       }
 
-      function renderCategoryCards(bucketCounts) {
-        const container = document.getElementById("categorySections");
-        const majors = CFG.MAJOR_CATEGORIES || [];
-
-        container.innerHTML = majors.map(major => {
-          const bCount = typeof bucketCounts[major.id] === "number" ? bucketCounts[major.id] : null;
-          return `
-            <section class="bg-white rounded-2xl border ${major.colorBorder || 'border-slate-200'} shadow-2xs overflow-hidden">
-              <div class="px-4 sm:px-6 py-3.5 ${major.colorBg || 'bg-slate-50'} border-b ${major.colorBorder || 'border-slate-200'} flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-8 h-8 rounded-lg ${major.badgeBg || 'bg-teal-600'} text-white flex items-center justify-center text-sm shrink-0">
-                    <i class="fa-solid ${major.icon}"></i>
-                  </div>
-                  <div>
-                    <h2 class="font-bold text-sm sm:text-base ${major.colorText || 'text-slate-900'}">${escapeHtml(major.title)}</h2>
-                    <p class="text-[11px] text-slate-600">${escapeHtml(major.subtitle)}</p>
-                  </div>
-                </div>
-                ${bCount !== null ? `
-                  <span class="px-2.5 py-0.5 rounded-full bg-white border ${major.colorBorder || 'border-slate-200'} text-xs font-bold ${major.colorText || 'text-slate-700'}">
-                    カテゴリ合計 <span class="font-mono">${bCount}</span> 件
-                  </span>
-                ` : ""}
-              </div>
-
-              <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                ${(major.services || []).map(srv => `
-                  <a href="${escapeHtml(srv.page)}"
-                    class="group rounded-xl border border-slate-200 hover:border-teal-400 hover:shadow-sm bg-white p-3.5 transition flex flex-col justify-between gap-2.5">
-                    <div class="flex items-start justify-between gap-2">
-                      <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-9 h-9 rounded-lg ${srv.bar || 'bg-teal-600'} text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                          <i class="fa-solid ${srv.icon} text-sm"></i>
-                        </div>
-                        <div class="min-w-0">
-                          <h3 class="font-bold text-sm text-slate-900 group-hover:text-teal-700 leading-snug">${escapeHtml(srv.name)}</h3>
-                        </div>
-                      </div>
-                      <span data-service-count="${escapeHtml(srv.id)}" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-mono font-bold shrink-0">-</span>
-                    </div>
-                    <p class="text-xs text-slate-500 line-clamp-2">${escapeHtml(srv.desc)}</p>
-                  </a>
-                `).join("")}
-              </div>
-            </section>
-          `;
-        }).join("");
-      }
-
-      function applyListCountsToBadges(allItems) {
-        const serviceCounts = {};
-        (allItems || []).forEach(item => {
-          if (!item) return;
-          const sid = typeof CFG.normalizeServiceId === "function"
-            ? CFG.normalizeServiceId(item.serviceType)
-            : String(item.serviceType || "");
-          if (sid) {
-            serviceCounts[sid] = (serviceCounts[sid] || 0) + 1;
-          }
-        });
-
-        document.querySelectorAll("[data-service-count]").forEach(el => {
-          const sid = el.getAttribute("data-service-count");
-          el.textContent = `${serviceCounts[sid] || 0}件`;
-        });
-      }
-
-      function getLocalStorageFacilities() {
-        const buckets = CFG.BUCKETS || ["kyotaku", "shisetsu", "iryo_byoin", "sonota", "fukushi_yougu", "jirei"];
-        const bucketCounts = {};
-        const combined = [];
-        let total = 0;
-
-        buckets.forEach(b => {
-          const key = typeof CFG.getBucketStorageKey === "function"
-            ? CFG.getBucketStorageKey(b)
-            : `carenavi_facilities_v3_${b}`;
-          try {
-            const raw = localStorage.getItem(key);
-            if (raw) {
-              const list = JSON.parse(raw);
-              if (Array.isArray(list)) {
-                bucketCounts[b] = list.length;
-                total += list.length;
-                combined.push(...list);
-              }
-            }
-          } catch (e) {}
-        });
-        return { bucketCounts, combined, total };
-      }
-
-      function updateCountsFromLocalStorage() {
-        const { bucketCounts, combined, total } = getLocalStorageFacilities();
-        if (combined.length > 0) {
-          allCachedFacilities = combined;
-          renderCategoryCards(bucketCounts);
-          applyListCountsToBadges(combined);
-          document.getElementById("grandTotalCount").textContent = total;
-        }
-      }
-
-      async function fetchSummaryFromCloud(manual = false) {
-        if (!CFG.GAS_API_URL) return;
-        setSyncState("loading", "同期中...");
+      async function fetchLightSummary(manual = false) {
         try {
-          const res = await fetch(`${CFG.GAS_API_URL}?action=summary&bucket=all&t=${Date.now()}`, { cache: "no-store" });
+          const cachedRaw = localStorage.getItem(SUMMARY_CACHE_KEY);
+          if (cachedRaw) {
+            applySummaryCounts(JSON.parse(cachedRaw));
+          }
+        } catch (_) {}
+
+        if (!CFG.GAS_API_URL) {
+          setSyncStatus("error", "未設定");
+          return;
+        }
+
+        setSyncStatus("loading", "同期中...");
+        try {
+          const url = `${CFG.GAS_API_URL}?action=summary&t=${Date.now()}`;
+          const res = await fetch(url, { cache: "no-store" });
           const data = await res.json();
-          if (data.status === "ok") {
-            const counts = data.counts || {};
-            const facilities = Array.isArray(data.facilities) ? data.facilities : [];
-            allCachedFacilities = facilities;
-
-            renderCategoryCards(counts);
-            applyListCountsToBadges(facilities);
-
-            const sum = Object.values(counts).reduce((acc, n) => acc + (Number(n) || 0), 0);
-            document.getElementById("grandTotalCount").textContent = sum || facilities.length;
-            setSyncState("ok", "クラウド同期済");
+          if (data && data.status === "ok") {
+            applySummaryCounts(data);
+            try {
+              localStorage.setItem(SUMMARY_CACHE_KEY, JSON.stringify({
+                counts: data.counts || {},
+                serviceCounts: data.serviceCounts || {}
+              }));
+            } catch (_) {}
+            setSyncStatus("ok", "同期済");
           } else {
-            throw new Error(data.message || "取得エラー");
+            throw new Error(data && data.message ? data.message : "サマリー取得失敗");
           }
-        } catch (e) {
-          console.error(e);
-          setSyncState("error", "オフライン");
+        } catch (err) {
+          console.warn(err);
+          setSyncStatus("error", manual ? "取得失敗" : "オフライン");
         }
       }
 
-      // 全事業所一括CSVダウンロード機能
-      async function exportAllFacilitiesCSV() {
-        const btn = document.getElementById("exportAllCsvBtn");
-        const origHtml = btn ? btn.innerHTML : "";
-        if (btn) {
-          btn.disabled = true;
-          btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>CSV作成中...</span>`;
-        }
-
-        try {
-          if (!Array.isArray(allCachedFacilities) || allCachedFacilities.length === 0) {
-            if (CFG.GAS_API_URL) {
-              await fetchSummaryFromCloud(false);
-            }
-          }
-          let source = Array.isArray(allCachedFacilities) && allCachedFacilities.length > 0
-            ? allCachedFacilities
-            : getLocalStorageFacilities().combined;
-
-          if (!source || source.length === 0) {
-            alert("ダウンロードできる事業所データが見つかりませんでした。");
-            return;
-          }
-
-          // ID重複排除
-          const seen = new Set();
-          const uniqueItems = [];
-          source.forEach(item => {
-            if (!item || typeof item !== "object") return;
-            const id = String(item.id || `tmp_${Math.random().toString(36).slice(2)}`);
-            if (!seen.has(id)) {
-              seen.add(id);
-              uniqueItems.push(item);
-            }
-          });
-
-          const baseHeaders = [
-            "ID", "サービス種別ID", "サービス種別名", "事業所名", "運営法人名", "事業所番号",
-            "電話番号1", "電話番号2", "FAX番号", "窓口担当者", "所在地", "主担当エリア",
-            "対応エリア", "ホームページ"
-          ];
-          const tailHeaders = ["お気に入り", "メモ", "更新日"];
-          const customHeadersSet = new Set();
-
-          // サービス種別ごとのラベル定義があれば優先順に登録
-          if (CFG.SERVICE_FIELDS && typeof CFG.SERVICE_FIELDS === "object") {
-            Object.values(CFG.SERVICE_FIELDS).forEach(fields => {
-              if (!Array.isArray(fields)) return;
-              fields.forEach(f => {
-                if (f && f.label && !baseHeaders.includes(f.label) && !tailHeaders.includes(f.label)) {
-                  customHeadersSet.add(f.label);
-                }
-              });
-            });
-          }
-
-          const rows = uniqueItems.map(item => {
-            const sid = typeof CFG.normalizeServiceId === "function"
-              ? CFG.normalizeServiceId(item.serviceType)
-              : String(item.serviceType || "");
-            const resolved = typeof CFG.resolveService === "function"
-              ? CFG.resolveService(sid)
-              : { sub: { name: sid } };
-            const sName = (resolved && resolved.sub && resolved.sub.name) ? resolved.sub.name : sid;
-
-            const autoArea = (!item.area && typeof CFG.detectHoukatsuFromAddress === "function")
-              ? CFG.detectHoukatsuFromAddress(item.address || "")
-              : (item.area || "");
-
-            const rowObj = {
-              "ID": item.id || "",
-              "サービス種別ID": sid,
-              "サービス種別名": sName,
-              "事業所名": item.name || "",
-              "運営法人名": item.corp || "",
-              "事業所番号": item.officeNumber || item.jigyosyoNo || "",
-              "電話番号1": item.phone || "",
-              "電話番号2": item.phone2 || "",
-              "FAX番号": item.fax || "",
-              "窓口担当者": item.contact || "",
-              "所在地": item.address || "",
-              "主担当エリア": autoArea,
-              "対応エリア": Array.isArray(item.areas) ? item.areas.join("；") : (item.areaText || item.areas || ""),
-              "ホームページ": item.homepage || item.url || "",
-              "お気に入り": item.favorite ? "1" : "",
-              "メモ": item.memo || "",
-              "更新日": item.updatedAt || ""
-            };
-
-            const cd = item.customData || {};
-            const fieldDefs = (CFG.SERVICE_FIELDS && CFG.SERVICE_FIELDS[sid]) || [];
-            const keyToLabel = {};
-            fieldDefs.forEach(f => {
-              if (f && f.key && f.label) keyToLabel[f.key] = f.label;
-            });
-
-            Object.entries(cd).forEach(([k, v]) => {
-              const label = keyToLabel[k] || k;
-              if (!baseHeaders.includes(label) && !tailHeaders.includes(label)) {
-                customHeadersSet.add(label);
-                rowObj[label] = Array.isArray(v) ? v.join("；") : (v == null ? "" : String(v));
-              }
-            });
-
-            return rowObj;
-          });
-
-          const headers = [...baseHeaders, ...Array.from(customHeadersSet), ...tailHeaders];
-          const escapeCSV = (val) => {
-            if (val === null || val === undefined) return "";
-            const str = String(val).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-            return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-          };
-
-          const csvBody = [
-            headers.map(escapeCSV).join(","),
-            ...rows.map(r => headers.map(h => escapeCSV(r[h])).join(","))
-          ].join("\r\n");
-
-          const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
-          const blob = new Blob([bom, csvBody], { type: "text/csv;charset=utf-8;" });
-          const now = new Date();
-          const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          a.download = `ケアナビPro_全事業所一括_${ymd}.csv`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          URL.revokeObjectURL(a.href);
-        } catch (err) {
-          console.error("全事業所一括CSV出力エラー:", err);
-          alert("全事業所一括CSVのダウンロード中にエラーが発生しました。");
-        } finally {
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = origHtml;
-          }
-        }
+      async function ensureAllFacilitiesLoaded() {
+        if (Array.isArray(cachedAllFacilities)) return cachedAllFacilities;
+        if (!CFG.GAS_API_URL) return [];
+        const statusEl = document.getElementById("globalSearchStatus");
+        if (statusEl) statusEl.textContent = "全バケットのデータを読み込み中...";
+        const url = `${CFG.GAS_API_URL}?bucket=all&t=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json();
+        cachedAllFacilities = Array.isArray(data.facilities) ? data.facilities : [];
+        return cachedAllFacilities;
       }
 
       async function runGlobalSearch() {
-        const kw = document.getElementById("globalSearchInput").value.trim().toLowerCase();
-        const box = document.getElementById("globalSearchResultsBox");
-        const clearBtn = document.getElementById("clearGlobalSearchBtn");
+        const kw = String(document.getElementById("globalSearchInput")?.value || "").trim().toLowerCase();
+        const statusEl = document.getElementById("globalSearchStatus");
+        const resultsEl = document.getElementById("globalSearchResults");
+        if (!resultsEl) return;
 
-        if (!kw) {
-          box.classList.add("hidden");
-          clearBtn.classList.add("hidden");
-          return;
-        }
-        clearBtn.classList.remove("hidden");
+        try {
+          const all = await ensureAllFacilitiesLoaded();
+          const tokens = kw.split(/\s+/).filter(Boolean);
+          const hits = all.filter((item) => {
+            if (!tokens.length) return true;
+            const hay = `${item.name || ""} ${item.corp || ""} ${item.area || ""} ${item.address || ""} ${item.tel || ""} ${item.serviceType || ""}`.toLowerCase();
+            return tokens.every((t) => hay.indexOf(t) !== -1);
+          }).slice(0, 100);
 
-        if (!Array.isArray(allCachedFacilities) && CFG.GAS_API_URL) {
-          await fetchSummaryFromCloud(false);
-        }
-
-        const source = Array.isArray(allCachedFacilities) ? allCachedFacilities : [];
-        const tokens = kw.split(/\s+/);
-
-        const hits = source.filter(item => {
-          if (!item) return false;
-          const blob = [
-            item.name,
-            item.corp,
-            item.phone,
-            item.phone2,
-            item.address,
-            item.area,
-            item.areaText,
-            item.contact,
-            item.memo,
-            item.background,
-            item.points,
-            JSON.stringify(item.customData || {})
-          ].join(" ").toLowerCase();
-          return tokens.every(t => blob.includes(t));
-        });
-
-        document.getElementById("globalSearchHitCount").textContent = hits.length;
-        const listEl = document.getElementById("globalSearchResultsList");
-
-        if (hits.length === 0) {
-          listEl.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-4 text-center">一致する事業所・事例は見つかりませんでした</div>`;
-        } else {
-          listEl.innerHTML = hits.slice(0, 60).map(item => {
-            const resolved = typeof CFG.resolveService === "function"
-              ? CFG.resolveService(item.serviceType)
-              : { sub: { name: "サービス", page: "index.html", badge: "bg-slate-100 text-slate-700 border-slate-200" } };
-            const sub = resolved.sub;
-            const href = sub.page === "jirei.html"
-              ? "jirei.html"
-              : `${sub.page}#detail=${encodeURIComponent(item.id)}`;
-
-            return `
-              <a href="${href}" class="block rounded-xl border border-slate-200 hover:border-teal-500 bg-slate-50/70 hover:bg-white p-3 transition space-y-1">
-                <div class="flex items-center justify-between gap-1.5">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${sub.badge} truncate">${escapeHtml(sub.name)}</span>
-                  ${item.area ? `<span class="text-[10px] font-bold text-slate-500 shrink-0">${escapeHtml(item.area)}</span>` : ""}
+          if (statusEl) {
+            statusEl.textContent = `検索結果：${hits.length}件表示（全${all.length}件中）`;
+          }
+          resultsEl.innerHTML = hits.length
+            ? hits.map((it) => `
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-bold text-sky-700">${escapeHtml(it.serviceType || "")}</div>
+                    <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(it.name || "名称未設定")}</div>
+                    <div class="text-xs text-slate-600 truncate">${escapeHtml(it.address || it.area || "")} ${it.tel ? ` / ${escapeHtml(it.tel)}` : ""}</div>
+                  </div>
                 </div>
-                <div class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(item.name || "名称未設定")}</div>
-                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(item.address || item.corp || "")}</div>
-                ${item.phone ? `<div class="text-[11px] font-mono text-teal-700 font-bold"><i class="fa-solid fa-phone mr-1"></i>${escapeHtml(item.phone)}</div>` : ""}
-              </a>
-            `;
-          }).join("");
+              `).join("")
+            : `<div class="text-xs text-slate-500 py-4 text-center">該当するデータが見つかりませんでした。</div>`;
+        } catch (err) {
+          if (statusEl) statusEl.textContent = "横断検索の取得中にエラーが発生しました。";
         }
-
-        box.classList.remove("hidden");
       }
 
-      function escapeHtml(s) {
-        return s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-      }
+      document.addEventListener("DOMContentLoaded", () => {
+        renderSections();
+        fetchLightSummary(false);
+
+        document.getElementById("refreshSummaryBtn")?.addEventListener("click", () => {
+          cachedAllFacilities = null;
+          fetchLightSummary(true);
+        });
+        document.getElementById("openGlobalSearchBtn")?.addEventListener("click", () => {
+          document.getElementById("globalSearchModal")?.classList.remove("hidden");
+          document.getElementById("globalSearchInput")?.focus();
+        });
+        document.getElementById("closeGlobalSearchBtn")?.addEventListener("click", () => {
+          document.getElementById("globalSearchModal")?.classList.add("hidden");
+        });
+        document.getElementById("runGlobalSearchBtn")?.addEventListener("click", runGlobalSearch);
+        document.getElementById("globalSearchInput")?.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            runGlobalSearch();
+          }
+        });
+      });
     })();
   </script>
 </body>
-</htm
+</html>
