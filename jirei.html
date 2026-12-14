@@ -9,7 +9,7 @@
   <script src="config.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased">
-  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-2xs">
     <div class="max-w-[1600px] mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
         <a href="index.html" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 shrink-0">
@@ -33,7 +33,7 @@
           <i id="syncStatusIcon" class="fa-solid fa-cloud text-slate-400"></i>
           <span id="syncStatusText" class="hidden sm:inline">確認中...</span>
         </button>
-        <button type="button" id="openNewCaseBtn" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs">
+        <button type="button" id="openNewCaseBtn" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-2xs">
           <i class="fa-solid fa-plus"></i><span>新規登録</span>
         </button>
       </div>
@@ -140,7 +140,6 @@
           <div id="formWorkTypesBox" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
         </div>
 
-        <!-- 導入経緯 -->
         <div>
           <label class="block text-xs font-bold text-slate-800 mb-1">
             <i class="fa-solid fa-clipboard-list text-emerald-600 mr-1"></i>導入経緯
@@ -148,7 +147,6 @@
           <textarea id="caseBackground" rows="3" placeholder="例：玄関框の段差（25cm）でのつまずきリスクが高まり、退院後の在宅生活継続に向けて導入を検討。" class="w-full px-3 py-2 border border-slate-300 bg-slate-50/60 rounded-lg text-sm"></textarea>
         </div>
 
-        <!-- ポイント -->
         <div>
           <label class="block text-xs font-bold text-amber-800 mb-1">
             <i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i>ポイント
@@ -156,7 +154,7 @@
           <textarea id="casePoints" rows="3" placeholder="例：既存タイルを傷つけないようベースプレート式を採用。動線上で握りやすい位置に縦手すりを配置。" class="w-full px-3 py-2 border border-amber-300 bg-amber-50/40 rounded-lg text-sm"></textarea>
         </div>
 
-        <!-- 写真（複数枚スライド用）アップロード -->
+        <!-- 写真アップロード -->
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-images text-emerald-600 mr-1"></i>写真（Google Driveに自動保存・複数枚スライド表示）</span>
@@ -168,7 +166,7 @@
           <div id="photosPreview" class="grid grid-cols-3 sm:grid-cols-5 gap-2"></div>
         </div>
 
-        <!-- 添付ファイル（PDF・カタログ・図面等）アップロード -->
+        <!-- 添付ファイルアップロード -->
         <div class="bg-blue-50/50 border border-blue-200 rounded-xl p-3 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-blue-900"><i class="fa-solid fa-paperclip text-blue-600 mr-1"></i>添付ファイル（Google Driveに自動保存・最大25MB）</span>
@@ -215,6 +213,8 @@
 
   <script>
     (function () {
+      "use strict";
+
       const CFG = window.CARENAVI_CONFIG || {};
       const BUCKET = "jirei";
       const BUCKET_STORAGE_KEY = typeof CFG.getBucketStorageKey === "function"
@@ -233,6 +233,47 @@
       let draftPhotos = [];
       let draftAttachments = [];
       let lightbox = { items: [], index: 0, title: "" };
+
+      function extractDriveFileId(rawUrl) {
+        const s = String(rawUrl || "").trim();
+        if (!s) return "";
+        const idParam = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (idParam && idParam[1]) return idParam[1];
+        const filePath = s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (filePath && filePath[1]) return filePath[1];
+        const dPath = s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (dPath && dPath[1]) return dPath[1];
+        return "";
+      }
+
+      function resolveDisplayImageUrl(rawUrl, size = "w1200") {
+        const s = String(rawUrl || "").trim();
+        if (!s) return "";
+        if (s.startsWith("data:") || s.startsWith("blob:")) return s;
+        const fileId = extractDriveFileId(s);
+        if (fileId) {
+          return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=${encodeURIComponent(size)}`;
+        }
+        return s;
+      }
+
+      window.__handleImgError = function (imgEl, originalUrl) {
+        if (!imgEl) return;
+        const step = Number(imgEl.dataset.fbStep || "0");
+        const fileId = extractDriveFileId(originalUrl || imgEl.dataset.origUrl || "");
+        if (fileId && step === 0) {
+          imgEl.dataset.fbStep = "1";
+          imgEl.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}`;
+          return;
+        }
+        if (fileId && step === 1) {
+          imgEl.dataset.fbStep = "2";
+          imgEl.src = `https://drive.google.com/uc?export=view&id=${encodeURIComponent(fileId)}`;
+          return;
+        }
+        imgEl.dataset.fbStep = "9";
+        imgEl.alt = "画像を読み込めませんでした（Driveの共有設定またはURLをご確認ください）";
+      };
 
       document.addEventListener("DOMContentLoaded", async () => {
         initFilterUI();
@@ -255,6 +296,48 @@
         }
       }
 
+      function sanitizeForLocalStorage(list) {
+        const cleanMedia = (arr) =>
+          (Array.isArray(arr) ? arr : [])
+            .map((m) => {
+              if (!m) return null;
+              if (typeof m === "string") {
+                return m.startsWith("data:") ? null : m;
+              }
+              const u = String(m.url || m.src || "");
+              const d = String(m.dataUrl || "");
+              const valid = u && !u.startsWith("data:") ? u : (d && !d.startsWith("data:") ? d : "");
+              if (!valid) return null;
+              return {
+                name: m.name || "",
+                label: m.label || "",
+                type: m.type || "",
+                size: m.size || 0,
+                url: valid,
+                dataUrl: valid
+              };
+            })
+            .filter(Boolean);
+
+        return (Array.isArray(list) ? list : []).map((item) => {
+          const cd = item.customData && typeof item.customData === "object"
+            ? { ...item.customData }
+            : {};
+          if (Array.isArray(cd.photos)) cd.photos = cleanMedia(cd.photos);
+          if (Array.isArray(cd.beforePhotos)) cd.beforePhotos = cleanMedia(cd.beforePhotos);
+          if (Array.isArray(cd.afterPhotos)) cd.afterPhotos = cleanMedia(cd.afterPhotos);
+          if (Array.isArray(cd.attachments)) cd.attachments = cleanMedia(cd.attachments);
+          if (Array.isArray(cd.files)) cd.files = cleanMedia(cd.files);
+
+          return {
+            ...item,
+            photos: cleanMedia(item.photos),
+            attachments: cleanMedia(item.attachments),
+            customData: cd
+          };
+        });
+      }
+
       async function uploadDataUrlToDrive(dataUrl, fileName, mimeType) {
         const src = String(dataUrl || "");
         if (!src.startsWith("data:")) return src;
@@ -271,7 +354,13 @@
             dataUrl: src
           })
         });
-        const result = await res.json();
+        const text = await res.text();
+        let result;
+        try {
+          result = JSON.parse(text);
+        } catch (_) {
+          throw new Error("サーバー応答のJSON解析に失敗しました");
+        }
         if (result.status === "ok" && result.url) {
           return result.url;
         }
@@ -282,10 +371,14 @@
         if (!Array.isArray(arr)) return [];
         return arr
           .map((p, idx) => {
-            if (typeof p === "string") return { name: `写真${idx + 1}`, url: p, dataUrl: p, label: "" };
+            if (typeof p === "string") {
+              const u = p.trim();
+              return u ? { name: `写真${idx + 1}`, url: u, dataUrl: u, label: "" } : null;
+            }
             const src = p && (p.url || p.dataUrl || p.src);
             if (src) {
-              return { name: p.name || `写真${idx + 1}`, url: src, dataUrl: src, label: p.label || "" };
+              const u = String(src).trim();
+              return { name: p.name || `写真${idx + 1}`, url: u, dataUrl: u, label: p.label || "" };
             }
             return null;
           })
@@ -313,11 +406,11 @@
       function extractAllPhotos(item) {
         const cd = item.customData || {};
         const direct = normalizePhotoList(item.photos || cd.photos || []);
-        const befores = normalizePhotoList(cd.beforePhotos || item.beforePhotos || []).map(p => ({ ...p, label: p.label || "Before" }));
-        const afters = normalizePhotoList(cd.afterPhotos || item.afterPhotos || []).map(p => ({ ...p, label: p.label || "After" }));
+        const befores = normalizePhotoList(cd.beforePhotos || item.beforePhotos || []).map((p) => ({ ...p, label: p.label || "Before" }));
+        const afters = normalizePhotoList(cd.afterPhotos || item.afterPhotos || []).map((p) => ({ ...p, label: p.label || "After" }));
         const merged = [...direct];
-        [...befores, ...afters].forEach(p => {
-          if (!merged.some(m => m.dataUrl === p.dataUrl)) merged.push(p);
+        [...befores, ...afters].forEach((p) => {
+          if (!merged.some((m) => (m.url || m.dataUrl) === (p.url || p.dataUrl))) merged.push(p);
         });
         return merged;
       }
@@ -357,7 +450,6 @@
         ) {
           return true;
         }
-        // serviceTypeが空でも事例固有フィールド（places/workTypes/background/points）を持つレコードを救出
         if (!st && (Array.isArray(cd.places) || Array.isArray(cd.workTypes) || f.background || cd.background || f.points || cd.points)) {
           return true;
         }
@@ -394,7 +486,7 @@
           list.forEach((item, idx) => {
             if (!isJireiRecord(item)) return;
             const norm = normalizeCaseRecord(item, idx);
-            if (!merged.some(m => m.id === norm.id)) {
+            if (!merged.some((m) => m.id === norm.id)) {
               merged.push(norm);
             }
           });
@@ -404,11 +496,11 @@
         addIfJirei(f2);
         addIfJirei(f1);
 
-        [c1, j1].forEach(list => {
+        [c1, j1].forEach((list) => {
           if (!Array.isArray(list)) return;
           list.forEach((c, idx) => {
             const norm = normalizeCaseRecord(c, idx);
-            if (!merged.some(m => m.id === norm.id)) {
+            if (!merged.some((m) => m.id === norm.id)) {
               merged.unshift(norm);
             }
           });
@@ -424,7 +516,6 @@
       async function syncFromCloud(manual = false) {
         setSyncBadge("loading", "同期中...");
         try {
-          // 1. jireiバケットから取得
           const res = await fetch(`${CFG.GAS_API_URL}?bucket=${encodeURIComponent(BUCKET)}&t=${Date.now()}`, { cache: "no-store" });
           const data = await res.json();
 
@@ -435,12 +526,12 @@
             const combined = [];
             serverFacilities.forEach((item, idx) => {
               const norm = normalizeCaseRecord(item, idx);
-              if (!combined.some(x => x.id === norm.id)) combined.push(norm);
+              if (!combined.some((x) => x.id === norm.id)) combined.push(norm);
             });
 
             serverCases.forEach((c, idx) => {
               const norm = normalizeCaseRecord(c, idx);
-              const existingIdx = combined.findIndex(f => f.id === norm.id);
+              const existingIdx = combined.findIndex((f) => f.id === norm.id);
               if (existingIdx !== -1) {
                 combined[existingIdx] = { ...combined[existingIdx], ...norm };
               } else {
@@ -448,38 +539,16 @@
               }
             });
 
-            // 2. もしjireiバケットが0件なら、旧sonota / fukushi_youguバケットに残っている事例データを自動救出
-            let rescued = false;
-            if (combined.length === 0) {
-              for (const legacyBucket of ["sonota", "fukushi_yougu"]) {
-                try {
-                  const legRes = await fetch(`${CFG.GAS_API_URL}?bucket=${encodeURIComponent(legacyBucket)}&t=${Date.now()}`, { cache: "no-store" });
-                  const legData = await legRes.json();
-                  if (Array.isArray(legData.facilities)) {
-                    legData.facilities.forEach((item, idx) => {
-                      if (isJireiRecord(item)) {
-                        const norm = normalizeCaseRecord(item, idx);
-                        if (!combined.some(x => x.id === norm.id)) {
-                          combined.push(norm);
-                          rescued = true;
-                        }
-                      }
-                    });
-                  }
-                } catch (e) {}
-              }
-            }
-
-            const localOnly = getJireiList().filter(lj => !combined.some(sf => sf.id === lj.id));
+            const localOnly = getJireiList().filter((lj) => !combined.some((sf) => sf.id === lj.id));
             allFacilities = [...localOnly, ...combined];
 
             try {
-              localStorage.setItem(BUCKET_STORAGE_KEY, JSON.stringify(allFacilities));
+              localStorage.setItem(BUCKET_STORAGE_KEY, JSON.stringify(sanitizeForLocalStorage(allFacilities)));
             } catch (err) {
-              console.warn("localStorage容量上限:", err);
+              console.warn("localStorage容量上限のためキャッシュ更新をスキップ:", err);
             }
 
-            if (localOnly.length > 0 || rescued) {
+            if (localOnly.length > 0) {
               await saveToCloud();
             }
 
@@ -495,11 +564,14 @@
 
       async function saveToCloud() {
         const jireiOnly = getJireiList();
+        const safeLocalList = sanitizeForLocalStorage(jireiOnly);
+
         try {
-          localStorage.setItem(BUCKET_STORAGE_KEY, JSON.stringify(jireiOnly));
+          localStorage.setItem(BUCKET_STORAGE_KEY, JSON.stringify(safeLocalList));
         } catch (err) {
-          console.warn("localStorage容量上限:", err);
+          console.warn("localStorage容量上限のためローカル保存をスキップ（クラウド保存は続行）:", err);
         }
+
         if (!CFG.GAS_API_URL) return;
         setSyncBadge("loading", "保存中...");
         try {
@@ -535,13 +607,13 @@
       }
 
       function initFilterUI() {
-        document.getElementById("placeFilters").innerHTML = PLACES.map(p => `
+        document.getElementById("placeFilters").innerHTML = PLACES.map((p) => `
           <button type="button" data-place="${escapeHtml(p)}" class="filter-place-chip px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-emerald-50 transition">
             ${escapeHtml(p)}
           </button>
         `).join("");
 
-        document.getElementById("workTypeFilters").innerHTML = WORK_TYPES.map(w => `
+        document.getElementById("workTypeFilters").innerHTML = WORK_TYPES.map((w) => `
           <button type="button" data-work="${escapeHtml(w)}" class="filter-work-chip px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-emerald-50 transition">
             ${escapeHtml(w)}
           </button>
@@ -549,14 +621,14 @@
       }
 
       function initFormUI() {
-        document.getElementById("formPlacesBox").innerHTML = PLACES.map(p => `
+        document.getElementById("formPlacesBox").innerHTML = PLACES.map((p) => `
           <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs cursor-pointer">
             <input type="checkbox" name="formPlaces" value="${escapeHtml(p)}" />
             <span>${escapeHtml(p)}</span>
           </label>
         `).join("");
 
-        document.getElementById("formWorkTypesBox").innerHTML = WORK_TYPES.map(w => `
+        document.getElementById("formWorkTypesBox").innerHTML = WORK_TYPES.map((w) => `
           <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs cursor-pointer">
             <input type="checkbox" name="formWorkTypes" value="${escapeHtml(w)}" />
             <span>${escapeHtml(w)}</span>
@@ -564,10 +636,10 @@
         `).join("");
       }
 
-      function compressImageToDataUrl(file, maxDim = 1600, quality = 0.82) {
+      function compressImageToDataUrl(file, maxDim = 1280, quality = 0.78) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
-          reader.onload = ev => {
+          reader.onload = (ev) => {
             const img = new Image();
             img.onload = () => {
               let { width, height } = img;
@@ -598,7 +670,7 @@
       function readFileAsDataUrl(file) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
-          reader.onload = ev => resolve(ev.target.result);
+          reader.onload = (ev) => resolve(ev.target.result);
           reader.onerror = reject;
           reader.readAsDataURL(file);
         });
@@ -611,12 +683,12 @@
         document.getElementById("cancelCaseModalBtn").onclick = () => document.getElementById("caseModal").classList.add("hidden");
         document.getElementById("caseForm").onsubmit = handleSaveCase;
 
-        document.getElementById("searchInput").oninput = e => { filterState.keyword = e.target.value; renderCases(); };
-        document.getElementById("favoriteOnlyToggle").onchange = e => { filterState.favoriteOnly = e.target.checked; renderCases(); };
-        document.getElementById("photoOnlyToggle").onchange = e => { filterState.photoOnly = e.target.checked; renderCases(); };
+        document.getElementById("searchInput").oninput = (e) => { filterState.keyword = e.target.value; renderCases(); };
+        document.getElementById("favoriteOnlyToggle").onchange = (e) => { filterState.favoriteOnly = e.target.checked; renderCases(); };
+        document.getElementById("photoOnlyToggle").onchange = (e) => { filterState.photoOnly = e.target.checked; renderCases(); };
         document.getElementById("sortSelect").onchange = renderCases;
 
-        document.querySelectorAll(".filter-place-chip").forEach(btn => {
+        document.querySelectorAll(".filter-place-chip").forEach((btn) => {
           btn.onclick = () => {
             const val = btn.dataset.place;
             const idx = filterState.places.indexOf(val);
@@ -631,7 +703,7 @@
           };
         });
 
-        document.querySelectorAll(".filter-work-chip").forEach(btn => {
+        document.querySelectorAll(".filter-work-chip").forEach((btn) => {
           btn.onclick = () => {
             const val = btn.dataset.work;
             const idx = filterState.workTypes.indexOf(val);
@@ -651,14 +723,14 @@
           document.getElementById("searchInput").value = "";
           document.getElementById("favoriteOnlyToggle").checked = false;
           document.getElementById("photoOnlyToggle").checked = false;
-          document.querySelectorAll(".filter-place-chip, .filter-work-chip").forEach(btn => {
+          document.querySelectorAll(".filter-place-chip, .filter-work-chip").forEach((btn) => {
             btn.classList.remove("bg-emerald-600", "text-white", "border-emerald-600");
             btn.classList.add("bg-white", "text-slate-700");
           });
           renderCases();
         };
 
-        document.getElementById("photosInput").onchange = async e => {
+        document.getElementById("photosInput").onchange = async (e) => {
           const files = Array.from(e.target.files || []);
           if (!files.length) return;
           const submitBtn = document.getElementById("submitCaseBtn");
@@ -667,7 +739,7 @@
           try {
             for (const f of files) {
               try {
-                const compressed = await compressImageToDataUrl(f, 1600, 0.82);
+                const compressed = await compressImageToDataUrl(f, 1280, 0.78);
                 const driveUrl = await uploadDataUrlToDrive(compressed, f.name, "image/jpeg");
                 draftPhotos.push({ name: f.name, url: driveUrl, dataUrl: driveUrl, label: "" });
                 renderDraftPreviews();
@@ -682,7 +754,7 @@
           }
         };
 
-        document.getElementById("attachmentsInput").onchange = async e => {
+        document.getElementById("attachmentsInput").onchange = async (e) => {
           const files = Array.from(e.target.files || []);
           if (!files.length) return;
           const submitBtn = document.getElementById("submitCaseBtn");
@@ -713,7 +785,7 @@
         document.getElementById("closeLightboxBtn").onclick = () => document.getElementById("photoLightbox").classList.add("hidden");
         document.getElementById("lightboxPrevBtn").onclick = () => stepLightbox(-1);
         document.getElementById("lightboxNextBtn").onclick = () => stepLightbox(1);
-        document.getElementById("photoLightbox").onclick = e => {
+        document.getElementById("photoLightbox").onclick = (e) => {
           if (e.target.id === "photoLightbox") document.getElementById("photoLightbox").classList.add("hidden");
         };
       }
@@ -723,13 +795,19 @@
         const aBox = document.getElementById("attachmentsPreview");
 
         pBox.innerHTML = draftPhotos.length
-          ? draftPhotos.map((p, i) => `
-              <div class="relative aspect-video rounded-lg overflow-hidden border border-slate-300 bg-slate-200">
-                <img src="${p.url || p.dataUrl}" class="w-full h-full object-cover" />
-                <span class="absolute bottom-0.5 left-1 px-1.5 rounded bg-black/60 text-white text-[10px]">${i + 1}枚目</span>
-                <button type="button" onclick="window.__rmPhoto(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-              </div>
-            `).join("")
+          ? draftPhotos.map((p, i) => {
+              const rawSrc = p.url || p.dataUrl || "";
+              const dispSrc = resolveDisplayImageUrl(rawSrc, "w600");
+              return `
+                <div class="relative aspect-video rounded-lg overflow-hidden border border-slate-300 bg-slate-200">
+                  <img src="${escapeHtml(dispSrc)}" data-orig-url="${escapeHtml(rawSrc)}"
+                    onerror="window.__handleImgError(this, this.dataset.origUrl)"
+                    class="w-full h-full object-cover" />
+                  <span class="absolute bottom-0.5 left-1 px-1.5 rounded bg-black/60 text-white text-[10px]">${i + 1}枚目</span>
+                  <button type="button" onclick="window.__rmPhoto(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+              `;
+            }).join("")
           : `<div class="col-span-full text-[11px] text-slate-400 py-1">まだ写真が添付されていません</div>`;
 
         aBox.innerHTML = draftAttachments.length
@@ -742,8 +820,8 @@
           : `<div class="text-[11px] text-slate-400 py-1">添付ファイルなし</div>`;
       }
 
-      window.__rmPhoto = i => { draftPhotos.splice(i, 1); renderDraftPreviews(); };
-      window.__rmAttach = i => { draftAttachments.splice(i, 1); renderDraftPreviews(); };
+      window.__rmPhoto = (i) => { draftPhotos.splice(i, 1); renderDraftPreviews(); };
+      window.__rmAttach = (i) => { draftAttachments.splice(i, 1); renderDraftPreviews(); };
 
       function openCaseModal(editId = null) {
         document.getElementById("caseForm").reset();
@@ -752,7 +830,7 @@
         draftAttachments = [];
 
         if (editId) {
-          const item = allFacilities.find(f => f.id === editId);
+          const item = allFacilities.find((f) => f.id === editId);
           if (!item) return;
           const cd = item.customData || {};
           document.getElementById("caseModalTitle").textContent = "事例 編集";
@@ -763,13 +841,13 @@
           document.getElementById("casePoints").value = extractPoints(item);
 
           const places = Array.isArray(cd.places) ? cd.places : [];
-          document.querySelectorAll('input[name="formPlaces"]').forEach(c => c.checked = places.includes(c.value));
+          document.querySelectorAll('input[name="formPlaces"]').forEach((c) => { c.checked = places.includes(c.value); });
 
           const works = Array.isArray(cd.workTypes) ? cd.workTypes : [];
-          document.querySelectorAll('input[name="formWorkTypes"]').forEach(c => c.checked = works.includes(c.value));
+          document.querySelectorAll('input[name="formWorkTypes"]').forEach((c) => { c.checked = works.includes(c.value); });
 
-          draftPhotos = extractAllPhotos(item).map(p => ({ ...p }));
-          draftAttachments = extractAttachments(item).map(a => ({ ...a }));
+          draftPhotos = extractAllPhotos(item).map((p) => ({ ...p }));
+          draftAttachments = extractAttachments(item).map((a) => ({ ...a }));
         } else {
           document.getElementById("caseModalTitle").textContent = "事例 新規登録";
         }
@@ -800,14 +878,14 @@
           }
 
           const editId = document.getElementById("caseId").value;
-          const places = Array.from(document.querySelectorAll('input[name="formPlaces"]:checked')).map(c => c.value);
-          const workTypes = Array.from(document.querySelectorAll('input[name="formWorkTypes"]:checked')).map(c => c.value);
+          const places = Array.from(document.querySelectorAll('input[name="formPlaces"]:checked')).map((c) => c.value);
+          const workTypes = Array.from(document.querySelectorAll('input[name="formWorkTypes"]:checked')).map((c) => c.value);
           const today = new Date().toISOString().split("T")[0];
           const homepage = document.getElementById("caseHomepage").value.trim();
           const background = document.getElementById("caseBackground").value.trim();
           const points = document.getElementById("casePoints").value.trim();
 
-          const existing = editId ? allFacilities.find(f => f.id === editId) : null;
+          const existing = editId ? allFacilities.find((f) => f.id === editId) : null;
           const prevCd = existing && existing.customData ? existing.customData : {};
 
           const record = {
@@ -816,10 +894,10 @@
             serviceType: SERVICE_ID,
             name: document.getElementById("caseTitle").value.trim(),
             corp: document.getElementById("caseContractor").value.trim(),
-            homepage: homepage,
+            homepage,
             url: homepage,
-            background: background,
-            points: points,
+            background,
+            points,
             memo: points,
             photos: draftPhotos,
             attachments: draftAttachments,
@@ -827,9 +905,9 @@
             updatedAt: today,
             customData: {
               ...prevCd,
-              homepage: homepage,
-              background: background,
-              points: points,
+              homepage,
+              background,
+              points,
               places,
               workTypes,
               photos: draftPhotos,
@@ -838,7 +916,7 @@
           };
 
           if (editId) {
-            const idx = allFacilities.findIndex(f => f.id === editId);
+            const idx = allFacilities.findIndex((f) => f.id === editId);
             if (idx !== -1) allFacilities[idx] = record;
           } else {
             allFacilities.unshift(record);
@@ -857,20 +935,40 @@
       }
 
       window.__slideCardPhoto = (id, delta) => {
-        const item = allFacilities.find(f => f.id === id);
+        const item = allFacilities.find((f) => f.id === id);
         if (!item) return;
         const photos = extractAllPhotos(item);
         if (photos.length <= 1) return;
         const cur = slideIndexes[id] || 0;
-        slideIndexes[id] = (cur + delta + photos.length) % photos.length;
-        renderCases();
+        const nextIdx = (cur + delta + photos.length) % photos.length;
+        slideIndexes[id] = nextIdx;
+
+        const card = document.querySelector(`[data-case-card-id="${id}"]`);
+        const photo = photos[nextIdx];
+        if (card && photo) {
+          const origSrc = photo.url || photo.dataUrl || "";
+          const dispSrc = resolveDisplayImageUrl(origSrc, "w1200");
+          const imgEl = card.querySelector("[data-card-photo-img]");
+          const counterEl = card.querySelector("[data-card-photo-counter]");
+          if (imgEl) {
+            imgEl.dataset.fbStep = "0";
+            imgEl.dataset.origUrl = origSrc;
+            imgEl.src = dispSrc;
+            imgEl.onclick = () => window.__openCaseLightbox(id, nextIdx);
+          }
+          if (counterEl) {
+            counterEl.textContent = `${nextIdx + 1} / ${photos.length}枚`;
+          }
+        } else {
+          renderCases();
+        }
       };
 
       function renderCases() {
         const baseList = getJireiList();
         const kw = filterState.keyword.trim().toLowerCase();
 
-        const filtered = baseList.filter(item => {
+        const filtered = baseList.filter((item) => {
           if (filterState.favoriteOnly && !item.favorite) return false;
           const photos = extractAllPhotos(item);
           if (filterState.photoOnly && photos.length === 0) return false;
@@ -881,12 +979,12 @@
           const background = extractBackground(item);
           const points = extractPoints(item);
 
-          if (filterState.places.length > 0 && !filterState.places.some(p => places.includes(p))) return false;
-          if (filterState.workTypes.length > 0 && !filterState.workTypes.some(w => works.includes(w))) return false;
+          if (filterState.places.length > 0 && !filterState.places.some((p) => places.includes(p))) return false;
+          if (filterState.workTypes.length > 0 && !filterState.workTypes.some((w) => works.includes(w))) return false;
 
           if (kw) {
             const blob = [item.name, item.corp, background, points, ...places, ...works].join(" ").toLowerCase();
-            if (!kw.split(/\s+/).every(k => blob.includes(k))) return false;
+            if (!kw.split(/\s+/).every((k) => blob.includes(k))) return false;
           }
           return true;
         });
@@ -911,7 +1009,7 @@
         }
         empty.classList.add("hidden");
 
-        container.innerHTML = filtered.map(item => {
+        container.innerHTML = filtered.map((item) => {
           const cd = item.customData || {};
           const places = Array.isArray(cd.places) ? cd.places : [];
           const works = Array.isArray(cd.workTypes) ? cd.workTypes : [];
@@ -922,33 +1020,37 @@
           const points = extractPoints(item);
           const curIdx = Math.min(slideIndexes[item.id] || 0, Math.max(0, photos.length - 1));
           const curPhoto = photos[curIdx];
+          const origPhotoSrc = curPhoto ? (curPhoto.url || curPhoto.dataUrl || "") : "";
+          const dispPhotoSrc = curPhoto ? resolveDisplayImageUrl(origPhotoSrc, "w1200") : "";
 
           return `
-            <article class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col justify-between">
+            <article data-case-card-id="${escapeHtml(item.id)}" class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col justify-between">
               <div>
                 <div class="h-1.5 w-full bg-emerald-600"></div>
 
-                <!-- 複数枚スライダー対応 写真ビューア -->
                 ${photos.length > 0 ? `
-                  <div class="relative h-52 sm:h-60 bg-slate-900 overflow-hidden group">
-                    <img src="${curPhoto.url || curPhoto.dataUrl}" onclick="window.__openCaseLightbox('${item.id}', ${curIdx})"
-                      class="w-full h-full object-cover cursor-zoom-in transition" />
+                  <div class="relative h-52 sm:h-60 bg-slate-100 overflow-hidden group">
+                    <img data-card-photo-img src="${escapeHtml(dispPhotoSrc)}" data-orig-url="${escapeHtml(origPhotoSrc)}"
+                      loading="lazy"
+                      onerror="window.__handleImgError(this, this.dataset.origUrl)"
+                      onclick="window.__openCaseLightbox('${escapeHtml(item.id)}', ${curIdx})"
+                      class="w-full h-full object-cover cursor-zoom-in transition text-xs text-slate-600" />
                     <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
                       <span class="px-2.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-bold">
-                        <i class="fa-solid fa-camera mr-1"></i>${curIdx + 1} / ${photos.length}枚
+                        <i class="fa-solid fa-camera mr-1"></i><span data-card-photo-counter>${curIdx + 1} / ${photos.length}枚</span>
                       </span>
                       ${curPhoto.label ? `<span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold">${escapeHtml(curPhoto.label)}</span>` : ""}
                     </div>
-                    <button type="button" onclick="window.__openCaseLightbox('${item.id}', ${curIdx})"
+                    <button type="button" onclick="window.__openCaseLightbox('${escapeHtml(item.id)}', ${curIdx})"
                       class="absolute top-2.5 right-2.5 px-2 py-1 rounded bg-black/65 hover:bg-black/85 text-white text-xs">
                       <i class="fa-solid fa-expand"></i>
                     </button>
                     ${photos.length > 1 ? `
-                      <button type="button" onclick="window.__slideCardPhoto('${item.id}', -1)"
+                      <button type="button" onclick="window.__slideCardPhoto('${escapeHtml(item.id)}', -1)"
                         class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center">
                         <i class="fa-solid fa-chevron-left text-xs"></i>
                       </button>
-                      <button type="button" onclick="window.__slideCardPhoto('${item.id}', 1)"
+                      <button type="button" onclick="window.__slideCardPhoto('${escapeHtml(item.id)}', 1)"
                         class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center">
                         <i class="fa-solid fa-chevron-right text-xs"></i>
                       </button>
@@ -959,11 +1061,11 @@
                 <div class="p-4 sm:p-5 space-y-3">
                   <div class="flex items-start justify-between gap-2">
                     <div class="flex flex-wrap gap-1.5">
-                      ${places.map(p => `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(p)}</span>`).join("")}
-                      ${works.map(w => `<span class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">${escapeHtml(w)}</span>`).join("")}
+                      ${places.map((p) => `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(p)}</span>`).join("")}
+                      ${works.map((w) => `<span class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">${escapeHtml(w)}</span>`).join("")}
                     </div>
-                    <button type="button" onclick="window.__toggleCaseFav('${item.id}')" class="text-lg shrink-0">
-                      <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300 hover:text-amber-400'}"></i>
+                    <button type="button" onclick="window.__toggleCaseFav('${escapeHtml(item.id)}')" class="text-lg shrink-0">
+                      <i class="${item.favorite ? "fa-solid fa-star text-amber-400" : "fa-regular fa-star text-slate-300 hover:text-amber-400"}"></i>
                     </button>
                   </div>
 
@@ -1003,16 +1105,15 @@
                     </div>
                   ` : ""}
 
-                  <!-- 添付ファイル一覧 -->
                   ${attachments.length > 0 ? `
                     <div class="pt-1 space-y-1">
                       <div class="text-[11px] font-bold text-slate-500"><i class="fa-solid fa-paperclip mr-1"></i>添付ファイル (${attachments.length}件)</div>
                       <div class="flex flex-wrap gap-1.5">
-                        ${attachments.map(att => {
+                        ${attachments.map((att) => {
                           const src = att.url || att.dataUrl;
                           const isExternalUrl = !String(src).startsWith("data:");
                           return `
-                            <a href="${src}" ${isExternalUrl ? 'target="_blank" rel="noopener noreferrer"' : `download="${escapeHtml(att.name)}" target="_blank"`}
+                            <a href="${escapeHtml(src)}" ${isExternalUrl ? 'target="_blank" rel="noopener noreferrer"' : `download="${escapeHtml(att.name)}" target="_blank"`}
                               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-medium">
                               <i class="fa-solid fa-file-arrow-down text-blue-600"></i>
                               <span class="max-w-[180px] truncate">${escapeHtml(att.name)}</span>
@@ -1028,8 +1129,8 @@
               <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
                 <span class="text-[11px] text-slate-400">更新: ${escapeHtml(item.updatedAt || "-")}</span>
                 <div class="flex items-center gap-2">
-                  <button type="button" onclick="window.__deleteCase('${item.id}')" class="px-2.5 py-1 rounded text-xs text-rose-600 hover:bg-rose-50">削除</button>
-                  <button type="button" onclick="window.__editCase('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:border-emerald-500">編集する</button>
+                  <button type="button" onclick="window.__deleteCase('${escapeHtml(item.id)}')" class="px-2.5 py-1 rounded text-xs text-rose-600 hover:bg-rose-50">削除</button>
+                  <button type="button" onclick="window.__editCase('${escapeHtml(item.id)}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:border-emerald-500">編集する</button>
                 </div>
               </div>
             </article>
@@ -1038,7 +1139,7 @@
       }
 
       window.__openCaseLightbox = (id, idx = 0) => {
-        const item = allFacilities.find(f => f.id === id);
+        const item = allFacilities.find((f) => f.id === id);
         if (!item) return;
         const photos = extractAllPhotos(item);
         if (!photos.length) return;
@@ -1060,25 +1161,33 @@
       function renderLightbox() {
         const cur = lightbox.items[lightbox.index];
         if (!cur) return;
+        const origSrc = cur.url || cur.dataUrl || "";
+        const dispSrc = resolveDisplayImageUrl(origSrc, "w1600");
+        const imgEl = document.getElementById("lightboxImg");
         document.getElementById("lightboxBadge").textContent = cur.badge;
         document.getElementById("lightboxCounter").textContent = `${lightbox.index + 1} / ${lightbox.items.length}`;
         document.getElementById("lightboxTitle").textContent = lightbox.title;
-        document.getElementById("lightboxImg").src = cur.url || cur.dataUrl;
+        if (imgEl) {
+          imgEl.dataset.fbStep = "0";
+          imgEl.dataset.origUrl = origSrc;
+          imgEl.onerror = () => window.__handleImgError(imgEl, origSrc);
+          imgEl.src = dispSrc;
+        }
       }
 
-      window.__toggleCaseFav = async id => {
-        const item = allFacilities.find(f => f.id === id);
+      window.__toggleCaseFav = async (id) => {
+        const item = allFacilities.find((f) => f.id === id);
         if (!item) return;
         item.favorite = !item.favorite;
         renderCases();
         await saveToCloud();
       };
 
-      window.__editCase = id => openCaseModal(id);
+      window.__editCase = (id) => openCaseModal(id);
 
-      window.__deleteCase = async id => {
+      window.__deleteCase = async (id) => {
         if (!confirm("この事例を削除しますか？")) return;
-        allFacilities = allFacilities.filter(f => f.id !== id);
+        allFacilities = allFacilities.filter((f) => f.id !== id);
         renderCases();
         await saveToCloud();
         showToast("削除しました");
