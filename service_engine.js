@@ -1610,20 +1610,8 @@
     const schema = window.PAGE_SCHEMA;
     if (!schema || !schema.serviceId) return [];
     const targetCanonical = getCanonicalServiceId(schema.serviceId);
-    const matched = allFacilities.filter(item => isMatchingCurrentService(item, targetCanonical));
-
-    if (matched.length === 0 && allFacilities.length > 0) {
-      const bucket = getCurrentBucket();
-      if (bucket === "fukushi_yougu" || bucket === "jirei" || bucket === "sonota") {
-        return allFacilities.filter(item => {
-          if (!item || typeof item !== "object") return false;
-          const rawList = extractRawServiceStrings(item);
-          if (rawList.length === 0) return true;
-          return rawList.some(r => r === "sonota") || isMatchingCurrentService(item, targetCanonical);
-        });
-      }
-    }
-    return matched;
+    if (!Array.isArray(allFacilities)) return [];
+    return allFacilities.filter(item => isMatchingCurrentService(item, targetCanonical));
   }
 
   function getFilteredTargetFacilities() {
@@ -1758,12 +1746,10 @@
       }
     } catch (e) {}
 
-    // 1. ローカルキャッシュがあれば通信完了を待たずに0秒で画面を描画
     initSidebarFilters(schema);
     applyFilters();
     checkHashAndOpenDetail();
 
-    // 2. 裏側でクラウドと差分同期
     if (CFG.GAS_API_URL) {
       await syncFromCloud(false);
     }
@@ -1783,7 +1769,6 @@
       const res = await fetch(queryUrl, { cache: "no-store" });
       const data = await res.json();
 
-      // 変更なし（not_modified）の場合はデータ転送・再描画をスキップして即完了
       if (data.status === "not_modified") {
         setSyncBadge("ok", "クラウド同期済");
         if (manual) showToast("すでに最新データです");
@@ -1791,21 +1776,44 @@
       }
 
       if (data.status === "ok" && Array.isArray(data.facilities)) {
-        let fetched = data.facilities;
+        let fetched = [...data.facilities];
 
         const schema = window.PAGE_SCHEMA;
         const targetCanonical = getCanonicalServiceId(schema.serviceId);
         const hasTarget = fetched.some(item => isMatchingCurrentService(item, targetCanonical));
 
         if (!hasTarget) {
-          const allRes = await fetch(`${CFG.GAS_API_URL}?bucket=all`, { cache: "no-store" });
-          const allData = await allRes.json();
-          if (allData.status === "ok" && Array.isArray(allData.facilities)) {
-            const rescued = allData.facilities.filter(item => isMatchingCurrentService(item, targetCanonical));
-            if (rescued.length > 0) {
-              fetched = [...fetched, ...rescued];
+          try {
+            const allRes = await fetch(`${CFG.GAS_API_URL}?bucket=all`, { cache: "no-store" });
+            const allData = await allRes.json();
+            if (allData.status === "ok" && Array.isArray(allData.facilities)) {
+              const rescued = allData.facilities.filter(item => isMatchingCurrentService(item, targetCanonical));
+              if (rescued.length > 0) {
+                const existingIds = new Set(fetched.map(x => String(x && x.id || "")));
+                rescued.forEach(r => {
+                  const rid = String(r && r.id || "");
+                  if (!rid || !existingIds.has(rid)) {
+                    fetched.push(r);
+                  }
+                });
+              }
             }
+          } catch (e) {
+            console.warn("全件フォールバック取得に失敗しました", e);
           }
+        }
+
+        // クラウドが0件を返した際、ローカルに既存データがある場合は上書きしない
+        if (fetched.length === 0 && allFacilities.length > 0) {
+          if (data.masters && typeof data.masters === "object" && Object.keys(data.masters).length > 0) {
+            bucketMasters = data.masters;
+            try {
+              localStorage.setItem(masterKey, JSON.stringify(bucketMasters));
+            } catch (e) {}
+          }
+          setSyncBadge("ok", "クラウド同期済（ローカル保持）");
+          if (manual) showToast("クラウド側は0件のためローカルデータを保持しました");
+          return;
         }
 
         allFacilities = fetched;
@@ -2724,7 +2732,6 @@
     document.getElementById("lightboxImg").src = cur.url || cur.dataUrl;
     document.getElementById("lightboxCaption").textContent = cur.name || "";
   }
-
   // =========================================================================
   // 事業所詳細モーダル（#detail=ID ハッシュURL共有・コピー対応）
   // =========================================================================
