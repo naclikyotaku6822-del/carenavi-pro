@@ -1,143 +1,210 @@
-// =========================================================================
-// ケアナビ Pro 共通エンジン (service_engine.js) 完全版
-// ※ 長崎市町名別地域包括支援センター一覧（R5.10.1現在）完全内蔵・住所自動判定対応
-// ※ 全事業所一括CSVダウンロード機能（各サービス画面＆トップ画面対応）
-// ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応
-// ※ 対応可能な医療処置・管理（生活支援・自費・地域資源／福祉用具・住宅改修は除外）
-// ※ 買い物支援・自費代行（kaimono_jihi）9項目支援メニュー＆旧ラベル自動変換対応
-// ※ 有料老人ホーム 月額費用「最低〜最高（万円）」2か所入力・費用帯絞り込み・並び替え対応
-// ※ sonota（配食・介護タクシー・買い物支援/自費）種別判定拡張・localStorage容量対策対応
-// =========================================================================
-(function () {
+/* service_engine.js（前半） */
+(() => {
+  "use strict";
+
   const DEFAULT_AREAS = [
-    "片淵・長崎",
-    "桜馬場",
-    "大浦",
-    "小島・茂木",
-    "戸町・小ヶ倉",
-    "土井首",
-    "深堀・香焼",
-    "南部",
-    "淵",
-    "西部",
-    "江平・山里",
-    "緑が丘",
-    "岩屋",
-    "西浦上・三川",
-    "滑石・横尾",
-    "小江原・式見",
-    "三重・外海",
-    "琴海",
-    "日見・橘",
-    "東長崎",
-    "長与・時津",
-    "他"
+    "中央", "東長崎", "浦上", "西浦上", "小島", "坂本",
+    "淵・旭", "稲佐・大園", "土井首・小ヶ倉", "深堀・香焼",
+    "三和・為石", "野母崎・脇岬", "外海", "琴海", "他"
   ];
 
-  // 医療処置・管理を除外するバケット・サービスID
-  const NO_MEDICAL_CARE_BUCKETS = ["sonota", "fukushi_yougu"];
-  const NO_MEDICAL_CARE_SERVICE_IDS = [
-    "kaimono_jihi", "haishoku", "isou_taxi", "ribiyou", "chiiki_salon",
-    "seikatsu_shien", "jihi_service", "sonota_seikatsu", "chiiki_shigen",
-    "fukushi_yougu_taiyo", "fukushi_yougu_hanbai", "jutaku_kaishu"
+  const CLINIC_SCHEDULE_SERVICES = [
+    "byouin_shinryojo", "iryo_byoin", "shika",
+    "hospital", "clinic", "dental"
   ];
 
-  // 買い物支援・自費代行 支援メニュー（9項目）＋旧ラベル互換マップ
+  const MATRIX_DAYS = ["月", "火", "水", "木", "金", "土"];
+  const MATRIX_CELL_STATES = ["○", "休診", "予約", "—"];
+
+  const MONTHLY_FEE_MIN_KEY = "monthlyFeeMin";
+  const MONTHLY_FEE_MAX_KEY = "monthlyFeeMax";
+
+  const COST_BAND_OPTIONS = [
+    "〜10万円",
+    "10万〜15万円",
+    "15万〜20万円",
+    "20万円〜"
+  ];
+
   const KAIMONO_SUPPORT_OPTIONS = [
+    "買い物同行",
     "買い物代行",
-    "移動スーパー・巡回販売",
-    "ネットスーパー・宅配・日用品配達",
-    "院内付き添い・入退院支援・外出同行",
-    "見守り・安否確認訪問",
-    "草刈り・剪定",
-    "大掃除・ゴミ出し・家具移動・引越し",
-    "遺品整理",
-    "理美容（訪問カット）"
+    "生活支援",
+    "自費サービス"
   ];
 
   const LEGACY_SUPPORT_KIND_MAP = {
-    "買い物代行・日用品配達": ["買い物代行", "ネットスーパー・宅配・日用品配達"],
-    "ネットスーパー・宅配": ["ネットスーパー・宅配・日用品配達"],
-    "院内付き添い・入退院支援": ["院内付き添い・入退院支援・外出同行"],
-    "草刈り・大掃除・ゴミ出し・家具移動": ["草刈り・剪定", "大掃除・ゴミ出し・家具移動・引越し"]
+    "買い物同行・代行": ["買い物同行", "買い物代行"],
+    "買い物同行/代行": ["買い物同行", "買い物代行"],
+    "外出・通院・買い物同行": ["買い物同行", "生活支援"],
+    "家事・生活援助": ["生活支援"],
+    "見守り・安否確認": ["生活支援"],
+    "その他自費・家事": ["自費サービス"]
   };
 
-  function normalizeSupportKindValues(arr) {
-    if (!Array.isArray(arr)) return [];
-    const out = [];
-    arr.forEach(v => {
-      const s = String(v || "").trim();
-      if (!s) return;
-      if (LEGACY_SUPPORT_KIND_MAP[s]) {
-        LEGACY_SUPPORT_KIND_MAP[s].forEach(mapped => {
-          if (!out.includes(mapped)) out.push(mapped);
-        });
-      } else if (!out.includes(s)) {
-        out.push(s);
-      }
-    });
-    return out;
-  }
-
-  // 対応可能な医療処置・管理（13項目＋その他自由記入）
-  const MEDICAL_CARE_FIELD_KEY = "medicalCare";
-  const MEDICAL_CARE_FREE_KEY = "medicalCare_custom";
+  const MEDICAL_CARE_FIELD_KEY = "medicalCareItems";
+  const MEDICAL_CARE_FREE_KEY = "medicalCareOtherText";
   const MEDICAL_CARE_LABEL = "対応可能な医療処置・管理";
   const MEDICAL_CARE_OTHER_LABEL = "その他（自由記入）";
+
   const MEDICAL_CARE_OPTIONS = [
-    "経管栄養法（胃ろうを含む）",
-    "在宅中心静脈栄養法（IVH）",
-    "点滴・静脈注射",
-    "膀胱留置カテーテル",
-    "腎ろう・膀胱ろう",
+    "点滴・中心静脈栄養（IVH）",
+    "経管栄養（胃ろう・経鼻）",
     "在宅酸素療法（HOT）",
-    "人工呼吸療法（レスピレーター、ベンチレーター）",
-    "在宅自己腹膜灌流（CAPD）",
-    "人工肛門（ストマ）",
-    "人工膀胱",
-    "気管カニューレ",
-    "吸引",
-    "麻薬を用いた疼痛管理"
+    "人工呼吸器管理",
+    "気管切開管理",
+    "喀痰吸引（吸引器・ネブライザー）",
+    "導尿・膀胱留置カテーテル・ストーマ管理",
+    "インスリン・血糖測定",
+    "疼痛管理・麻薬使用",
+    "ターミナルケア・看取り対応"
   ];
 
-  // 月額費用（最低〜最高・万円）ヘルパー
-  const MONTHLY_FEE_MIN_KEY = "monthlyFeeMin";
-  const MONTHLY_FEE_MAX_KEY = "monthlyFeeMax";
-  const COST_BAND_OPTIONS = [
-    "10万円未満",
-    "10万〜13万円台",
-    "14万〜17万円台",
-    "18万〜22万円台",
-    "23万円以上"
+  const MEDICAL_CARE_ALIAS_MAP = {
+    "点滴": "点滴・中心静脈栄養（IVH）",
+    "中心静脈栄養": "点滴・中心静脈栄養（IVH）",
+    "IVH": "点滴・中心静脈栄養（IVH）",
+    "経管栄養": "経管栄養（胃ろう・経鼻）",
+    "胃ろう": "経管栄養（胃ろう・経鼻）",
+    "経鼻": "経管栄養（胃ろう・経鼻）",
+    "在宅酸素": "在宅酸素療法（HOT）",
+    "在宅酸素療法": "在宅酸素療法（HOT）",
+    "HOT": "在宅酸素療法（HOT）",
+    "人工呼吸器": "人工呼吸器管理",
+    "気管切開": "気管切開管理",
+    "喀痰吸引": "喀痰吸引（吸引器・ネブライザー）",
+    "吸引": "喀痰吸引（吸引器・ネブライザー）",
+    "ネブライザー": "喀痰吸引（吸引器・ネブライザー）",
+    "導尿": "導尿・膀胱留置カテーテル・ストーマ管理",
+    "膀胱留置カテーテル": "導尿・膀胱留置カテーテル・ストーマ管理",
+    "カテーテル": "導尿・膀胱留置カテーテル・ストーマ管理",
+    "ストーマ": "導尿・膀胱留置カテーテル・ストーマ管理",
+    "インスリン": "インスリン・血糖測定",
+    "血糖測定": "インスリン・血糖測定",
+    "疼痛管理": "疼痛管理・麻薬使用",
+    "麻薬": "疼痛管理・麻薬使用",
+    "ターミナルケア": "ターミナルケア・看取り対応",
+    "ターミナル": "ターミナルケア・看取り対応",
+    "看取り": "ターミナルケア・看取り対応"
+  };
+
+  const NO_MEDICAL_CARE_SERVICE_IDS = [
+    "haishoku", "haishoku_service",
+    "isou_taxi", "kaigo_taxi", "fukushi_taxi",
+    "kaimono_jihi", "seikatsu_shien", "jihi", "jihi_service", "sonota_seikatsu", "sonota",
+    "chiiki_shigen", "chiiki_salon",
+    "fukushi_yougu", "fukushi_yougu_taiyo", "fukushi_yougu_hanbai", "jutaku_kaishu"
   ];
 
-  function parseManYenNumber(val) {
-    if (val === null || val === undefined || val === "") return null;
-    const normalized = String(val).normalize("NFKC").replace(/[^\d.]/g, "").trim();
-    if (!normalized) return null;
-    const num = parseFloat(normalized);
-    return Number.isFinite(num) && num >= 0 ? num : null;
+  const NO_MEDICAL_CARE_BUCKETS = [
+    "sonota", "fukushi_yougu", "jirei"
+  ];
+
+  const MEDICAL_DEPARTMENT_FILTER_GROUP = {
+    key: "departments",
+    label: "診療科目",
+    mode: "OR",
+    options: [
+      "内科", "呼吸器内科", "循環器内科", "消化器内科", "血液内科",
+      "腎臓内科", "内分泌・代謝内科", "脳神経内科", "糖尿病内科", "アレルギー科",
+      "感染症内科", "心療内科", "精神科", "神経科", "小児科",
+      "外科", "呼吸器外科", "心臓血管外科", "乳腺外科", "消化器外科",
+      "整形外科", "形成外科", "美容外科", "脳神経外科", "皮膚科",
+      "泌尿器科", "産婦人科", "眼科", "耳鼻咽喉科", "気管食道科",
+      "リハビリテーション科", "放射線科", "麻酔科", "救急科",
+      "歯科", "矯正歯科", "小児歯科", "歯科口腔外科",
+      "訪問診療・往診", "在宅医療・訪問診療", "訪問歯科診療",
+      "健康診断・人間ドック", "予防接種"
+    ]
+  };
+
+  const DEPARTMENT_ALIAS_MAP = {
+    "神経内科": "脳神経内科",
+    "脳内科": "脳神経内科",
+    "内分泌内科": "内分泌・代謝内科",
+    "代謝内科": "内分泌・代謝内科",
+    "糖尿病・内分泌内科": "糖尿病内科",
+    "耳鼻科": "耳鼻咽喉科",
+    "リハビリ": "リハビリテーション科",
+    "口腔外科": "歯科口腔外科",
+    "訪問診療": "訪問診療・往診",
+    "往診": "訪問診療・往診",
+    "在宅医療": "在宅医療・訪問診療",
+    "訪問歯科": "訪問歯科診療",
+    "健診": "健康診断・人間ドック",
+    "人間ドック": "健康診断・人間ドック"
+  };
+
+  const HOUKATSU_ADDRESS_RULES = [
+    { area: "中央", keywords: ["銅座町", "本石灰町", "船大工町", "鍛冶屋町", "油屋町", "浜町", "東古川町", "万屋町", "観光通", "築町", "出島町", "常盤町", "梅香崎町", "松が枝町", "大浦町", "南山手町", "東山手町", "浪の平町", "相生町", "上町", "桜馬場", "伊良林", "新大工町", "伊勢町", "寺町", "勝山町", "八幡町", "万才町", "興善町", "栄町", "銀屋町", "本紺屋町", "古川町", "魚の町", "樺島町", "五島町", "大黒町", "恵美須町", "玉園町", "中町", "西中町", "江戸町", "籠町", "麹屋町", "磨屋町", "西古川町", "出来大工町", "今博多町", "古町", "桶屋町", "本河内", "中川", "西山", "立山", "風頭町", "台場町", "館内町", "上西山町", "西坂町", "宝町", "茂里町", "幸町", "大宮町", "銭座町", "梁川町", "尾上町", "八千代町", "岩川町", "旭町", "岡町", "平野町", "浜口町", "住吉町", "川口町", "若草町", "本原町", "三原町", "緑町", "泉町", "城山町", "白鳥町", "坂本", "上野町", "水の浦町", "橋口町", "江平", "文教町", "油木町", "千歳町", "虹が丘町", "滑石", "高田", "大園町", "西北町", "青山町", "鳴見台", "鳴見町", "三芳町", "虹ヶ丘", "西町", "昭和"] },
+    { area: "東長崎", keywords: ["矢上町", "田中町", "現川町", "かき道", "柿泊", "平間町", "貝津町", "つつじが丘", "中里町", "古賀町", "松原町", "牧島町", "戸石町", "鶴の尾", "あ交", "網場町", "川内町", "飯香浦町", "伊木力", "長与"] },
+    { area: "浦上", keywords: ["茂里町", "幸町", "大宮町", "銭座町", "梁川町", "尾上町", "八千代町", "岩川町", "旭町", "岡町", "平野町", "浜口町", "住吉町", "川口町", "若草町", "本原町", "三原町", "緑町", "泉町", "城山町", "白鳥町", "上野町", "水の浦町", "橋口町", "江平", "昭和"] },
+    { area: "西浦上", keywords: ["滑石", "高田", "大園町", "西北町", "青山町", "鳴見台", "鳴見町", "三芳町", "虹が丘", "西町", "葉山", "虹ヶ丘", "つつじが丘", "若葉町", "道ノ尾", "横尾", "打坂町"] },
+    { area: "小島", keywords: ["小島", "小島元町", "小島中町", "小島町", "愛宕", "南本町", "西山台", "竹の久保町", "ダイヤランド", "八つ尾町", "弥生町", "上小島", "下小島"] },
+    { area: "坂本", keywords: ["坂本", "上野町", "水の浦町", "橋口町", "江平", "文教町", "油木町", "千歳町", "虹が丘町", "中園町", "虹ヶ丘"] },
+    { area: "淵・旭", keywords: ["旭町", "稲佐町", "丸尾町", "赤迫", "淵町", "竹の久保", "上銭座町", "下銭座町", "小瀬戸町", "神の島", "木鉢町", "飽の浦町", "立神", "戸町", "曙町", "横尾", "平山町", "福田本町", "小江原", "式見"] },
+    { area: "稲佐・大園", keywords: ["稲佐町", "丸尾町", "赤迫", "淵町", "曙町", "飽の浦町", "立神", "大園町", "西北町", "旭町", "竹の久保", "稲佐", "小瀬戸", "神の島", "木鉢", "戸町", "福田", "式見", "小江原"] },
+    { area: "土井首・小ヶ倉", keywords: ["土井首町", "小ヶ倉町", "三和町", "ダイヤランド", "潮見町", "鹿尾町", "平山町", "戸町", "竿浦町", "新戸町", "深堀町", "小江町", "見崎町", "磯道町"] },
+    { area: "深堀・香焼", keywords: ["深堀町", "香焼", "小江町", "見崎町", "磯道町", "布巻町", "塩屋町", "牧島町", "安保町", "伊王島町", "高島町"] },
+    { area: "三和・為石", keywords: ["三和町", "為石町", "蚊焼町", "布巻町", "塩屋町", "晴海台", "京泊", "川原町", "鹿尾町", "潮見町", "小ヶ倉"] },
+    { area: "野母崎・脇岬", keywords: ["野母町", "脇岬町", "樺島町", "高浜町", "黒浜町", "脇之岬"] },
+    { area: "外海", keywords: ["外海", "黒崎町", "池島町", "神浦", "出津町", "牧野町", "西出津町", "東出津町", "三重"] },
+    { area: "琴海", keywords: ["琴海", "長浦町", "村松町", "形上町", "戸根町", "西海町", "大平町"] }
+  ];
+
+  function detectHoukatsuFromAddress(address) {
+    const raw = String(address || "").trim();
+    if (!raw) return "";
+    const normalized = raw
+      .replace(/^長崎県\s*長崎市\s*/, "")
+      .replace(/^長崎市\s*/, "")
+      .replace(/^長崎県\s*/, "");
+
+    for (const rule of HOUKATSU_ADDRESS_RULES) {
+      for (const kw of rule.keywords) {
+        if (normalized.includes(kw) || raw.includes(kw)) {
+          return rule.area;
+        }
+      }
+    }
+    return "";
   }
 
-  function formatManYenValue(num) {
-    if (num === null || num === undefined || !Number.isFinite(num)) return "";
-    return `${num}万円`;
+  function parseManYenNumber(raw) {
+    if (raw === null || raw === undefined || raw === "") return null;
+    if (typeof raw === "number") {
+      return Number.isFinite(raw) ? raw : null;
+    }
+    const s = String(raw).trim().replace(/,/g, "").replace(/円/g, "").replace(/万/g, "");
+    if (!s) return null;
+    const num = Number(s);
+    return Number.isFinite(num) ? num : null;
   }
 
   function getMonthlyFeeRangeForItem(item) {
     const cd = (item && item.customData && typeof item.customData === "object") ? item.customData : {};
-    let minVal = parseManYenNumber(cd[MONTHLY_FEE_MIN_KEY] ?? item?.[MONTHLY_FEE_MIN_KEY]);
-    let maxVal = parseManYenNumber(cd[MONTHLY_FEE_MAX_KEY] ?? item?.[MONTHLY_FEE_MAX_KEY]);
+    let minVal = parseManYenNumber(cd[MONTHLY_FEE_MIN_KEY] ?? cd.feeMin ?? cd.minFee);
+    let maxVal = parseManYenNumber(cd[MONTHLY_FEE_MAX_KEY] ?? cd.feeMax ?? cd.maxFee);
 
     if (minVal === null && maxVal === null) {
-      const legacyText = String(cd.monthlyFee || item?.monthlyFee || "").normalize("NFKC");
-      const matches = Array.from(legacyText.matchAll(/(\d+(?:\.\d+)?)\s*万/g)).map(m => parseFloat(m[1])).filter(n => Number.isFinite(n));
-      if (matches.length >= 2) {
-        minVal = Math.min(matches[0], matches[1]);
-        maxVal = Math.max(matches[0], matches[1]);
-      } else if (matches.length === 1) {
-        minVal = matches[0];
-        maxVal = matches[0];
+      const textCandidate = String(
+        cd.monthlyFeeRange ?? cd.monthlyFee ?? cd.costRange ?? cd.feeText ?? cd.priceRange ?? item?.monthlyFee ?? ""
+      ).trim();
+      if (textCandidate) {
+        const nums = Array.from(textCandidate.matchAll(/(\d+(?:\.\d+)?)/g)).map(m => Number(m[1]));
+        if (nums.length >= 2) {
+          minVal = nums[0];
+          maxVal = nums[1];
+        } else if (nums.length === 1) {
+          if (textCandidate.includes("以上") || textCandidate.includes("〜") || textCandidate.includes("~")) {
+            minVal = nums[0];
+          } else if (textCandidate.includes("以下") || textCandidate.includes("まで")) {
+            maxVal = nums[0];
+          } else {
+            minVal = nums[0];
+            maxVal = nums[0];
+          }
+        }
       }
     }
 
@@ -150,299 +217,101 @@
     return { min: minVal, max: maxVal };
   }
 
+  function formatManYenNum(n) {
+    if (n === null || n === undefined || !Number.isFinite(Number(n))) return "";
+    const rounded = Math.round(Number(n) * 100) / 100;
+    return String(rounded);
+  }
+
   function formatMonthlyFeeRangeText(range) {
-    if (!range) return "";
-    const { min, max } = range;
-    if (min !== null && max !== null) {
-      if (min === max) return formatManYenValue(min);
-      const minStr = Number.isInteger(min) ? String(min) : `${min}万`;
-      const maxStr = `${max}万円`;
-      return `${minStr}〜${maxStr}`;
+    const minStr = formatManYenNum(range?.min);
+    const maxStr = formatManYenNum(range?.max);
+    if (minStr && maxStr) {
+      return minStr === maxStr ? `${minStr}万円` : `${minStr}万円 〜 ${maxStr}万円`;
     }
-    if (min !== null) return `${formatManYenValue(min)}〜`;
-    if (max !== null) return `〜${formatManYenValue(max)}`;
+    if (minStr) return `${minStr}万円 〜`;
+    if (maxStr) return `〜 ${maxStr}万円`;
     return "";
   }
 
   function detectCostBandFromRange(range) {
-    if (!range) return "";
-    const basis = range.min !== null ? range.min : range.max;
-    if (basis === null || basis === undefined || !Number.isFinite(basis)) return "";
-    if (basis < 10) return "10万円未満";
-    if (basis < 14) return "10万〜13万円台";
-    if (basis < 18) return "14万〜17万円台";
-    if (basis < 23) return "18万〜22万円台";
-    return "23万円以上";
+    const minV = range?.min;
+    const maxV = range?.max;
+    const target = minV !== null && minV !== undefined ? minV : maxV;
+    if (target === null || target === undefined || !Number.isFinite(Number(target))) return "";
+    if (target < 10) return "〜10万円";
+    if (target < 15) return "10万〜15万円";
+    if (target < 20) return "15万〜20万円";
+    return "20万円〜";
   }
 
-  function isMinMaxManYenField(field) {
-    return Boolean(field && field.type === "minMaxManYen");
+  function isMinMaxManYenField(f) {
+    if (!f || typeof f !== "object") return false;
+    return f.type === "minMaxManYen" || f.key === "monthlyFeeRange";
   }
 
-  // 長崎市町名別地域包括支援センター一覧（R5.10.1現在）判定ルール
-  const NAGASAKI_HOUKATSU_RULES = [
-    ["相生町", null, "大浦"], ["相川町", null, "小江原・式見"], ["青山町", null, "緑が丘"],
-    ["赤首町", null, "三重・外海"], ["赤迫", [1, 3], "岩屋"], ["秋月町", null, "西部"],
-    ["飽の浦町", null, "西部"], ["曙町", null, "淵"], ["旭町", null, "西部"],
-    ["畝刈町", null, "三重・外海"], ["畦別当町", null, "西浦上・三川"], ["畦町", null, "三重・外海"],
-    ["愛宕", [1, 4], "小島・茂木"], ["網場町", null, "日見・橘"], ["油木町", null, "緑が丘"],
-    ["油屋町", null, "桜馬場"],
-    ["家野町", null, "江平・山里"], ["伊王島町", [1, 2], "深堀・香焼"], ["飯香浦町", null, "小島・茂木"],
-    ["以下宿町", null, "南部"], ["池島町", null, "三重・外海"], ["石神町", null, "江平・山里"],
-    ["泉", [1, 3], "西浦上・三川"], ["泉町", null, "西浦上・三川"], ["出雲", [1, 3], "大浦"],
-    ["伊勢町", null, "桜馬場"], ["磯道町", null, "土井首"], ["稲佐町", null, "淵"],
-    ["稲田町", null, "大浦"], ["今博多町", null, "片淵・長崎"], ["伊良林", [1, 3], "桜馬場"],
-    ["入船町", null, "西部"], ["岩川町", null, "江平・山里"], ["岩瀬道町", null, "西部"],
-    ["岩見町", null, "淵"], ["岩屋町", null, "岩屋"],
-    ["上田町", null, "大浦"], ["上野町", null, "江平・山里"], ["魚の町", null, "桜馬場"],
-    ["現川町", null, "東長崎"], ["馬町", null, "片淵・長崎"], ["梅香崎町", null, "大浦"],
-    ["上町", null, "片淵・長崎"],
-    ["上小島", [1, 5], "小島・茂木"], ["江川町", null, "土井首"], ["上銭座町", null, "江平・山里"],
-    ["江戸町", null, "桜馬場"], ["江の浦町", null, "西部"], ["上戸石町", null, "日見・橘"],
-    ["上戸町", [1, 4], "戸町・小ヶ倉"], ["上戸町", null, "戸町・小ヶ倉"], ["恵美須町", null, "片淵・長崎"],
-    ["江平", [1, 3], "江平・山里"], ["上西山町", null, "片淵・長崎"], ["エミネント葉山町", null, "岩屋"],
-    ["神ノ島町", [1, 3], "西部"], ["江里町", null, "緑が丘"], ["蚊焼町", null, "南部"],
-    ["扇町", null, "江平・山里"], ["川内町", null, "日見・橘"], ["大井手町", null, "片淵・長崎"],
-    ["川上町", null, "大浦"], ["大浦東町", null, "大浦"], ["川口町", null, "江平・山里"],
-    ["大浦町", null, "大浦"], ["川平町", null, "西浦上・三川"], ["大籠町", null, "深堀・香焼"],
-    ["川原町", null, "南部"], ["大崎町", null, "小島・茂木"], ["館内町", null, "大浦"],
-    ["大園町", null, "滑石・横尾"], ["太田尾町", null, "小島・茂木"], ["北浦町", null, "小島・茂木"],
-    ["大谷町", null, "西部"], ["木鉢町", [1, 2], "西部"], ["大手", [1, 3], "西浦上・三川"],
-    ["京太郎町", null, "土井首"], ["大鳥町", null, "西部"], ["京泊", [1, 3], "三重・外海"],
-    ["大橋町", null, "江平・山里"], ["琴海大平町", null, "琴海"], ["大浜町", null, "西部"],
-    ["琴海尾戸町", null, "琴海"], ["大宮町", null, "滑石・横尾"], ["琴海形上町", null, "琴海"],
-    ["大山町", null, "戸町・小ヶ倉"], ["琴海戸根町", null, "琴海"], ["岡町", null, "江平・山里"],
-    ["琴海戸根原町", null, "琴海"], ["桶屋町", null, "片淵・長崎"], ["琴海村松町", null, "琴海"],
-    ["音無町", null, "緑が丘"], ["銀屋町", null, "桜馬場"], ["尾上町", null, "片淵・長崎"],
-    ["御船蔵町", null, "片淵・長崎"],
-    ["草住町", null, "土井首"], ["黒浜町", null, "南部"], ["かき道", [1, 6], "日見・橘"],
-    ["柿泊町", null, "小江原・式見"], ["毛井首町", null, "土井首"], ["籠町", null, "大浦"],
-    ["けやき台町", null, "西浦上・三川"], ["風頭町", null, "桜馬場"], ["樫山町", null, "三重・外海"],
-    ["麹屋町", null, "桜馬場"], ["鍛冶屋町", null, "桜馬場"], ["興善町", null, "片淵・長崎"],
-    ["春日町", null, "日見・橘"], ["神浦江川町", null, "三重・外海"], ["片淵", [1, 5], "片淵・長崎"],
-    ["神浦扇山町", null, "三重・外海"], ["勝山町", null, "片淵・長崎"], ["神浦上大中尾町", null, "三重・外海"],
-    ["金堀町", null, "緑が丘"], ["神浦北大中尾町", null, "三重・外海"], ["金屋町", null, "片淵・長崎"],
-    ["神浦下大中尾町", null, "三重・外海"], ["鹿尾町", null, "土井首"], ["神浦上道徳町", null, "三重・外海"],
-    ["樺島町", null, "片淵・長崎"], ["神浦下道徳町", null, "三重・外海"], ["上浦町", null, "小江原・式見"],
-    ["神浦口福町", null, "三重・外海"], ["上大野町", null, "三重・外海"], ["神浦夏井町", null, "三重・外海"],
-    ["上黒崎町", null, "三重・外海"], ["神浦丸尾町", null, "三重・外海"], ["神浦向町", null, "三重・外海"],
-    ["小浦町", null, "西部"], ["新戸町", [1, 4], "戸町・小ヶ倉"], ["出来大工町", null, "片淵・長崎"],
-    ["紺屋町", null, "桜馬場"], ["ダイヤランド", [1, 4], "戸町・小ヶ倉"], ["中里町", null, "東長崎"],
-    ["香焼町", null, "深堀・香焼"], ["新地町", null, "大浦"], ["小江原", [1, 5], "小江原・式見"],
-    ["新中川町", null, "桜馬場"], ["手熊町", null, "小江原・式見"], ["小江町", null, "西部"],
-    ["十人町", null, "大浦"], ["出島町", null, "桜馬場"], ["小ケ倉町", [1, 3], "戸町・小ヶ倉"],
-    ["小ヶ倉町", [1, 3], "戸町・小ヶ倉"], ["城栄町", null, "淵"], ["寺町", null, "桜馬場"],
-    ["古賀町", null, "東長崎"], ["新牧野町", null, "三重・外海"], ["天神町", null, "江平・山里"],
-    ["国分町", null, "戸町・小ヶ倉"], ["末石町", null, "土井首"], ["小菅町", null, "戸町・小ヶ倉"],
-    ["芒塚町", null, "日見・橘"], ["戸石町", null, "日見・橘"], ["小瀬戸町", null, "西部"],
-    ["住吉台町", null, "西浦上・三川"], ["土井首町", null, "土井首"], ["小曽根町", null, "大浦"],
-    ["住吉町", null, "西浦上・三川"], ["銅座町", null, "桜馬場"], ["五島町", null, "片淵・長崎"],
-    ["諏訪町", null, "桜馬場"], ["藤田尾町", null, "南部"], ["木場町", null, "片淵・長崎"],
-    ["常盤町", null, "大浦"], ["小峰町", null, "江平・山里"], ["銭座町", null, "江平・山里"],
-    ["戸町", [1, 5], "戸町・小ヶ倉"], ["戸町", null, "戸町・小ヶ倉"], ["米山町", null, "土井首"],
-    ["幸町", null, "江平・山里"], ["園田町", null, "小江原・式見"], ["中川", [1, 2], "桜馬場"],
-    ["中小島", [1, 2], "大浦"], ["竿浦町", null, "土井首"], ["大黒町", null, "片淵・長崎"],
-    ["中新町", null, "大浦"], ["界", [1, 2], "日見・橘"], ["多以良町", null, "三重・外海"],
-    ["中園町", null, "西浦上・三川"], ["栄町", null, "桜馬場"], ["高丘", [1, 2], "大浦"],
-    ["中町", null, "片淵・長崎"], ["坂本", [1, 3], "江平・山里"], ["高尾町", null, "江平・山里"],
-    ["長浦町", null, "琴海"], ["桜木町", null, "小島・茂木"], ["高島町", null, "深堀・香焼"],
-    ["永田町", null, "三重・外海"], ["さくらの里", [1, 3], "三重・外海"], ["高城台", [1, 2], "東長崎"],
-    ["浪の平町", null, "大浦"], ["桜馬場", [1, 2], "桜馬場"], ["高浜町", null, "南部"],
-    ["滑石", [1, 2], "岩屋"], ["桜町", null, "片淵・長崎"], ["高平町", null, "小島・茂木"],
-    ["滑石", [3, 6], "滑石・横尾"], ["三京町", null, "三重・外海"], ["田上", [1, 4], "小島・茂木"],
-    ["鳴滝", [1, 3], "桜馬場"], ["三景台町", null, "小島・茂木"], ["宝町", null, "江平・山里"],
-    ["鳴見台", [1, 2], "三重・外海"], ["三和町", null, "土井首"], ["竹の久保町", null, "淵"],
-    ["鳴見町", null, "三重・外海"], ["立岩町", null, "緑が丘"], ["南越町", null, "南部"],
-    ["椎の木町", null, "大浦"], ["立山", [1, 5], "片淵・長崎"], ["塩浜町", null, "西部"],
-    ["田手原町", null, "小島・茂木"], ["賑町", null, "桜馬場"], ["潮見町", null, "日見・橘"],
-    ["田中町", null, "東長崎"], ["西町", null, "緑が丘"], ["式見町", null, "小江原・式見"],
-    ["玉園町", null, "片淵・長崎"], ["西海町", null, "琴海"], ["下町", null, "大浦"],
-    ["為石町", null, "南部"], ["虹が丘町", null, "岩屋"], ["清水町", null, "緑が丘"],
-    ["錦", [1, 3], "緑が丘"], ["下大野町", null, "三重・外海"], ["筑後町", null, "片淵・長崎"],
-    ["西北町", null, "岩屋"], ["下黒崎町", null, "三重・外海"], ["千々町", null, "小島・茂木"],
-    ["西小島", [1, 2], "大浦"], ["下西山町", null, "片淵・長崎"], ["千歳町", null, "西浦上・三川"],
-    ["西琴平町", null, "大浦"], ["宿町", null, "日見・橘"], ["西坂町", null, "片淵・長崎"],
-    ["昭和", [1, 3], "西浦上・三川"], ["築町", null, "桜馬場"], ["西出津町", null, "三重・外海"],
-    ["白鳥町", null, "緑が丘"], ["辻町", null, "江平・山里"], ["西立神町", null, "西部"],
-    ["白木町", null, "小島・茂木"], ["つつじが丘", [1, 5], "東長崎"], ["西泊町", null, "西部"],
-    ["城山台", [1, 1], "緑が丘"], ["椿が丘町", null, "南部"], ["西山", [1, 4], "片淵・長崎"],
-    ["城山台", [2, 2], "小江原・式見"], ["鶴の尾町", null, "東長崎"], ["西山台", [1, 2], "西浦上・三川"],
-    ["城山町", null, "淵"], ["鶴見台", [1, 2], "土井首"], ["西山本町", null, "片淵・長崎"],
-    ["新小が倉", [1, 2], "戸町・小ヶ倉"], ["新小ヶ倉", [1, 2], "戸町・小ヶ倉"], ["新大工町", null, "桜馬場"],
-    ["布巻町", null, "南部"], ["古河町", null, "大浦"], ["古道町", null, "土井首"],
-    ["茂木町", null, "小島・茂木"], ["野母崎樺島町", null, "南部"], ["文教町", null, "西浦上・三川"],
-    ["元町", null, "大浦"], ["野母町", null, "南部"],
-    ["本尾町", null, "江平・山里"], ["平和町", null, "江平・山里"], ["本石灰町", null, "大浦"],
-    ["橋口町", null, "江平・山里"], ["弁天町", null, "淵"], ["本原町", null, "江平・山里"],
-    ["八郎岳町", null, "土井首"], ["元船町", null, "片淵・長崎"], ["八景町", null, "大浦"],
-    ["宝栄町", null, "淵"], ["茂里町", null, "江平・山里"], ["花丘町", null, "西浦上・三川"],
-    ["豊洋台", [1, 2], "三重・外海"], ["花園町", null, "緑が丘"], ["北栄町", null, "滑石・横尾"],
-    ["八百屋町", null, "片淵・長崎"], ["浜町", null, "桜馬場"], ["北陽町", null, "滑石・横尾"],
-    ["矢上町", null, "東長崎"], ["浜口町", null, "江平・山里"], ["星取", [1, 2], "大浦"],
-    ["八千代町", null, "片淵・長崎"], ["浜平", [1, 2], "小島・茂木"], ["本河内", [1, 4], "桜馬場"],
-    ["八つ尾町", null, "小島・茂木"], ["早坂町", null, "小島・茂木"], ["梁川町", null, "淵"],
-    ["葉山", [1, 2], "岩屋"], ["牧島町", null, "日見・橘"], ["柳谷町", null, "西浦上・三川"],
-    ["春木町", null, "淵"], ["牧野町", null, "小江原・式見"], ["柳田町", null, "土井首"],
-    ["晴海台町", null, "南部"], ["松が枝町", null, "大浦"], ["松ヶ枝町", null, "大浦"],
-    ["矢の平", [1, 4], "桜馬場"], ["松崎町", null, "三重・外海"], ["八幡町", null, "桜馬場"],
-    ["東町", null, "東長崎"], ["松原町", null, "東長崎"], ["弥生町", null, "小島・茂木"],
-    ["東小島町", null, "小島・茂木"], ["松山町", null, "江平・山里"], ["東琴平", [1, 2], "大浦"],
-    ["丸尾町", null, "淵"], ["横尾", [1, 5], "滑石・横尾"], ["東出津町", null, "三重・外海"],
-    ["丸山町", null, "大浦"], ["四杖町", null, "小江原・式見"], ["東立神町", null, "西部"],
-    ["万才町", null, "片淵・長崎"], ["寄合町", null, "大浦"], ["東古川町", null, "桜馬場"],
-    ["万屋町", null, "桜馬場"], ["万町", null, "桜馬場"], ["東山手町", null, "大浦"],
-    ["東山町", null, "大浦"], ["三重町", null, "三重・外海"], ["炉粕町", null, "片淵・長崎"],
-    ["彦見町", null, "土井首"], ["三重田中町", null, "三重・外海"], ["日の出町", null, "西部"],
-    ["三川町", null, "西浦上・三川"], ["若草町", null, "緑が丘"], ["平瀬町", null, "土井首"],
-    ["見崎町", null, "小江原・式見"], ["若竹町", null, "岩屋"], ["平戸小屋町", null, "西部"],
-    ["水の浦町", null, "西部"], ["若葉町", null, "西浦上・三川"], ["平野町", null, "江平・山里"],
-    ["三ツ山町", null, "西浦上・三川"], ["脇岬町", null, "南部"], ["平間町", null, "東長崎"],
-    ["緑町", null, "江平・山里"], ["平山台", [1, 2], "土井首"], ["緑が丘町", null, "緑が丘"],
-    ["平山町", null, "土井首"], ["みなと坂", [1, 2], "西部"], ["光町", null, "江平・山里"],
-    ["南町", null, "大浦"], ["南が丘町", null, "大浦"], ["夫婦川町", null, "片淵・長崎"],
-    ["南山手町", null, "大浦"], ["深堀町", [1, 6], "深堀・香焼"], ["三原", [1, 1], "江平・山里"],
-    ["福田本町", null, "西部"], ["三原", [2, 3], "西浦上・三川"], ["富士見町", null, "淵"],
-    ["宮崎町", null, "南部"], ["淵町", null, "淵"], ["宮摺町", null, "小島・茂木"],
-    ["船石町", null, "東長崎"], ["三芳町", null, "緑が丘"], ["船大工町", null, "大浦"],
-    ["古町", null, "片淵・長崎"], ["向町", null, "小江原・式見"], ["古川町", null, "桜馬場"],
-    ["目覚町", null, "江平・山里"], ["女の都", [1, 4], "西浦上・三川"],
-    ["深堀", [1, 6], "深堀・香焼"], ["伊王島", [1, 2], "深堀・香焼"], ["上黒崎", null, "三重・外海"],
-    ["牧野", null, "小江原・式見"], ["神浦", null, "三重・外海"], ["小ヶ倉", [1, 3], "戸町・小ヶ倉"],
-    ["中園", null, "西浦上・三川"], ["緑が丘", null, "緑が丘"]
-  ].sort((a, b) => b[0].length - a[0].length);
-
-  function detectHoukatsuFromAddress(address) {
-    if (!address) return "";
-    let s = String(address).normalize("NFKC").trim();
-    s = s.replace(/^〒?\d{3}-?\d{4}\s*/, "");
-    s = s.replace(/^(長崎県)?\s*長崎市\s*/, "").trim();
-    if (!s) return "";
-
-    if (s.includes("長与町") || s.includes("時津町")) return "長与・時津";
-    if (/^(諫早市|大村市|西海市|雲仙市|島原市|南島原市|佐世保市)/.test(s)) return "他";
-
-    const candidates = NAGASAKI_HOUKATSU_RULES.filter(r => s.startsWith(r[0]));
-    if (candidates.length === 0) return "";
-
-    const maxLen = candidates[0][0].length;
-    const best = candidates.filter(r => r[0].length === maxLen);
-    if (best.length === 1 && !best[0][1]) return best[0][2];
-
-    const rest = s.slice(maxLen).trim();
-    let chome = null;
-    const mChome = rest.match(/^(\d+|一|二|三|四|五|六)\s*丁目/);
-    if (mChome) {
-      const kMap = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6 };
-      chome = kMap[mChome[1]] || parseInt(mChome[1], 10);
-    } else {
-      const mHyphen = rest.match(/^(\d+)[-－‐]/);
-      if (mHyphen) chome = parseInt(mHyphen[1], 10);
-    }
-
-    for (const [, range, houkatsu] of best) {
-      if (range && chome !== null && chome >= range[0] && chome <= range[1]) return houkatsu;
-    }
-    const fallback = best.find(r => !r[1]);
-    return fallback ? fallback[2] : "";
+  function normalizeSupportKindValues(arr) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    arr.forEach(v => {
+      const s = String(v || "").trim();
+      if (!s) return;
+      if (LEGACY_SUPPORT_KIND_MAP[s]) {
+        LEGACY_SUPPORT_KIND_MAP[s].forEach(m => {
+          if (!out.includes(m)) out.push(m);
+        });
+      } else if (!out.includes(s)) {
+        out.push(s);
+      }
+    });
+    return out;
   }
-
-  const MATRIX_DAYS = ["月", "火", "水", "木", "金", "土"];
-  const MATRIX_CELL_STATES = ["○", "休診", "予約", "△", "○ ※1", "予約 ※2", "—"];
-  const CLINIC_SCHEDULE_SERVICES = ["byouin_shinryojo", "shika"];
-
-  const MEDICAL_DEPARTMENT_FILTER_GROUP = {
-    key: "departments",
-    label: "診療科目",
-    mode: "OR",
-    options: [
-      "内科", "呼吸器内科", "循環器内科", "消化器内科", "胃腸内科",
-      "腎臓内科", "糖尿病内科", "代謝内科", "内分泌内科", "血液内科",
-      "脳神経内科", "神経内科", "アレルギー科", "リウマチ科", "感染症内科",
-      "老年内科", "心療内科", "緩和ケア内科",
-      "外科", "消化器外科", "呼吸器外科", "心臓血管外科", "乳腺外科", "肛門外科",
-      "整形外科", "スポーツ整形外科", "リハビリテーション科",
-      "脳神経外科",
-      "形成外科", "美容外科",
-      "皮膚科", "美容皮膚科",
-      "泌尿器科",
-      "眼科",
-      "耳鼻咽喉科", "気管食道科",
-      "産婦人科", "産科", "婦人科",
-      "小児科", "小児外科", "新生児科",
-      "精神科", "児童精神科",
-      "歯科", "矯正歯科", "小児歯科", "歯科口腔外科", "訪問歯科診療",
-      "在宅医療・訪問診療", "放射線科", "麻酔科", "病理診断科", "救急科"
-    ]
-  };
-
-  const DEPARTMENT_ALIAS_MAP = {
-    "総合内科": "内科", "一般内科": "内科", "呼吸器": "呼吸器内科", "循環器": "循環器内科",
-    "消化器": "消化器内科", "胃腸科": "胃腸内科", "糖尿病・内分泌内科": "糖尿病内科",
-    "糖尿病内分泌内科": "糖尿病内科", "内分泌・代謝内科": "代謝内科", "脳神経": "脳神経内科",
-    "リハビリ": "リハビリテーション科", "リハ科": "リハビリテーション科", "脳外": "脳神経外科",
-    "耳鼻科": "耳鼻咽喉科", "耳鼻咽喉": "耳鼻咽喉科", "婦人科・産科": "産婦人科",
-    "小児": "小児科", "口腔外科": "歯科口腔外科", "訪問歯科": "訪問歯科診療",
-    "訪問診療": "在宅医療・訪問診療", "在宅診療": "在宅医療・訪問診療"
-  };
-
-  const MEDICAL_CARE_ALIAS_MAP = {
-    "経管栄養": "経管栄養法（胃ろうを含む）", "経管栄養法": "経管栄養法（胃ろうを含む）",
-    "胃ろう": "経管栄養法（胃ろうを含む）", "胃瘻": "経管栄養法（胃ろうを含む）",
-    "経管栄養法（胃ろうを含む）": "経管栄養法（胃ろうを含む）",
-    "IVH": "在宅中心静脈栄養法（IVH）", "IVH)": "在宅中心静脈栄養法（IVH）",
-    "中心静脈栄養": "在宅中心静脈栄養法（IVH）", "在宅中心静脈栄養法": "在宅中心静脈栄養法（IVH）",
-    "在宅中心静脈栄養法（IVH)": "在宅中心静脈栄養法（IVH）", "在宅中心静脈栄養法（IVH）": "在宅中心静脈栄養法（IVH）",
-    "点滴": "点滴・静脈注射", "静脈注射": "点滴・静脈注射", "点滴・静脈注射": "点滴・静脈注射",
-    "膀胱留置カテーテル": "膀胱留置カテーテル", "尿道カテーテル": "膀胱留置カテーテル",
-    "腎ろう": "腎ろう・膀胱ろう", "膀胱ろう": "腎ろう・膀胱ろう", "腎瘻・膀胱瘻": "腎ろう・膀胱ろう",
-    "腎ろう・膀胱ろう": "腎ろう・膀胱ろう",
-    "HOT": "在宅酸素療法（HOT）", "HOT)": "在宅酸素療法（HOT）", "在宅酸素": "在宅酸素療法（HOT）",
-    "在宅酸素療法": "在宅酸素療法（HOT）", "在宅酸素療法（HOT)": "在宅酸素療法（HOT）",
-    "在宅酸素療法（HOT）": "在宅酸素療法（HOT）",
-    "人工呼吸器": "人工呼吸療法（レスピレーター、ベンチレーター）",
-    "人工呼吸療法": "人工呼吸療法（レスピレーター、ベンチレーター）",
-    "レスピレーター": "人工呼吸療法（レスピレーター、ベンチレーター）",
-    "ベンチレーター": "人工呼吸療法（レスピレーター、ベンチレーター）",
-    "人工呼吸療法（レスピレーター、ベンチレーター）": "人工呼吸療法（レスピレーター、ベンチレーター）",
-    "CAPD": "在宅自己腹膜灌流（CAPD）", "腹膜灌流": "在宅自己腹膜灌流（CAPD）",
-    "在宅自己腹膜灌流": "在宅自己腹膜灌流（CAPD）", "在宅自己腹膜灌流（CAPD）": "在宅自己腹膜灌流（CAPD）",
-    "ストマ": "人工肛門（ストマ）", "人工肛門": "人工肛門（ストマ）", "人工肛門（ストマ）": "人工肛門（ストマ）",
-    "人工膀胱": "人工膀胱", "気管カニューレ": "気管カニューレ", "気管切開": "気管カニューレ",
-    "喀痰吸引": "吸引", "吸引": "吸引", "麻薬": "麻薬を用いた疼痛管理",
-    "疼痛管理": "麻薬を用いた疼痛管理", "麻薬を用いた疼痛管理": "麻薬を用いた疼痛管理"
-  };
 
   function isMedicalCareField(item) {
-    if (!item) return false;
+    if (!item || typeof item !== "object") return false;
     const key = String(item.key || item.fieldKey || "").trim();
     const label = String(item.label || item.group || "").trim();
     return (
       key === MEDICAL_CARE_FIELD_KEY ||
-      key === MEDICAL_CARE_FREE_KEY ||
       key === "medicalProcedures" ||
       key === "medicalCareItems" ||
-      label.includes("医療処置") ||
-      label.includes("医療管理")
+      label.includes("対応可能な医療処置") ||
+      label.includes("医療処置・管理")
     );
   }
 
-  function normalizeMedicalCareToken(tok) {
-    const t = String(tok || "").normalize("NFKC").trim();
-    if (!t) return "";
-    return MEDICAL_CARE_ALIAS_MAP[t] || t;
+  function normalizeMedicalCareToken(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    if (MEDICAL_CARE_OPTIONS.includes(s)) return s;
+    if (MEDICAL_CARE_ALIAS_MAP[s]) return MEDICAL_CARE_ALIAS_MAP[s];
+    for (const [alias, canonical] of Object.entries(MEDICAL_CARE_ALIAS_MAP)) {
+      if (s.includes(alias)) return canonical;
+    }
+    return s;
   }
 
   function parseMedicalCareTokens(raw) {
     const out = [];
     if (Array.isArray(raw)) {
       raw.forEach(v => out.push(...parseMedicalCareTokens(v)));
-      return out;
+      return Array.from(new Set(out));
     }
     if (typeof raw === "string" && raw.trim()) {
-      raw.split(/[;；\n]+/).forEach(tok => {
-        const cleaned = tok.replace(/^(?:その他(?:（自由記入）)?[：:]\s*)/, "").trim();
-        if (!cleaned) return;
-        const mapped = normalizeMedicalCareToken(cleaned);
+      raw.split(/[;；\n]+/).forEach(part => {
+        const p = part.trim();
+        if (!p) return;
+        if (
+          p === MEDICAL_CARE_OTHER_LABEL ||
+          p === "その他" ||
+          p.startsWith("その他：") ||
+          p.startsWith("その他:") ||
+          p.startsWith("その他（自由記入）：") ||
+          p.startsWith("その他（自由記入）:")
+        ) {
+          return;
+        }
+        const mapped = normalizeMedicalCareToken(p);
         if (mapped) out.push(mapped);
       });
     }
@@ -450,13 +319,18 @@
   }
 
   function parseMedicalCareFreeText(raw) {
-    if (!raw) return "";
-    const parts = Array.isArray(raw) ? raw : String(raw).split(/[;；\n]+/);
     const notes = [];
-    parts.forEach(p => {
-      const s = String(p || "").normalize("NFKC").trim();
-      if (!s) return;
-      if (/^その他(?:（自由記入）)?[：:]/.test(s)) {
+    const tokens = Array.isArray(raw)
+      ? raw.map(v => String(v || "").trim()).filter(Boolean)
+      : (typeof raw === "string" ? raw.split(/[;；\n]+/).map(v => v.trim()).filter(Boolean) : []);
+
+    tokens.forEach(s => {
+      if (
+        s.startsWith("その他（自由記入）：") ||
+        s.startsWith("その他（自由記入）:") ||
+        s.startsWith("その他：") ||
+        s.startsWith("その他:")
+      ) {
         const detail = s.replace(/^その他(?:（自由記入）)?[：:]\s*/, "").trim();
         if (detail) notes.push(detail);
         return;
@@ -472,7 +346,7 @@
     });
     return Array.from(new Set(notes)).join("、");
   }
-
+  /* service_engine.js（後半） */
   function getCanonicalServiceId(rawId) {
     const s = String(rawId || "").trim();
     if (!s) return "";
@@ -728,6 +602,66 @@
   window.detectHoukatsuFromAddress = detectHoukatsuFromAddress;
   window.MEDICAL_CARE_OPTIONS = [...MEDICAL_CARE_OPTIONS];
   window.MEDICAL_CARE_OTHER_LABEL = MEDICAL_CARE_OTHER_LABEL;
+
+  const TRANSPARENT_PLACEHOLDER_GIF =
+    "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+  function normalizeDisplayImageUrl(rawUrl) {
+    const s = String(rawUrl || "").trim();
+    if (!s) return "";
+    if (s.startsWith("data:") || s.startsWith("blob:")) return s;
+
+    const m1 = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (m1 && m1[1]) {
+      return `https://lh3.googleusercontent.com/d/${m1[1]}`;
+    }
+    const m2 = s.match(/drive\.google\.com\/open\?.*?id=([a-zA-Z0-9_-]+)/);
+    if (m2 && m2[1]) {
+      return `https://lh3.googleusercontent.com/d/${m2[1]}`;
+    }
+    const m3 = s.match(/drive\.google\.com\/uc\?.*?id=([a-zA-Z0-9_-]+)/);
+    if (m3 && m3[1]) {
+      return `https://lh3.googleusercontent.com/d/${m3[1]}`;
+    }
+    return s;
+  }
+
+  window.__handleBrokenImage = (imgEl) => {
+    if (!imgEl || imgEl.dataset.fallbackApplied === "1") return;
+    const curSrc = String(imgEl.getAttribute("src") || "");
+    const m = curSrc.match(/(?:\/d\/|[?&]id=|googleusercontent\.com\/d\/)([a-zA-Z0-9_-]+)/);
+    if (m && m[1] && !curSrc.includes("export=view")) {
+      imgEl.dataset.fallbackApplied = "1";
+      imgEl.src = `https://drive.google.com/uc?export=view&id=${m[1]}`;
+      return;
+    }
+    imgEl.dataset.fallbackApplied = "1";
+    imgEl.src = TRANSPARENT_PLACEHOLDER_GIF;
+    imgEl.classList.add("opacity-30");
+  };
+
+  function safeSetLocalStorage(key, valueObj) {
+    try {
+      localStorage.setItem(key, JSON.stringify(valueObj));
+      return true;
+    } catch (storageErr) {
+      console.warn("localStorage容量上限のため軽量版キャッシュを保存します", storageErr);
+      try {
+        if (Array.isArray(valueObj)) {
+          const slim = valueObj.map(f => ({
+            ...f,
+            photos: Array.isArray(f.photos)
+              ? f.photos.filter(p => p && !String(p.url || p.dataUrl || "").startsWith("data:"))
+              : [],
+            customData: f.customData ? { ...f.customData, photos: undefined } : {}
+          }));
+          localStorage.setItem(key, JSON.stringify(slim));
+          return true;
+        }
+      } catch (e2) {}
+      return false;
+    }
+  }
 
   function getActiveAreas() {
     if (Array.isArray(CFG.AREAS) && CFG.AREAS.length > 0) {
@@ -1029,9 +963,6 @@
     return "fac_" + Date.now() + "_" + seq + "_" + Math.random().toString(36).slice(2, 6);
   }
 
-  // =========================================================================
-  // 診療時間表（item.clinicSchedule）の正規化・CSV変換・HTML描画
-  // =========================================================================
   function createDefaultClinicSchedule() {
     return {
       amHours: "9:00〜12:30\n【受付 12:00まで】",
@@ -1201,9 +1132,6 @@
     `;
   }
 
-  // =========================================================================
-  // 新規登録・編集モーダル内 診療時間表ビルダー
-  // =========================================================================
   function renderModalClinicScheduleBuilderUI() {
     const box = document.getElementById("modalClinicScheduleBuilder");
     if (!box || !modalDraftClinicSchedule) return;
@@ -1268,9 +1196,6 @@
     renderModalClinicScheduleBuilderUI();
   };
 
-  // =========================================================================
-  // サービス別「一覧表示項目マスタ」（選択肢単位でON/OFF・並べ替え）
-  // =========================================================================
   function getDefaultDisplayCatalog(schema) {
     ensureClinicFilterGroup(schema);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
@@ -1443,16 +1368,16 @@
     showToast("一覧表示項目の設定を保存しました");
   }
 
-  // =========================================================================
-  // Google Drive ファイルアップロード共通ヘルパー
-  // =========================================================================
   async function uploadDataUrlToDrive(dataUrl, fileName, mimeType) {
     if (!CFG.GAS_API_URL) return dataUrl;
+    const schema = window.PAGE_SCHEMA || {};
+    const bucket = (schema.photoUpload && schema.photoUpload.bucket) || getCurrentBucket();
     const res = await fetch(CFG.GAS_API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
         action: "upload_file",
+        bucket: bucket,
         fileName: fileName,
         mimeType: mimeType,
         dataUrl: dataUrl
@@ -1763,23 +1688,9 @@
 
         if (data.masters && typeof data.masters === "object") {
           bucketMasters = data.masters;
-          try {
-            localStorage.setItem(masterKey, JSON.stringify(bucketMasters));
-          } catch (e) {}
+          safeSetLocalStorage(masterKey, bucketMasters);
         }
-        try {
-          localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
-        } catch (storageErr) {
-          console.warn("localStorage容量上限のため軽量版キャッシュを保存します", storageErr);
-          try {
-            const slim = allFacilities.map(f => ({
-              ...f,
-              photos: Array.isArray(f.photos) ? f.photos.filter(p => p && !String(p.url || p.dataUrl || "").startsWith("data:")) : [],
-              customData: f.customData ? { ...f.customData, photos: undefined } : {}
-            }));
-            localStorage.setItem(bucketKey, JSON.stringify(slim));
-          } catch (e2) {}
-        }
+        safeSetLocalStorage(bucketKey, allFacilities);
         initSidebarFilters(schema);
         applyFilters();
         checkHashAndOpenDetail();
@@ -1797,19 +1708,7 @@
   async function saveToCloud() {
     const bucket = getCurrentBucket();
     const bucketKey = getCurrentBucketStorageKey();
-    try {
-      localStorage.setItem(bucketKey, JSON.stringify(allFacilities));
-    } catch (storageErr) {
-      console.warn("localStorage容量上限のため軽量版キャッシュを保存します", storageErr);
-      try {
-        const slim = allFacilities.map(f => ({
-          ...f,
-          photos: Array.isArray(f.photos) ? f.photos.filter(p => p && !String(p.url || p.dataUrl || "").startsWith("data:")) : [],
-          customData: f.customData ? { ...f.customData, photos: undefined } : {}
-        }));
-        localStorage.setItem(bucketKey, JSON.stringify(slim));
-      } catch (e2) {}
-    }
+    safeSetLocalStorage(bucketKey, allFacilities);
     if (!CFG.GAS_API_URL) return;
     setSyncBadge("loading", "保存中...");
     try {
@@ -1835,9 +1734,7 @@
 
   async function saveMastersToCloud() {
     const bucket = getCurrentBucket();
-    try {
-      localStorage.setItem(getCurrentMastersStorageKey(), JSON.stringify(bucketMasters));
-    } catch (e) {}
+    safeSetLocalStorage(getCurrentMastersStorageKey(), bucketMasters);
     if (!CFG.GAS_API_URL) return;
     setSyncBadge("loading", "設定保存中...");
     try {
@@ -2064,12 +1961,10 @@
         </main>
       </div>
 
-      <!-- 事業所詳細モーダル -->
       <div id="detailModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/65 flex items-center justify-center p-2 sm:p-5">
         <div id="detailModalContent" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"></div>
       </div>
 
-      <!-- サービス別「一覧表示項目マスタ」設定モーダル -->
       <div id="displayMasterModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-2 sm:p-5">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
           <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-indigo-50/70">
@@ -2104,7 +1999,6 @@
         </div>
       </div>
 
-      <!-- 新規登録・編集モーダル -->
       <div id="facilityModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-2 sm:p-5">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
           <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -2278,7 +2172,6 @@
         </div>
       </div>
 
-      <!-- 全画面写真ライトボックス -->
       <div id="photoLightbox" class="hidden fixed inset-0 z-[70] bg-black/95 flex flex-col justify-between select-none">
         <div class="px-4 py-3 flex items-center justify-between text-white bg-black/50">
           <div class="flex items-center gap-2 min-w-0">
@@ -2293,7 +2186,7 @@
           <button type="button" id="lightboxPrevBtn" class="absolute left-4 z-10 w-11 h-11 rounded-full bg-white/20 hover:bg-white/40 text-white flex items-center justify-center">
             <i class="fa-solid fa-chevron-left text-lg"></i>
           </button>
-          <img id="lightboxImg" src="" alt="拡大写真" class="max-w-full max-h-[82vh] object-contain rounded-lg shadow-2xl" />
+          <img id="lightboxImg" src="" alt="拡大写真" onerror="window.__handleBrokenImage(this)" class="max-w-full max-h-[82vh] object-contain rounded-lg shadow-2xl" />
           <button type="button" id="lightboxNextBtn" class="absolute right-4 z-10 w-11 h-11 rounded-full bg-white/20 hover:bg-white/40 text-white flex items-center justify-center">
             <i class="fa-solid fa-chevron-right text-lg"></i>
           </button>
@@ -2301,7 +2194,6 @@
         <div id="lightboxCaption" class="px-4 py-2.5 text-center text-xs text-white/80 bg-black/50 truncate"></div>
       </div>
 
-      <!-- CSV入出力モーダル -->
       <div id="csvModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-2 sm:p-5">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
           <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -2364,7 +2256,6 @@
         </div>
       </div>
 
-      <!-- 一括削除モーダル -->
       <div id="bulkDeleteModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-2 sm:p-5">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
           <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-rose-50">
@@ -2463,6 +2354,10 @@
     addrInput.addEventListener("change", runAutoAreaDetect);
     addrInput.addEventListener("blur", runAutoAreaDetect);
 
+    const photoUploadCfg = schema.photoUpload || {};
+    const maxDim = Number(photoUploadCfg.maxDim) || 1600;
+    const quality = Number(photoUploadCfg.quality) || 0.82;
+
     document.getElementById("formPhotosInput").onchange = async e => {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
@@ -2472,9 +2367,10 @@
       try {
         for (const f of files) {
           try {
-            const compressed = await compressImageToDataUrl(f, 1600, 0.82);
+            const compressed = await compressImageToDataUrl(f, maxDim, quality);
             const driveUrl = await uploadDataUrlToDrive(compressed, f.name, "image/jpeg");
-            draftPhotos.push({ name: f.name, url: driveUrl, dataUrl: driveUrl });
+            const displayUrl = normalizeDisplayImageUrl(driveUrl);
+            draftPhotos.push({ name: f.name, url: displayUrl, dataUrl: displayUrl });
             renderDraftMediaPreviews();
           } catch (err) {
             console.error(err);
@@ -2563,6 +2459,8 @@
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
           resolve(canvas.toDataURL("image/jpeg", quality));
         };
@@ -2588,13 +2486,16 @@
     const aBox = document.getElementById("formAttachmentsPreview");
 
     pBox.innerHTML = draftPhotos.length
-      ? draftPhotos.map((p, i) => `
-          <div class="relative aspect-video rounded-lg overflow-hidden border border-slate-300 bg-slate-200">
-            <img src="${p.url || p.dataUrl}" class="w-full h-full object-cover" />
-            <span class="absolute bottom-0.5 left-1 px-1.5 rounded bg-black/65 text-white text-[10px]">${i + 1}枚目</span>
-            <button type="button" onclick="window.__rmFacPhoto(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-          </div>
-        `).join("")
+      ? draftPhotos.map((p, i) => {
+          const src = normalizeDisplayImageUrl(p.url || p.dataUrl || p.src || "");
+          return `
+            <div class="relative aspect-video rounded-lg overflow-hidden border border-slate-300 bg-slate-100">
+              <img src="${src}" onerror="window.__handleBrokenImage(this)" class="w-full h-full object-cover" />
+              <span class="absolute bottom-0.5 left-1 px-1.5 rounded bg-black/65 text-white text-[10px]">${i + 1}枚目</span>
+              <button type="button" onclick="window.__rmFacPhoto(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+          `;
+        }).join("")
       : `<div class="col-span-full text-[11px] text-slate-400 py-1">まだ写真が添付されていません</div>`;
 
     aBox.innerHTML = draftAttachments.length
@@ -2616,9 +2517,13 @@
     const list = Array.isArray(item.photos) ? item.photos : (Array.isArray(cd.photos) ? cd.photos : []);
     return list
       .map((p, i) => {
-        if (typeof p === "string") return { name: `写真${i + 1}`, url: p, dataUrl: p };
-        const src = p && (p.url || p.dataUrl || p.src);
-        if (src) return { name: p.name || `写真${i + 1}`, url: src, dataUrl: src };
+        if (typeof p === "string") {
+          const norm = normalizeDisplayImageUrl(p);
+          return norm ? { name: `写真${i + 1}`, url: norm, dataUrl: norm } : null;
+        }
+        const rawSrc = p && (p.url || p.dataUrl || p.src);
+        const norm = normalizeDisplayImageUrl(rawSrc);
+        if (norm) return { name: p.name || `写真${i + 1}`, url: norm, dataUrl: norm };
         return null;
       })
       .filter(Boolean);
@@ -2677,15 +2582,14 @@
   function renderLightbox() {
     const cur = lightboxState.photos[lightboxState.index];
     if (!cur) return;
+    const imgEl = document.getElementById("lightboxImg");
+    imgEl.dataset.fallbackApplied = "0";
     document.getElementById("lightboxCounter").textContent = `${lightboxState.index + 1} / ${lightboxState.photos.length}`;
     document.getElementById("lightboxTitle").textContent = lightboxState.title;
-    document.getElementById("lightboxImg").src = cur.url || cur.dataUrl;
+    imgEl.src = normalizeDisplayImageUrl(cur.url || cur.dataUrl || "");
     document.getElementById("lightboxCaption").textContent = cur.name || "";
   }
 
-  // =========================================================================
-  // 事業所詳細モーダル（#detail=ID ハッシュURL共有・コピー対応）
-  // =========================================================================
   window.__openDetailModal = (id) => {
     renderDetailModal(id, true);
   };
@@ -2798,7 +2702,7 @@
               ${photos.map((p, idx) => `
                 <button type="button" onclick="window.__openFacLightbox('${item.id}', ${idx})"
                   class="group relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-100 text-left">
-                  <img src="${p.url || p.dataUrl}" class="w-full h-full object-cover group-hover:scale-105 transition" />
+                  <img src="${p.url || p.dataUrl}" onerror="window.__handleBrokenImage(this)" class="w-full h-full object-cover group-hover:scale-105 transition" />
                   <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] font-bold">${idx + 1}枚目</span>
                 </button>
               `).join("")}
@@ -3473,8 +3377,8 @@
             <div class="h-1.5 w-full ${sub.bar}"></div>
 
             ${photos.length > 0 ? `
-              <div class="relative h-48 sm:h-56 bg-slate-900 overflow-hidden group">
-                <img src="${curPhoto.url || curPhoto.dataUrl}" onclick="window.__openFacLightbox('${item.id}', ${curIdx})"
+              <div class="relative h-48 sm:h-56 bg-slate-100 overflow-hidden group">
+                <img src="${curPhoto.url || curPhoto.dataUrl}" onerror="window.__handleBrokenImage(this)" onclick="window.__openFacLightbox('${item.id}', ${curIdx})"
                   class="w-full h-full object-cover cursor-zoom-in transition" />
                 <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-bold">
                   <i class="fa-solid fa-camera mr-1"></i>${curIdx + 1} / ${photos.length}枚
@@ -3652,10 +3556,11 @@
 
     try {
       for (let i = 0; i < draftPhotos.length; i++) {
-        const src = draftPhotos[i].url || draftPhotos[i].dataUrl || "";
+        const src = draftPhotos[i].url || draftPhotos[i].dataUrl || draftPhotos[i].src || "";
         if (src.startsWith("data:")) {
           const url = await uploadDataUrlToDrive(src, draftPhotos[i].name || `photo_${i + 1}.jpg`, "image/jpeg");
-          draftPhotos[i] = { ...draftPhotos[i], url, dataUrl: url };
+          const displayUrl = normalizeDisplayImageUrl(url);
+          draftPhotos[i] = { ...draftPhotos[i], url: displayUrl, dataUrl: displayUrl };
         }
       }
       for (let i = 0; i < draftAttachments.length; i++) {
@@ -3790,15 +3695,12 @@
       showToast("保存しました");
     } catch (err) {
       console.error(err);
-      showToast("保存中にエラーが発生しました");
+      showToast("保存中にエラーが発生しました: " + (err.message || err));
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
   }
 
-  // =========================================================================
-  // CSV 入出力機能（サービス別出力 ＋ 全事業所一括CSV出力）
-  // =========================================================================
   function getCsvColumnDefs() {
     const schema = window.PAGE_SCHEMA;
     ensureClinicFilterGroup(schema);
@@ -4258,9 +4160,6 @@
     showToast(`${count} 件のCSVデータを一括取り込みしました`);
   }
 
-  // =========================================================================
-  // 一括削除機能
-  // =========================================================================
   function openBulkDeleteModal() {
     const list = getServiceFacilities();
     const container = document.getElementById("bulkDeleteList");
