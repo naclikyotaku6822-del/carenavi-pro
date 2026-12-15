@@ -1,5 +1,5 @@
 // =========================================================================
-// ケアナビ Pro 共通エンジン (service_engine.js) 完全版
+// ケアナビ Pro 共通エンジン (service_engine.js) 完全版 [1/2 前半]
 // ※ 長崎市町名別地域包括支援センター一覧（R5.10.1現在）完全内蔵・住所自動判定対応
 // ※ 全事業所一括CSVダウンロード機能（各サービス画面＆トップ画面対応）
 // ※ 病院・診療所（byouin_shinryojo）＆ 歯科（shika）両対応
@@ -7,6 +7,7 @@
 // ※ 買い物支援・自費代行（kaimono_jihi）9項目支援メニュー＆旧ラベル自動変換対応
 // ※ 有料老人ホーム 月額費用「最低〜最高（万円）」2か所入力・費用帯絞り込み・並び替え対応
 // ※ sonota（配食・介護タクシー・買い物支援/自費）種別判定拡張・localStorage容量対策対応
+// ※ Google Drive 画像URL正規化・段階フォールバック対応
 // =========================================================================
 (function () {
   const DEFAULT_AREAS = [
@@ -34,7 +35,6 @@
     "他"
   ];
 
-  // 医療処置・管理を除外するバケット・サービスID
   const NO_MEDICAL_CARE_BUCKETS = ["sonota", "fukushi_yougu"];
   const NO_MEDICAL_CARE_SERVICE_IDS = [
     "kaimono_jihi", "haishoku", "isou_taxi", "ribiyou", "chiiki_salon",
@@ -42,7 +42,6 @@
     "fukushi_yougu_taiyo", "fukushi_yougu_hanbai", "jutaku_kaishu"
   ];
 
-  // 買い物支援・自費代行 支援メニュー（9項目）＋旧ラベル互換マップ
   const KAIMONO_SUPPORT_OPTIONS = [
     "買い物代行",
     "移動スーパー・巡回販売",
@@ -79,7 +78,6 @@
     return out;
   }
 
-  // 対応可能な医療処置・管理（13項目＋その他自由記入）
   const MEDICAL_CARE_FIELD_KEY = "medicalCare";
   const MEDICAL_CARE_FREE_KEY = "medicalCare_custom";
   const MEDICAL_CARE_LABEL = "対応可能な医療処置・管理";
@@ -100,7 +98,6 @@
     "麻薬を用いた疼痛管理"
   ];
 
-  // 月額費用（最低〜最高・万円）ヘルパー
   const MONTHLY_FEE_MIN_KEY = "monthlyFeeMin";
   const MONTHLY_FEE_MAX_KEY = "monthlyFeeMax";
   const COST_BAND_OPTIONS = [
@@ -179,7 +176,6 @@
     return Boolean(field && field.type === "minMaxManYen");
   }
 
-  // 長崎市町名別地域包括支援センター一覧（R5.10.1現在）判定ルール
   const NAGASAKI_HOUKATSU_RULES = [
     ["相生町", null, "大浦"], ["相川町", null, "小江原・式見"], ["青山町", null, "緑が丘"],
     ["赤首町", null, "三重・外海"], ["赤迫", [1, 3], "岩屋"], ["秋月町", null, "西部"],
@@ -300,15 +296,15 @@
     ["緑町", null, "江平・山里"], ["平山台", [1, 2], "土井首"], ["緑が丘町", null, "緑が丘"],
     ["平山町", null, "土井首"], ["みなと坂", [1, 2], "西部"], ["光町", null, "江平・山里"],
     ["南町", null, "大浦"], ["南が丘町", null, "大浦"], ["夫婦川町", null, "片淵・長崎"],
-    ["南山手町", null, "大浦"], ["深堀町", [1, 6], "深堀・香焼"], ["三原", [1, 1], "江平・山里"],
-    ["福田本町", null, "西部"], ["三原", [2, 3], "西浦上・三川"], ["富士見町", null, "淵"],
-    ["宮崎町", null, "南部"], ["淵町", null, "淵"], ["宮摺町", null, "小島・茂木"],
-    ["船石町", null, "東長崎"], ["三芳町", null, "緑が丘"], ["船大工町", null, "大浦"],
-    ["古町", null, "片淵・長崎"], ["向町", null, "小江原・式見"], ["古川町", null, "桜馬場"],
-    ["目覚町", null, "江平・山里"], ["女の都", [1, 4], "西浦上・三川"],
-    ["深堀", [1, 6], "深堀・香焼"], ["伊王島", [1, 2], "深堀・香焼"], ["上黒崎", null, "三重・外海"],
-    ["牧野", null, "小江原・式見"], ["神浦", null, "三重・外海"], ["小ヶ倉", [1, 3], "戸町・小ヶ倉"],
-    ["中園", null, "西浦上・三川"], ["緑が丘", null, "緑が丘"]
+    ["南山手町", null, "大浦"], ['深堀町', [1, 6], '深堀・香焼'], ['三原', [1, 1], '江平・山里'],
+    ['福田本町', null, '西部'], ['三原', [2, 3], '西浦上・三川'], ['富士見町', null, '淵'],
+    ['宮崎町', null, '南部'], ['淵町', null, '淵'], ['宮摺町', null, '小島・茂木'],
+    ['船石町', null, '東長崎'], ['三芳町', null, '緑が丘'], ['船大工町', null, '大浦'],
+    ['古町', null, '片淵・長崎'], ['向町', null, '小江原・式見'], ['古川町', null, '桜馬場'],
+    ['目覚町', null, '江平・山里'], ['女の都', [1, 4], '西浦上・三川'],
+    ['深堀', [1, 6], '深堀・香焼'], ['伊王島', [1, 2], '深堀・香焼'], ['上黒崎', null, '三重・外海'],
+    ['牧野', null, '小江原・式見'], ['神浦', null, '三重・外海'], ['小ヶ倉', [1, 3], '戸町・小ヶ倉'],
+    ['中園', null, '西浦上・三川'], ['緑が丘', null, '緑が丘']
   ].sort((a, b) => b[0].length - a[0].length);
 
   function detectHoukatsuFromAddress(address) {
@@ -345,7 +341,6 @@
     const fallback = best.find(r => !r[1]);
     return fallback ? fallback[2] : "";
   }
-
   const MATRIX_DAYS = ["月", "火", "水", "木", "金", "土"];
   const MATRIX_CELL_STATES = ["○", "休診", "予約", "△", "○ ※1", "予約 ※2", "—"];
   const CLINIC_SCHEDULE_SERVICES = ["byouin_shinryojo", "shika"];
@@ -725,6 +720,28 @@
   if (typeof CFG.detectHoukatsuByAddress !== "function") {
     CFG.detectHoukatsuByAddress = detectHoukatsuFromAddress;
   }
+
+  function resolveSafeImageUrl(rawUrl, size = "w1200") {
+    const s = String(rawUrl || "").trim();
+    if (!s) return "";
+    if (typeof CFG.resolveImageUrl === "function") {
+      return CFG.resolveImageUrl(s, size);
+    }
+    const m = s.match(/\/file\/d\/([a-zA-Z0-9_-]{10,})/) || s.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+    if (m && m[1]) {
+      return `https://drive.google.com/thumbnail?id=${encodeURIComponent(m[1])}&sz=${encodeURIComponent(size)}`;
+    }
+    return s;
+  }
+
+  function getImageOnErrorAttr(rawUrl) {
+    const escapedRaw = escapeHtml(String(rawUrl || ""));
+    if (typeof CFG.handleImageError === "function") {
+      return `data-raw-url="${escapedRaw}" onerror="window.CARENAVI_CONFIG.handleImageError(this, this.dataset.rawUrl)"`;
+    }
+    return `data-raw-url="${escapedRaw}" onerror="this.onerror=null; this.style.opacity='0.35';"`;
+  }
+
   window.detectHoukatsuFromAddress = detectHoukatsuFromAddress;
   window.MEDICAL_CARE_OPTIONS = [...MEDICAL_CARE_OPTIONS];
   window.MEDICAL_CARE_OTHER_LABEL = MEDICAL_CARE_OTHER_LABEL;
@@ -1029,9 +1046,6 @@
     return "fac_" + Date.now() + "_" + seq + "_" + Math.random().toString(36).slice(2, 6);
   }
 
-  // =========================================================================
-  // 診療時間表（item.clinicSchedule）の正規化・CSV変換・HTML描画
-  // =========================================================================
   function createDefaultClinicSchedule() {
     return {
       amHours: "9:00〜12:30\n【受付 12:00まで】",
@@ -1201,9 +1215,6 @@
     `;
   }
 
-  // =========================================================================
-  // 新規登録・編集モーダル内 診療時間表ビルダー
-  // =========================================================================
   function renderModalClinicScheduleBuilderUI() {
     const box = document.getElementById("modalClinicScheduleBuilder");
     if (!box || !modalDraftClinicSchedule) return;
@@ -1268,9 +1279,6 @@
     renderModalClinicScheduleBuilderUI();
   };
 
-  // =========================================================================
-  // サービス別「一覧表示項目マスタ」（選択肢単位でON/OFF・並べ替え）
-  // =========================================================================
   function getDefaultDisplayCatalog(schema) {
     ensureClinicFilterGroup(schema);
     const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
@@ -1443,9 +1451,6 @@
     showToast("一覧表示項目の設定を保存しました");
   }
 
-  // =========================================================================
-  // Google Drive ファイルアップロード共通ヘルパー
-  // =========================================================================
   async function uploadDataUrlToDrive(dataUrl, fileName, mimeType) {
     if (!CFG.GAS_API_URL) return dataUrl;
     const res = await fetch(CFG.GAS_API_URL, {
@@ -2588,13 +2593,17 @@
     const aBox = document.getElementById("formAttachmentsPreview");
 
     pBox.innerHTML = draftPhotos.length
-      ? draftPhotos.map((p, i) => `
-          <div class="relative aspect-video rounded-lg overflow-hidden border border-slate-300 bg-slate-200">
-            <img src="${p.url || p.dataUrl}" class="w-full h-full object-cover" />
-            <span class="absolute bottom-0.5 left-1 px-1.5 rounded bg-black/65 text-white text-[10px]">${i + 1}枚目</span>
-            <button type="button" onclick="window.__rmFacPhoto(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-          </div>
-        `).join("")
+      ? draftPhotos.map((p, i) => {
+          const rawSrc = p.url || p.dataUrl || "";
+          const dispSrc = resolveSafeImageUrl(rawSrc, "w600");
+          return `
+            <div class="relative aspect-video rounded-lg overflow-hidden border border-slate-300 bg-slate-200">
+              <img src="${escapeHtml(dispSrc)}" ${getImageOnErrorAttr(rawSrc)} class="w-full h-full object-cover" />
+              <span class="absolute bottom-0.5 left-1 px-1.5 rounded bg-black/65 text-white text-[10px]">${i + 1}枚目</span>
+              <button type="button" onclick="window.__rmFacPhoto(${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+          `;
+        }).join("")
       : `<div class="col-span-full text-[11px] text-slate-400 py-1">まだ写真が添付されていません</div>`;
 
     aBox.innerHTML = draftAttachments.length
@@ -2616,9 +2625,15 @@
     const list = Array.isArray(item.photos) ? item.photos : (Array.isArray(cd.photos) ? cd.photos : []);
     return list
       .map((p, i) => {
-        if (typeof p === "string") return { name: `写真${i + 1}`, url: p, dataUrl: p };
-        const src = p && (p.url || p.dataUrl || p.src);
-        if (src) return { name: p.name || `写真${i + 1}`, url: src, dataUrl: src };
+        if (typeof p === "string") {
+          const s = p.trim();
+          return s ? { name: `写真${i + 1}`, url: s, dataUrl: s } : null;
+        }
+        const src = p && (p.url || p.dataUrl || p.src || p.driveUrl || p.fileId || p.driveId);
+        if (src) {
+          const s = String(src).trim();
+          return { name: p.name || `写真${i + 1}`, url: s, dataUrl: s };
+        }
         return null;
       })
       .filter(Boolean);
@@ -2677,15 +2692,23 @@
   function renderLightbox() {
     const cur = lightboxState.photos[lightboxState.index];
     if (!cur) return;
+    const rawSrc = cur.url || cur.dataUrl || "";
+    const imgEl = document.getElementById("lightboxImg");
     document.getElementById("lightboxCounter").textContent = `${lightboxState.index + 1} / ${lightboxState.photos.length}`;
     document.getElementById("lightboxTitle").textContent = lightboxState.title;
-    document.getElementById("lightboxImg").src = cur.url || cur.dataUrl;
+    if (imgEl) {
+      imgEl.dataset.fbStep = "0";
+      imgEl.dataset.rawUrl = rawSrc;
+      imgEl.onerror = () => {
+        if (typeof CFG.handleImageError === "function") {
+          CFG.handleImageError(imgEl, rawSrc);
+        }
+      };
+      imgEl.src = resolveSafeImageUrl(rawSrc, "w1600");
+    }
     document.getElementById("lightboxCaption").textContent = cur.name || "";
   }
 
-  // =========================================================================
-  // 事業所詳細モーダル（#detail=ID ハッシュURL共有・コピー対応）
-  // =========================================================================
   window.__openDetailModal = (id) => {
     renderDetailModal(id, true);
   };
@@ -2795,13 +2818,17 @@
           <div class="space-y-2">
             <div class="text-xs font-bold text-slate-600"><i class="fa-solid fa-images text-emerald-600 mr-1"></i>事業所・設備写真（${photos.length}枚・クリックで拡大）</div>
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-              ${photos.map((p, idx) => `
-                <button type="button" onclick="window.__openFacLightbox('${item.id}', ${idx})"
-                  class="group relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-100 text-left">
-                  <img src="${p.url || p.dataUrl}" class="w-full h-full object-cover group-hover:scale-105 transition" />
-                  <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] font-bold">${idx + 1}枚目</span>
-                </button>
-              `).join("")}
+              ${photos.map((p, idx) => {
+                const rawSrc = p.url || p.dataUrl || "";
+                const dispSrc = resolveSafeImageUrl(rawSrc, "w800");
+                return `
+                  <button type="button" onclick="window.__openFacLightbox('${item.id}', ${idx})"
+                    class="group relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-100 text-left">
+                    <img src="${escapeHtml(dispSrc)}" ${getImageOnErrorAttr(rawSrc)} class="w-full h-full object-cover group-hover:scale-105 transition" />
+                    <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] font-bold">${idx + 1}枚目</span>
+                  </button>
+                `;
+              }).join("")}
             </div>
           </div>
         ` : ""}
@@ -3244,6 +3271,8 @@
       const attachments = getItemAttachments(item);
       const curIdx = Math.min(cardSlideIndex[item.id] || 0, Math.max(0, photos.length - 1));
       const curPhoto = photos[curIdx];
+      const rawPhotoSrc = curPhoto ? (curPhoto.url || curPhoto.dataUrl || "") : "";
+      const dispPhotoSrc = curPhoto ? resolveSafeImageUrl(rawPhotoSrc, "w1200") : "";
 
       const orderedBlocks = [];
       const renderedOptionGroups = new Set();
@@ -3311,7 +3340,7 @@
             orderedBlocks.push(`
               <div class="text-xs text-slate-700">
                 <i class="fa-solid fa-location-dot text-rose-500 mr-1.5"></i>${escapeHtml(item.address)}
-                <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}" target="_blank" rel="noopener noreferrer" class="ml-1.5 text-teal-700 font-bold hover:underline">[地図]</a>
+                <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}" target="_blank" rel="noopener noreferrer" class="ml-1.5 text-teal-700 font-bold hover:underline">地図</a>
               </div>
             `);
           }
@@ -3321,8 +3350,8 @@
         if (cfgItem.id === "base:areaText") {
           if (item.areaText) {
             orderedBlocks.push(`
-              <div class="text-xs text-slate-600">
-                <i class="fa-solid fa-map text-slate-400 mr-1.5"></i>対応: ${escapeHtml(item.areaText)}
+              <div class="text-xs text-slate-700">
+                <i class="fa-solid fa-map-pin text-teal-600 mr-1.5"></i>対応エリア: ${escapeHtml(item.areaText)}
               </div>
             `);
           }
@@ -3330,9 +3359,9 @@
         }
 
         if (cfgItem.id === "base:clinicSchedule") {
-          if (enableClinicSchedule && item.clinicSchedule) {
-            const tbl = renderClinicScheduleTableHtml(item.clinicSchedule, true);
-            if (tbl) orderedBlocks.push(tbl);
+          if (enableClinicSchedule) {
+            const schedHtml = renderClinicScheduleTableHtml(item.clinicSchedule, true);
+            if (schedHtml) orderedBlocks.push(schedHtml);
           }
           return;
         }
@@ -3340,8 +3369,8 @@
         if (cfgItem.id === "base:hours") {
           if (!hideHoursAndHolidays && item.hours) {
             orderedBlocks.push(`
-              <div class="text-xs text-slate-600">
-                <i class="fa-regular fa-clock text-slate-400 mr-1.5"></i>営業: ${escapeHtml(item.hours)}
+              <div class="text-xs text-slate-700">
+                <i class="fa-solid fa-clock text-slate-400 mr-1.5"></i>営業時間: ${escapeHtml(item.hours)}
               </div>
             `);
           }
@@ -3351,8 +3380,8 @@
         if (cfgItem.id === "base:holidays") {
           if (!hideHoursAndHolidays && item.holidays) {
             orderedBlocks.push(`
-              <div class="text-xs text-slate-600">
-                <i class="fa-regular fa-calendar-xmark text-slate-400 mr-1.5"></i>定休: ${escapeHtml(item.holidays)}
+              <div class="text-xs text-slate-700">
+                <i class="fa-solid fa-calendar-xmark text-slate-400 mr-1.5"></i>定休日: ${escapeHtml(item.holidays)}
               </div>
             `);
           }
@@ -3362,15 +3391,15 @@
         if (cfgItem.id === "base:attachments") {
           if (attachments.length > 0) {
             orderedBlocks.push(`
-              <div class="pt-0.5 flex flex-wrap gap-1.5">
+              <div class="flex flex-wrap gap-1.5 pt-0.5">
                 ${attachments.map(att => {
                   const src = att.url || att.dataUrl;
                   const isExternalUrl = !String(src).startsWith("data:");
                   return `
                     <a href="${src}" ${isExternalUrl ? 'target="_blank" rel="noopener noreferrer"' : `download="${escapeHtml(att.name)}" target="_blank"`}
-                      class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-medium">
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold">
                       <i class="fa-solid fa-file-arrow-down text-blue-600"></i>
-                      <span class="max-w-[150px] truncate">${escapeHtml(att.name)}</span>
+                      <span class="truncate max-w-[200px]">${escapeHtml(att.name)}</span>
                     </a>
                   `;
                 }).join("")}
@@ -3383,7 +3412,9 @@
         if (cfgItem.id === "base:memo") {
           if (item.memo) {
             orderedBlocks.push(`
-              <div class="bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-2 text-xs text-slate-700 whitespace-pre-line">${escapeHtml(item.memo)}</div>
+              <div class="text-xs bg-amber-50/80 border border-amber-200/80 rounded-lg p-2.5 text-slate-700 whitespace-pre-line">
+                ${escapeHtml(item.memo)}
+              </div>
             `);
           }
           return;
@@ -3394,148 +3425,141 @@
           if (renderedOptionGroups.has(fKey)) return;
           renderedOptionGroups.add(fKey);
 
-          const isMed = fKey === MEDICAL_CARE_FIELD_KEY;
+          const isMed = fKey === MEDICAL_CARE_FIELD_KEY || fKey === "medicalProcedures" || fKey === "medicalCareItems";
+          const allowedSet = visibleOptionLookup[fKey];
           const rawVal = isMed ? extractMedicalCareForItem(item) : cd[fKey];
-          const fieldDef = (schema.formFields || []).find(ff => ff && ff.key === fKey);
-          const groupLabel = formatSchemaLabel((fieldDef && fieldDef.label) || cfgItem.group || "");
-          const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : ((fieldDef && fieldDef.freeTextKey) || getDepartmentCustomKey(fKey));
-          const freeTokens = isMed
-            ? (getMedicalCareFreeTextForItem(item) ? getMedicalCareFreeTextForItem(item).split(/[、,;；]+/).map(s => s.trim()).filter(Boolean) : [])
-            : parseDepartmentTokens(cd[freeKey]);
+          const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : getDepartmentCustomKey(fKey);
+          const freeVal = isMed ? getMedicalCareFreeTextForItem(item) : cd[freeKey];
+          const hasOtherMed = isMed && hasOtherMedicalCare(item);
 
-          const allowedSet = visibleOptionLookup[fKey] || new Set();
-          const expanded = expandLegacyValues(Array.isArray(rawVal) ? rawVal : []).filter(v => allowedSet.has(v));
+          let chips = [];
+          if (Array.isArray(rawVal) && rawVal.length > 0) {
+            chips = expandLegacyValues(rawVal).filter(v => {
+              if (!allowedSet) return true;
+              if (allowedSet.has(v)) return true;
+              if (isMed && allowedSet.has(MEDICAL_CARE_OTHER_LABEL) && !MEDICAL_CARE_OPTIONS.includes(v)) {
+                return true;
+              }
+              return false;
+            });
+          }
 
-          const orderedSelected = resolvedDisplayItems
-            .filter(d => d.id.startsWith(`option:${fKey}:`) && d.visible && expanded.includes(d.optionValue))
-            .map(d => d.optionValue);
+          if (isMed && hasOtherMed && (!allowedSet || allowedSet.has(MEDICAL_CARE_OTHER_LABEL))) {
+            const labelText = freeVal
+              ? `${MEDICAL_CARE_OTHER_LABEL}：${freeVal}`
+              : MEDICAL_CARE_OTHER_LABEL;
+            if (!chips.includes(labelText)) {
+              chips.push(labelText);
+            }
+          } else if (typeof freeVal === "string" && freeVal.trim()) {
+            freeVal.split(/[;；、,／/・\n]+/).map(s => s.trim()).filter(Boolean).forEach(s => {
+              if (!chips.includes(s)) chips.push(s);
+            });
+          }
 
-          const otherAllowed = !isMed || allowedSet.has(MEDICAL_CARE_OTHER_LABEL);
-          const customOnlyTags = otherAllowed
-            ? freeTokens.filter(t => !orderedSelected.includes(t))
-            : [];
-          const finalTags = Array.from(new Set([...(orderedSelected.length > 0 ? orderedSelected : expanded), ...customOnlyTags]));
-          if (finalTags.length === 0) return;
-
-          orderedBlocks.push(`
-            <div class="text-xs text-slate-700 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-              ${groupLabel ? `<span class="font-bold text-slate-600 shrink-0">${escapeHtml(groupLabel)}：</span>` : ""}
-              <span class="inline-flex flex-wrap items-center gap-1">
-                ${finalTags.map(v => `<span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-xs font-medium">${escapeHtml(v)}</span>`).join("")}
-              </span>
-            </div>
-          `);
+          if (chips.length > 0) {
+            const labelText = formatSchemaLabel(cfgItem.group);
+            orderedBlocks.push(`
+              <div class="space-y-1 pt-0.5">
+                <div class="text-[11px] font-bold text-slate-500">${escapeHtml(labelText)}</div>
+                <div class="flex flex-wrap gap-1">
+                  ${chips.map(v => `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${sub.badge}">${escapeHtml(v)}</span>`).join("")}
+                </div>
+              </div>
+            `);
+          }
           return;
         }
 
         if (cfgItem.id.startsWith("custom:")) {
-          const fieldDef = (schema.formFields || []).find(ff => ff && ff.key === cfgItem.fieldKey);
-          const lbl = formatSchemaLabel(cfgItem.shortLabel || cfgItem.label);
-
-          if (isMinMaxManYenField(fieldDef)) {
+          const fKey = cfgItem.fieldKey;
+          const fieldDef = (schema.formFields || []).find(f => f && f.key === fKey);
+          if (fieldDef && isMinMaxManYenField(fieldDef)) {
             const rangeText = formatMonthlyFeeRangeText(getMonthlyFeeRangeForItem(item));
             if (rangeText) {
+              const labelText = formatSchemaLabel(cfgItem.shortLabel || cfgItem.label);
               orderedBlocks.push(`
-                <div class="text-xs bg-teal-50/60 border border-teal-200 rounded-lg px-2.5 py-1.5">
-                  <span class="font-bold text-slate-700">${escapeHtml(lbl || "月額費用")}：</span>
-                  <span class="font-bold text-teal-900 font-mono">${escapeHtml(rangeText)}</span>
+                <div class="text-xs text-slate-700">
+                  <span class="font-bold text-slate-600">${escapeHtml(labelText)}:</span>
+                  <span class="font-bold text-slate-900 ml-1">${escapeHtml(rangeText)}</span>
                 </div>
               `);
             }
             return;
           }
 
-          const val = cd[cfgItem.fieldKey];
-          if (Array.isArray(val) && val.length > 0) {
-            const expanded = expandLegacyValues(val);
+          const val = cd[fKey];
+          if (typeof val === "string" && val.trim()) {
+            const labelText = formatSchemaLabel(cfgItem.shortLabel || cfgItem.label);
             orderedBlocks.push(`
-              <div class="text-xs text-slate-700 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-                ${lbl ? `<span class="font-bold text-slate-600 shrink-0">${escapeHtml(lbl)}：</span>` : ""}
-                <span class="inline-flex flex-wrap items-center gap-1">
-                  ${expanded.map(v => `<span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-xs font-medium">${escapeHtml(v)}</span>`).join("")}
-                </span>
-              </div>
-            `);
-          } else if (typeof val === "string" && val.trim()) {
-            orderedBlocks.push(`
-              <div class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
-                <span class="font-bold text-slate-600">${escapeHtml(lbl)}：</span>
-                <span class="text-slate-800">${escapeHtml(val)}</span>
+              <div class="text-xs text-slate-700">
+                <span class="font-bold text-slate-600">${escapeHtml(labelText)}:</span>
+                <span class="whitespace-pre-line">${escapeHtml(val)}</span>
               </div>
             `);
           }
         }
       });
 
+      const bodyHtml = orderedBlocks.join("");
+
       return `
-        <article class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col justify-between">
-          <div>
-            <div class="h-1.5 w-full ${sub.bar}"></div>
-
-            ${photos.length > 0 ? `
-              <div class="relative h-48 sm:h-56 bg-slate-900 overflow-hidden group">
-                <img src="${curPhoto.url || curPhoto.dataUrl}" onclick="window.__openFacLightbox('${item.id}', ${curIdx})"
-                  class="w-full h-full object-cover cursor-zoom-in transition" />
-                <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-bold">
-                  <i class="fa-solid fa-camera mr-1"></i>${curIdx + 1} / ${photos.length}枚
-                </span>
-                <button type="button" onclick="window.__openFacLightbox('${item.id}', ${curIdx})"
-                  class="absolute top-2.5 right-2.5 px-2 py-1 rounded bg-black/65 hover:bg-black/85 text-white text-xs">
-                  <i class="fa-solid fa-expand"></i>
+        <article class="bg-white rounded-2xl border border-slate-200 hover:border-teal-400 transition shadow-2xs overflow-hidden flex flex-col">
+          ${photos.length > 0 ? `
+            <div class="relative h-48 sm:h-52 bg-slate-100 border-b border-slate-200 overflow-hidden select-none">
+              <img src="${escapeHtml(dispPhotoSrc)}" ${getImageOnErrorAttr(rawPhotoSrc)} alt="${escapeHtml(item.name)}"
+                onclick="window.__openFacLightbox('${item.id}', ${curIdx})"
+                class="w-full h-full object-cover cursor-zoom-in" />
+              <button type="button" onclick="window.__openFacLightbox('${item.id}', ${curIdx})"
+                class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-black/65 hover:bg-black/80 text-white text-[11px] font-bold flex items-center gap-1">
+                <i class="fa-solid fa-expand"></i><span>拡大</span>
+              </button>
+              <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/65 text-white text-[11px] font-bold">
+                ${curIdx + 1} / ${photos.length} 枚目
+              </span>
+              ${photos.length > 1 ? `
+                <button type="button" onclick="event.stopPropagation(); window.__slideFacPhoto('${item.id}', -1)"
+                  class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center">
+                  <i class="fa-solid fa-chevron-left text-xs"></i>
                 </button>
-                ${photos.length > 1 ? `
-                  <button type="button" onclick="window.__slideFacPhoto('${item.id}', -1)"
-                    class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center">
-                    <i class="fa-solid fa-chevron-left text-xs"></i>
-                  </button>
-                  <button type="button" onclick="window.__slideFacPhoto('${item.id}', 1)"
-                    class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center">
-                    <i class="fa-solid fa-chevron-right text-xs"></i>
-                  </button>
-                ` : ""}
-              </div>
-            ` : ""}
-
-            <div class="p-4 sm:p-5 space-y-2.5">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="px-2 py-0.5 rounded text-xs font-bold border ${sub.badge}">${escapeHtml(sub.name)}</span>
-                  ${normArea ? `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">${escapeHtml(normArea)}</span>` : ""}
-                  ${driveInfo ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"><i class="fa-solid fa-car mr-1"></i>車 約${driveInfo.durationMin}分 (${driveInfo.distanceKm}km)</span>` : ""}
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  ${item.homepage ? `
-                    <a href="${escapeHtml(item.homepage)}" target="_blank" rel="noopener noreferrer"
-                      class="px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold flex items-center gap-1">
-                      <i class="fa-solid fa-globe"></i><span>HP</span>
-                    </a>
-                  ` : ""}
-                  <button type="button" onclick="window.__toggleFav('${item.id}')" class="text-lg">
-                    <i class="${item.favorite ? 'fa-solid fa-star text-amber-400' : 'fa-regular fa-star text-slate-300 hover:text-amber-400'}"></i>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <h3 class="text-base sm:text-lg font-bold text-slate-900">
-                  <button type="button" onclick="window.__openDetailModal('${item.id}')" class="text-left hover:text-teal-700 hover:underline transition">
-                    ${escapeHtml(item.name)}
-                  </button>
-                </h3>
-              </div>
-
-              ${orderedBlocks.join("")}
+                <button type="button" onclick="event.stopPropagation(); window.__slideFacPhoto('${item.id}', 1)"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center">
+                  <i class="fa-solid fa-chevron-right text-xs"></i>
+                </button>
+              ` : ""}
             </div>
+          ` : ""}
+
+          <div class="p-4 sm:p-5 flex-1 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${sub.badge}">${escapeHtml(sub.name)}</span>
+                  ${normArea ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700">${escapeHtml(normArea)}</span>` : ""}
+                  ${driveInfo ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200"><i class="fa-solid fa-car mr-1"></i>${escapeHtml(driveInfo.durationText)}</span>` : ""}
+                  ${photos.length > 0 ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-camera mr-1"></i>${photos.length}枚</span>` : ""}
+                  ${attachments.length > 0 ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200"><i class="fa-solid fa-paperclip mr-1"></i>${attachments.length}件</span>` : ""}
+                </div>
+                <button type="button" onclick="window.__openDetailModal('${item.id}')"
+                  class="text-left font-bold text-slate-900 hover:text-teal-700 text-base sm:text-lg leading-snug transition">
+                  ${escapeHtml(item.name)}
+                </button>
+              </div>
+              <button type="button" onclick="window.__toggleFav('${item.id}')" class="p-1.5 text-lg shrink-0">
+                <i class="${item.favorite ? "fa-solid fa-star text-amber-400" : "fa-regular fa-star text-slate-300"}"></i>
+              </button>
+            </div>
+
+            ${bodyHtml}
           </div>
 
-          <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
-            <span class="text-[11px] text-slate-400">更新: ${escapeHtml(item.updatedAt || "-")}</span>
-            <div class="flex items-center gap-1.5 sm:gap-2">
-              <button type="button" onclick="window.__deleteItem('${item.id}')" class="px-2 py-1 rounded text-xs text-rose-600 hover:bg-rose-50">削除</button>
-              <button type="button" onclick="window.__openDetailModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-teal-800 flex items-center gap-1">
-                <i class="fa-solid fa-up-right-from-square text-[11px]"></i><span>詳細を見る</span>
-              </button>
-              <button type="button" onclick="window.__editItem('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:border-teal-500">編集する</button>
+          <div class="px-4 sm:px-5 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-400">更新: ${escapeHtml(item.updatedAt || "-")}</span>
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="window.__openDetailModal('${item.id}')" class="text-teal-700 hover:underline font-bold">詳細を見る</button>
+              ${item.homepage ? `<a href="${escapeHtml(item.homepage)}" target="_blank" rel="noopener noreferrer" class="text-sky-600 hover:underline font-medium">HP</a>` : ""}
+              <button type="button" onclick="window.__editItem('${item.id}')" class="text-slate-600 hover:text-teal-700 font-medium">編集</button>
+              <button type="button" onclick="window.__delItem('${item.id}')" class="text-rose-500 hover:underline font-medium">削除</button>
             </div>
           </div>
         </article>
@@ -3543,495 +3567,462 @@
     }).join("");
   }
 
-  function openFormModal(editId = null) {
+  function openFormModal(editItem = null) {
     const schema = window.PAGE_SCHEMA;
     ensureClinicFilterGroup(schema);
-    initFormFields(schema);
-
     const { sub } = CFG.resolveService(schema.serviceId);
     const activeAreas = getActiveAreas();
     const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
-    document.getElementById("facilityForm").reset();
-    document.getElementById("formId").value = editId || "";
-    draftPhotos = [];
-    draftAttachments = [];
-    isAreaManuallyOverridden = Boolean(editId);
-    document.getElementById("areaAutoDetectedBadge").classList.add("hidden");
 
-    if (editId) {
-      const item = allFacilities.find(f => f.id === editId);
-      if (!item) return;
-      document.getElementById("modalTitle").textContent = `${sub.name} 編集`;
-      document.getElementById("formName").value = item.name || "";
-      document.getElementById("formCorp").value = item.corp || "";
-      document.getElementById("formCode").value = item.code || "";
-      document.getElementById("formPhone").value = item.phone || "";
-      document.getElementById("formPhone2").value = item.phone2 || "";
-      document.getElementById("formFax").value = item.fax || "";
-      document.getElementById("formArea").value = normalizeItemArea(item) || activeAreas[0];
-      document.getElementById("formContact").value = item.contact || "";
-      document.getElementById("formAddress").value = item.address || "";
-      document.getElementById("formAreaText").value = item.areaText || "";
-      document.getElementById("formHours").value = item.hours || "";
-      document.getElementById("formHolidays").value = item.holidays || "";
-      document.getElementById("formHomepage").value = item.homepage || "";
-      document.getElementById("formMemo").value = item.memo || "";
+    document.getElementById("modalTitle").textContent = editItem ? `${sub.name} 編集` : `${sub.name} 新規登録`;
+    document.getElementById("formId").value = editItem ? editItem.id : "";
+    document.getElementById("formName").value = editItem ? (editItem.name || "") : "";
+    document.getElementById("formCorp").value = editItem ? (editItem.corp || "") : "";
+    document.getElementById("formCode").value = editItem ? (editItem.code || "") : "";
+    document.getElementById("formPhone").value = editItem ? (editItem.phone || "") : "";
+    document.getElementById("formPhone2").value = editItem ? (editItem.phone2 || "") : "";
+    document.getElementById("formFax").value = editItem ? (editItem.fax || "") : "";
+    document.getElementById("formAddress").value = editItem ? (editItem.address || "") : "";
 
-      draftPhotos = getItemPhotos(item).map(p => ({ ...p }));
-      draftAttachments = getItemAttachments(item).map(a => ({ ...a }));
-
-      if (item.clinicSchedule && typeof item.clinicSchedule === "object") {
-        modalDraftClinicSchedule = normalizeClinicSchedule(item.clinicSchedule);
-      } else {
-        modalDraftClinicSchedule = createDefaultClinicSchedule();
-        if (item.holidays) modalDraftClinicSchedule.notes = item.holidays;
-      }
-
-      const cd = item.customData || {};
-      const feeRange = getMonthlyFeeRangeForItem(item);
-
-      (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
-        if (isMinMaxManYenField(f)) {
-          const minKey = f.minKey || MONTHLY_FEE_MIN_KEY;
-          const maxKey = f.maxKey || MONTHLY_FEE_MAX_KEY;
-          const minEl = document.getElementById(`custom_${minKey}`);
-          const maxEl = document.getElementById(`custom_${maxKey}`);
-          if (minEl) minEl.value = feeRange.min !== null ? String(feeRange.min) : "";
-          if (maxEl) maxEl.value = feeRange.max !== null ? String(feeRange.max) : "";
-          return;
-        }
-
-        if (f.type === "checkboxes") {
-          const isMed = isMedicalCareField(f);
-          const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
-          const vals = isMed
-            ? extractMedicalCareForItem(item)
-            : expandLegacyValues(Array.isArray(cd[fieldKey]) ? cd[fieldKey] : []);
-          const knownSet = new Set(isMed ? MEDICAL_CARE_OPTIONS : (Array.isArray(f.options) ? f.options : []));
-          document.querySelectorAll(`input[name="custom_${fieldKey}"]`).forEach(cb => {
-            cb.checked = vals.includes(cb.value);
-          });
-          const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(fieldKey));
-          const freeEl = document.getElementById(`custom_${freeKey}`);
-          const rawFree = isMed
-            ? getMedicalCareFreeTextForItem(item)
-            : (typeof cd[freeKey] === "string" ? cd[freeKey].trim() : "");
-          const extraFromArr = vals.filter(v => !knownSet.has(v));
-          const mergedFree = rawFree || extraFromArr.join("、");
-
-          if (freeEl) {
-            freeEl.value = mergedFree;
-          }
-
-          if (isMed) {
-            const otherCb = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_cb`);
-            const otherWrap = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_wrap`);
-            const hasOther = hasOtherMedicalCare(item) || Boolean(mergedFree);
-            if (otherCb) otherCb.checked = hasOther;
-            if (otherWrap) otherWrap.classList.toggle("hidden", !hasOther);
-          }
-        } else {
-          const el = document.getElementById(`custom_${f.key}`);
-          if (el) el.value = cd[f.key] || "";
-        }
-      });
+    const autoBadge = document.getElementById("areaAutoDetectedBadge");
+    if (editItem) {
+      const normA = normalizeItemArea(editItem);
+      document.getElementById("formArea").value = activeAreas.includes(normA) ? normA : activeAreas[0];
+      isAreaManuallyOverridden = true;
+      autoBadge.classList.add("hidden");
     } else {
-      document.getElementById("modalTitle").textContent = `${sub.name} 新規登録`;
-      modalDraftClinicSchedule = createDefaultClinicSchedule();
+      document.getElementById("formArea").value = activeAreas[0];
+      isAreaManuallyOverridden = false;
+      autoBadge.classList.add("hidden");
     }
 
+    document.getElementById("formAreaText").value = editItem ? (editItem.areaText || "") : "";
+    document.getElementById("formContact").value = editItem ? (editItem.contact || "") : "";
+    document.getElementById("formHours").value = editItem ? (editItem.hours || "") : "";
+    document.getElementById("formHolidays").value = editItem ? (editItem.holidays || "") : "";
+    document.getElementById("formHomepage").value = editItem ? (editItem.homepage || "") : "";
+    document.getElementById("formMemo").value = editItem ? (editItem.memo || "") : "";
+
+    draftPhotos = editItem ? getItemPhotos(editItem).map(p => ({ ...p })) : [];
+    draftAttachments = editItem ? getItemAttachments(editItem).map(a => ({ ...a })) : [];
     renderDraftMediaPreviews();
-    renderModalClinicScheduleBuilderUI();
+
+    if (isClinicScheduleService(schema.serviceId)) {
+      modalDraftClinicSchedule = editItem && editItem.clinicSchedule
+        ? normalizeClinicSchedule(editItem.clinicSchedule)
+        : createDefaultClinicSchedule();
+      renderModalClinicScheduleBuilderUI();
+    } else {
+      modalDraftClinicSchedule = null;
+    }
+
+    const cd = (editItem && editItem.customData) || {};
+    (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
+      if (isMinMaxManYenField(f)) {
+        const minKey = f.minKey || MONTHLY_FEE_MIN_KEY;
+        const maxKey = f.maxKey || MONTHLY_FEE_MAX_KEY;
+        const range = editItem ? getMonthlyFeeRangeForItem(editItem) : { min: null, max: null };
+        const minEl = document.getElementById(`custom_${minKey}`);
+        const maxEl = document.getElementById(`custom_${maxKey}`);
+        if (minEl) minEl.value = range.min !== null ? String(range.min) : "";
+        if (maxEl) maxEl.value = range.max !== null ? String(range.max) : "";
+        return;
+      }
+
+      if (f.type === "checkboxes") {
+        const isMed = isMedicalCareField(f);
+        const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
+        const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(f.key));
+
+        const rawVals = isMed
+          ? (editItem ? extractMedicalCareForItem(editItem) : [])
+          : (Array.isArray(cd[fieldKey]) ? cd[fieldKey] : []);
+        const vals = expandLegacyValues(rawVals);
+
+        document.querySelectorAll(`input[name="custom_${fieldKey}"]`).forEach(cb => {
+          cb.checked = vals.includes(cb.value);
+        });
+
+        const freeEl = document.getElementById(`custom_${freeKey}`);
+        if (freeEl) {
+          freeEl.value = isMed ? (editItem ? getMedicalCareFreeTextForItem(editItem) : "") : (cd[freeKey] || "");
+        }
+
+        if (isMed) {
+          const otherCb = document.getElementById(`custom_${fieldKey}_other_cb`);
+          const otherWrap = document.getElementById(`custom_${fieldKey}_other_wrap`);
+          const hasOther = editItem ? hasOtherMedicalCare(editItem) : false;
+          if (otherCb) {
+            otherCb.checked = hasOther;
+            if (otherWrap) otherWrap.classList.toggle("hidden", !hasOther);
+          }
+        }
+      } else {
+        const el = document.getElementById(`custom_${f.key}`);
+        if (el) el.value = cd[f.key] || "";
+      }
+    });
+
     document.getElementById("facilityModal").classList.remove("hidden");
   }
 
   async function handleSave(e) {
     e.preventDefault();
-    const submitBtn = document.getElementById("submitFacilityBtn");
-    if (submitBtn) submitBtn.disabled = true;
-
-    try {
-      for (let i = 0; i < draftPhotos.length; i++) {
-        const src = draftPhotos[i].url || draftPhotos[i].dataUrl || "";
-        if (src.startsWith("data:")) {
-          const url = await uploadDataUrlToDrive(src, draftPhotos[i].name || `photo_${i + 1}.jpg`, "image/jpeg");
-          draftPhotos[i] = { ...draftPhotos[i], url, dataUrl: url };
-        }
-      }
-      for (let i = 0; i < draftAttachments.length; i++) {
-        const src = draftAttachments[i].url || draftAttachments[i].dataUrl || "";
-        if (src.startsWith("data:")) {
-          const url = await uploadDataUrlToDrive(src, draftAttachments[i].name || `file_${i + 1}`, draftAttachments[i].type || "application/octet-stream");
-          draftAttachments[i] = { ...draftAttachments[i], url, dataUrl: url };
-        }
-      }
-
-      const schema = window.PAGE_SCHEMA;
-      ensureClinicFilterGroup(schema);
-      const canonicalServiceId = getCanonicalServiceId(schema.serviceId);
-      const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
-      const editId = document.getElementById("formId").value;
-      const existing = editId ? allFacilities.find(f => f.id === editId) : null;
-      const customData = {
-        ...(existing?.customData || {})
-      };
-      delete customData.openSchedule;
-
-      let savedFeeMin = null;
-      let savedFeeMax = null;
-
-      (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
-        if (isMinMaxManYenField(f)) {
-          const minKey = f.minKey || MONTHLY_FEE_MIN_KEY;
-          const maxKey = f.maxKey || MONTHLY_FEE_MAX_KEY;
-          const minEl = document.getElementById(`custom_${minKey}`);
-          const maxEl = document.getElementById(`custom_${maxKey}`);
-          let minVal = parseManYenNumber(minEl ? minEl.value : "");
-          let maxVal = parseManYenNumber(maxEl ? maxEl.value : "");
-          if (minVal !== null && maxVal !== null && minVal > maxVal) {
-            const tmp = minVal;
-            minVal = maxVal;
-            maxVal = tmp;
-          }
-          customData[minKey] = minVal;
-          customData[maxKey] = maxVal;
-          savedFeeMin = minVal;
-          savedFeeMax = maxVal;
-          return;
-        }
-
-        if (f.type === "checkboxes") {
-          const isMed = isMedicalCareField(f);
-          const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
-          const checkedVals = Array.from(document.querySelectorAll(`input[name="custom_${fieldKey}"]:checked`)).map(cb => cb.value);
-          const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(fieldKey));
-          const freeEl = document.getElementById(`custom_${freeKey}`);
-          const freeRaw = freeEl ? freeEl.value.trim() : "";
-
-          if (isMed) {
-            const otherCb = document.getElementById(`custom_${MEDICAL_CARE_FIELD_KEY}_other_cb`);
-            const otherChecked = Boolean(otherCb && otherCb.checked);
-            const freeTokens = freeRaw
-              ? freeRaw.split(/[、,;；\n]+/).map(s => s.trim()).filter(Boolean)
-              : [];
-            customData[MEDICAL_CARE_FREE_KEY] = otherChecked ? freeRaw : "";
-            const mergedMed = Array.from(new Set([
-              ...checkedVals.map(normalizeMedicalCareToken),
-              ...(otherChecked ? freeTokens : [])
-            ]));
-            customData[MEDICAL_CARE_FIELD_KEY] = mergedMed;
-          } else {
-            const freeTokens = parseDepartmentTokens(freeRaw);
-            customData[freeKey] = freeRaw;
-            customData[fieldKey] = Array.from(new Set([...checkedVals, ...freeTokens]));
-          }
-        } else {
-          const el = document.getElementById(`custom_${f.key}`);
-          customData[f.key] = el ? el.value.trim() : "";
-        }
-      });
-
-      const autoBand = detectCostBandFromRange({ min: savedFeeMin, max: savedFeeMax });
-      if (autoBand) {
-        customData.costBand = autoBand;
-      }
-
-      customData.photos = draftPhotos;
-      customData.attachments = draftAttachments;
-
-      const today = new Date().toISOString().split("T")[0];
-      const record = {
-        ...(existing || {}),
-        id: editId || generateAutoId(0),
-        serviceType: canonicalServiceId,
-        name: document.getElementById("formName").value.trim(),
-        corp: document.getElementById("formCorp").value.trim(),
-        code: document.getElementById("formCode").value.trim(),
-        phone: document.getElementById("formPhone").value.trim(),
-        phone2: document.getElementById("formPhone2").value.trim(),
-        fax: document.getElementById("formFax").value.trim(),
-        area: document.getElementById("formArea").value,
-        contact: document.getElementById("formContact").value.trim(),
-        address: document.getElementById("formAddress").value.trim(),
-        areaText: document.getElementById("formAreaText").value.trim(),
-        hours: document.getElementById("formHours").value.trim(),
-        holidays: document.getElementById("formHolidays").value.trim(),
-        homepage: document.getElementById("formHomepage").value.trim(),
-        memo: document.getElementById("formMemo").value.trim(),
-        photos: draftPhotos,
-        attachments: draftAttachments,
-        favorite: existing ? Boolean(existing.favorite) : false,
-        updatedAt: today,
-        customData
-      };
-
-      if (isClinicScheduleService(canonicalServiceId)) {
-        const scSource = modalDraftClinicSchedule || existing?.clinicSchedule || createDefaultClinicSchedule();
-        record.clinicSchedule = normalizeClinicSchedule(scSource);
-
-        const extractedDepts = extractDepartmentsForItem(record, schema);
-        if (extractedDepts.length > 0) {
-          const prevDepts = Array.isArray(record.customData.departments) ? record.customData.departments : [];
-          record.customData.departments = Array.from(new Set([...prevDepts, ...extractedDepts]));
-        }
-      }
-
-      if (editId) {
-        const idx = allFacilities.findIndex(f => f.id === editId);
-        if (idx !== -1) allFacilities[idx] = record;
-      } else {
-        allFacilities.unshift(record);
-      }
-
-      document.getElementById("facilityModal").classList.add("hidden");
-      initSidebarFilters(schema);
-      applyFilters();
-      await saveToCloud();
-      showToast("保存しました");
-    } catch (err) {
-      console.error(err);
-      showToast("保存中にエラーが発生しました");
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
-  }
-
-  // =========================================================================
-  // CSV 入出力機能（サービス別出力 ＋ 全事業所一括CSV出力）
-  // =========================================================================
-  function getCsvColumnDefs() {
     const schema = window.PAGE_SCHEMA;
     ensureClinicFilterGroup(schema);
-    const hideHoursAndHolidays = isFacilityMajorCategory(schema.serviceId);
+    const activeAreas = getActiveAreas();
     const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
-    const baseCols = [
-      { key: "id", label: "id", type: "base" },
-      { key: "name", label: "事業所名", type: "base" },
-      { key: "corp", label: "法人名", type: "base" },
-      { key: "code", label: "事業所番号", type: "base" },
-      { key: "phone", label: "電話番号1", type: "base" },
-      { key: "phone2", label: "電話番号2", type: "base" },
-      { key: "fax", label: "FAX", type: "base" },
-      { key: "area", label: "主担当エリア（地域包括）", type: "base" },
-      { key: "contact", label: "窓口担当者", type: "base" },
-      { key: "address", label: "所在地", type: "base" },
-      { key: "areaText", label: "対応エリア詳細", type: "base" },
-      ...(hideHoursAndHolidays ? [] : [
-        { key: "hours", label: "営業時間", type: "base" },
-        { key: "holidays", label: "定休日", type: "base" }
-      ]),
-      { key: "homepage", label: "ホームページ", type: "base" },
-      { key: "memo", label: "メモ", type: "base" }
-    ];
-    const customCols = [];
+    const id = document.getElementById("formId").value || generateAutoId();
+    const existing = allFacilities.find(f => f.id === id);
+
+    const addressVal = document.getElementById("formAddress").value.trim();
+    let areaVal = document.getElementById("formArea").value;
+    if (!isAreaManuallyOverridden && addressVal) {
+      const detected = detectHoukatsuFromAddress(addressVal);
+      if (detected && activeAreas.includes(detected)) {
+        areaVal = detected;
+      }
+    }
+
+    const customData = existing && existing.customData ? { ...existing.customData } : {};
+    delete customData.openSchedule;
+
     (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
       if (isMinMaxManYenField(f)) {
-        customCols.push({ key: f.minKey || MONTHLY_FEE_MIN_KEY, label: "最低月額（万円）", type: "custom", fieldType: "number" });
-        customCols.push({ key: f.maxKey || MONTHLY_FEE_MAX_KEY, label: "最高月額（万円）", type: "custom", fieldType: "number" });
+        const minKey = f.minKey || MONTHLY_FEE_MIN_KEY;
+        const maxKey = f.maxKey || MONTHLY_FEE_MAX_KEY;
+        const minEl = document.getElementById(`custom_${minKey}`);
+        const maxEl = document.getElementById(`custom_${maxKey}`);
+        let minNum = minEl ? parseManYenNumber(minEl.value) : null;
+        let maxNum = maxEl ? parseManYenNumber(maxEl.value) : null;
+        if (minNum !== null && maxNum !== null && minNum > maxNum) {
+          const tmp = minNum;
+          minNum = maxNum;
+          maxNum = tmp;
+        }
+        if (minNum !== null) customData[minKey] = minNum; else delete customData[minKey];
+        if (maxNum !== null) customData[maxKey] = maxNum; else delete customData[maxKey];
+        const autoBand = detectCostBandFromRange({ min: minNum, max: maxNum });
+        if (autoBand) customData.costBand = autoBand;
+        return;
+      }
+
+      if (f.type === "checkboxes") {
+        const isMed = isMedicalCareField(f);
+        const fieldKey = isMed ? MEDICAL_CARE_FIELD_KEY : f.key;
+        const freeKey = isMed ? MEDICAL_CARE_FREE_KEY : (f.freeTextKey || getDepartmentCustomKey(f.key));
+
+        const checked = Array.from(document.querySelectorAll(`input[name="custom_${fieldKey}"]:checked`)).map(cb => cb.value);
+        const freeEl = document.getElementById(`custom_${freeKey}`);
+        const freeText = freeEl ? freeEl.value.trim() : "";
+
+        if (isMed) {
+          const otherCb = document.getElementById(`custom_${fieldKey}_other_cb`);
+          const isOtherChecked = Boolean(otherCb && otherCb.checked);
+          customData[fieldKey] = checked;
+          if (freeText) {
+            customData[freeKey] = freeText;
+          } else if (isOtherChecked) {
+            customData[freeKey] = MEDICAL_CARE_OTHER_LABEL;
+          } else {
+            delete customData[freeKey];
+          }
+        } else {
+          customData[fieldKey] = checked;
+          if (freeText) {
+            customData[freeKey] = freeText;
+            parseDepartmentTokens(freeText).forEach(t => {
+              if (!customData[fieldKey].includes(t)) customData[fieldKey].push(t);
+            });
+          } else {
+            delete customData[freeKey];
+          }
+        }
       } else {
-        customCols.push({
-          key: f.key,
-          label: formatSchemaLabel(f.label),
-          type: "custom",
-          fieldType: f.type
-        });
+        const el = document.getElementById(`custom_${f.key}`);
+        if (el) customData[f.key] = el.value.trim();
       }
     });
-    return [...baseCols, ...customCols];
+
+    const record = {
+      id,
+      serviceType: getCanonicalServiceId(schema.serviceId),
+      name: document.getElementById("formName").value.trim(),
+      corp: document.getElementById("formCorp").value.trim(),
+      code: document.getElementById("formCode").value.trim(),
+      phone: document.getElementById("formPhone").value.trim(),
+      phone2: document.getElementById("formPhone2").value.trim(),
+      fax: document.getElementById("formFax").value.trim(),
+      area: areaVal,
+      address: addressVal,
+      areaText: document.getElementById("formAreaText").value.trim(),
+      contact: document.getElementById("formContact").value.trim(),
+      hours: document.getElementById("formHours").value.trim(),
+      holidays: document.getElementById("formHolidays").value.trim(),
+      homepage: document.getElementById("formHomepage").value.trim(),
+      memo: document.getElementById("formMemo").value.trim(),
+      photos: draftPhotos,
+      attachments: draftAttachments,
+      customData,
+      clinicSchedule: isClinicScheduleService(schema.serviceId)
+        ? normalizeClinicSchedule(modalDraftClinicSchedule || (existing && existing.clinicSchedule) || createDefaultClinicSchedule())
+        : (existing ? existing.clinicSchedule || null : null),
+      favorite: existing ? Boolean(existing.favorite) : false,
+      updatedAt: new Date().toISOString().slice(0, 10)
+    };
+
+    const idx = allFacilities.findIndex(f => f.id === id);
+    if (idx >= 0) allFacilities[idx] = record; else allFacilities.unshift(record);
+
+    document.getElementById("facilityModal").classList.add("hidden");
+    initSidebarFilters(schema);
+    applyFilters();
+    if (currentDetailId === id) {
+      renderDetailModal(id, false);
+    }
+    await saveToCloud();
+    showToast(idx >= 0 ? "更新しました" : "登録しました");
+  }
+
+  window.__toggleFav = async id => {
+    const item = allFacilities.find(f => f.id === id);
+    if (!item) return;
+    item.favorite = !item.favorite;
+    applyFilters();
+    if (currentDetailId === id) {
+      renderDetailModal(id, false);
+    }
+    await saveToCloud();
+  };
+
+  window.__editItem = id => {
+    const item = allFacilities.find(f => f.id === id);
+    if (item) openFormModal(item);
+  };
+
+  window.__delItem = async id => {
+    const item = allFacilities.find(f => f.id === id);
+    if (!item) return;
+    if (!confirm(`「${item.name}」を削除しますか？`)) return;
+    allFacilities = allFacilities.filter(f => f.id !== id);
+    if (currentDetailId === id) closeDetailModal(true);
+    initSidebarFilters(window.PAGE_SCHEMA);
+    applyFilters();
+    await saveToCloud();
+    showToast("削除しました");
+  };
+
+  function getCsvHeaders(schema) {
+    ensureClinicFilterGroup(schema);
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
+    const base = [
+      "ID", "サービス種別", "事業所・施設名", "運営法人名", "事業所番号",
+      "電話番号1", "電話番号2", "FAX番号", "主担当エリア", "所在地",
+      "対応エリア詳細", "窓口担当者", "営業時間", "定休日",
+      "ホームページURL", "お気に入り", "更新日", "ケアマネ共有メモ"
+    ];
+    if (isClinicScheduleService(schema.serviceId)) {
+      base.push(
+        "午前診療時間", "午前受付", "午前_月", "午前_火", "午前_水", "午前_木", "午前_金", "午前_土",
+        "午後診療時間", "午後受付", "午後_月", "午後_火", "午後_水", "午後_木", "午後_金", "午後_土",
+        "診療時間注釈・休診日"
+      );
+    }
+    const customHeaders = [];
+    (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
+      if (isMinMaxManYenField(f)) {
+        customHeaders.push("月額費用_最低(万円)", "月額費用_最高(万円)");
+      } else {
+        customHeaders.push(formatSchemaLabel(f.label));
+        if (isMedicalCareField(f)) {
+          customHeaders.push(`${formatSchemaLabel(f.label)}（その他自由記入）`);
+        } else if (f.key === "departments" || f.key === "department" || String(f.label || "").includes("診療科目")) {
+          customHeaders.push(`${formatSchemaLabel(f.label)}（自由記入）`);
+        }
+      }
+    });
+    return [...base, ...customHeaders];
+  }
+
+  function facilityToCsvRow(item, schema, headers) {
+    const cd = item.customData || {};
+    const cs = item.clinicSchedule ? normalizeClinicSchedule(item.clinicSchedule) : null;
+    const feeRange = getMonthlyFeeRangeForItem(item);
+
+    const splitAmHours = (raw) => {
+      const lines = String(raw || "").split("\n").map(s => s.trim()).filter(Boolean);
+      const recLine = lines.find(l => l.startsWith("【受付") || l.startsWith("受付"));
+      const timeLine = lines.find(l => l !== recLine) || "";
+      return {
+        time: timeLine,
+        rec: recLine ? recLine.replace(/^【受付\s*|\s*】$/g, "").replace(/^受付[:：]\s*/, "") : ""
+      };
+    };
+    const amSplit = splitAmHours(cs?.amHours);
+    const pmSplit = splitAmHours(cs?.pmHours);
+
+    const mapByLabel = {
+      "ID": item.id || "",
+      "サービス種別": item.serviceType || getCanonicalServiceId(schema.serviceId),
+      "事業所・施設名": item.name || "",
+      "運営法人名": item.corp || "",
+      "事業所番号": item.code || "",
+      "電話番号1": item.phone || "",
+      "電話番号2": item.phone2 || "",
+      "FAX番号": item.fax || "",
+      "主担当エリア": normalizeItemArea(item) || "",
+      "所在地": item.address || "",
+      "対応エリア詳細": item.areaText || "",
+      "窓口担当者": item.contact || "",
+      "営業時間": item.hours || "",
+      "定休日": item.holidays || "",
+      "ホームページURL": item.homepage || "",
+      "お気に入り": item.favorite ? "1" : "0",
+      "更新日": item.updatedAt || "",
+      "ケアマネ共有メモ": item.memo || "",
+      "午前診療時間": cs ? amSplit.time : "",
+      "午前受付": cs ? amSplit.rec : "",
+      "午前_月": cs ? cs.amDays[0] : "",
+      "午前_火": cs ? cs.amDays[1] : "",
+      "午前_水": cs ? cs.amDays[2] : "",
+      "午前_木": cs ? cs.amDays[3] : "",
+      "午前_金": cs ? cs.amDays[4] : "",
+      "午前_土": cs ? cs.amDays[5] : "",
+      "午後診療時間": cs ? pmSplit.time : "",
+      "午後受付": cs ? pmSplit.rec : "",
+      "午後_月": cs ? cs.pmDays[0] : "",
+      "午後_火": cs ? cs.pmDays[1] : "",
+      "午後_水": cs ? cs.pmDays[2] : "",
+      "午後_木": cs ? cs.pmDays[3] : "",
+      "午後_金": cs ? cs.pmDays[4] : "",
+      "午後_土": cs ? cs.pmDays[5] : "",
+      "診療時間注釈・休診日": cs ? cs.notes : "",
+      "月額費用_最低(万円)": feeRange.min !== null ? String(feeRange.min) : "",
+      "月額費用_最高(万円)": feeRange.max !== null ? String(feeRange.max) : ""
+    };
+
+    (schema.formFields || []).forEach(f => {
+      const cleanLbl = formatSchemaLabel(f.label);
+      if (isMedicalCareField(f)) {
+        const medList = extractMedicalCareForItem(item);
+        const freeTxt = getMedicalCareFreeTextForItem(item);
+        mapByLabel[cleanLbl] = medList.join(";");
+        mapByLabel[`${cleanLbl}（その他自由記入）`] = freeTxt;
+      } else if (f.type === "checkboxes") {
+        const raw = cd[f.key];
+        const expanded = Array.isArray(raw) ? expandLegacyValues(raw) : [];
+        mapByLabel[cleanLbl] = expanded.join(";");
+        if (f.key === "departments" || f.key === "department" || String(f.label || "").includes("診療科目")) {
+          const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
+          mapByLabel[`${cleanLbl}（自由記入）`] = cd[freeKey] || "";
+        }
+      } else if (!isMinMaxManYenField(f)) {
+        mapByLabel[cleanLbl] = cd[f.key] || "";
+      }
+    });
+
+    return headers.map(h => mapByLabel[h] ?? "");
   }
 
   function escapeCsvCell(val) {
-    const s = val == null ? "" : String(val).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-    if (/[",\n]/.test(s)) {
+    const s = String(val ?? "");
+    if (/[",\n\r]/.test(s)) {
       return `"${s.replace(/"/g, '""')}"`;
     }
     return s;
   }
 
-  function exportCsv(templateOnly = false) {
-    const schema = window.PAGE_SCHEMA;
-    const { sub } = CFG.resolveService(schema.serviceId);
-    const cols = getCsvColumnDefs();
-    const rows = [cols.map(c => escapeCsvCell(c.label)).join(",")];
-
-    if (!templateOnly) {
-      const list = getServiceFacilities();
-      list.forEach(item => {
-        const cd = item.customData || {};
-        const row = cols.map(c => {
-          if (c.type === "base") {
-            if (c.key === "area") return escapeCsvCell(normalizeItemArea(item));
-            return escapeCsvCell(item[c.key] || "");
-          } else {
-            if (c.key === MEDICAL_CARE_FIELD_KEY) {
-              const medList = extractMedicalCareForItem(item);
-              const freeStr = getMedicalCareFreeTextForItem(item);
-              const joined = [
-                ...medList,
-                ...(freeStr ? [`${MEDICAL_CARE_OTHER_LABEL}：${freeStr}`] : [])
-              ];
-              return escapeCsvCell(joined.join("; "));
-            }
-            const val = cd[c.key];
-            if (Array.isArray(val)) return escapeCsvCell(expandLegacyValues(val).join("; "));
-            return escapeCsvCell(val ?? "");
-          }
-        });
-        rows.push(row.join(","));
-      });
-    } else {
-      const sampleRow = cols.map(c => {
-        if (c.key === "name") return escapeCsvCell(`サンプル${sub.name}`);
-        if (c.key === "address") return escapeCsvCell("長崎市茂里町1-1");
-        if (c.key === MONTHLY_FEE_MIN_KEY) return "12.5";
-        if (c.key === MONTHLY_FEE_MAX_KEY) return "18.0";
-        return "";
-      });
-      rows.push(sampleRow.join(","));
-    }
-
+  function downloadCsvString(csvContent, filename) {
     const bom = "\uFEFF";
-    const blob = new Blob([bom + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([bom + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const today = new Date().toISOString().split("T")[0];
     a.href = url;
-    a.download = templateOnly
-      ? `${sub.name}_新規登録テンプレート.csv`
-      : `${sub.name}_一覧_${today}.csv`;
+    a.download = filename;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }
 
-  async function exportAllFacilitiesCsvFromEngine() {
-    const btn = document.getElementById("exportAllBucketsCsvBtn");
-    const origHtml = btn ? btn.innerHTML : "";
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>全データ取得中...</span>`;
-    }
-
-    try {
-      let source = [];
-      if (CFG.GAS_API_URL) {
-        try {
-          const res = await fetch(`${CFG.GAS_API_URL}?bucket=all&t=${Date.now()}`, { cache: "no-store" });
-          const data = await res.json();
-          if (data.status === "ok" && Array.isArray(data.facilities)) {
-            source = data.facilities;
-          }
-        } catch (e) {
-          console.warn("クラウド全取得失敗、ローカルキャッシュにフォールバックします", e);
-        }
-      }
-
-      if (!Array.isArray(source) || source.length === 0) {
-        const buckets = CFG.BUCKETS || ["kyotaku", "shisetsu", "iryo_byoin", "sonota", "fukushi_yougu", "jirei"];
-        buckets.forEach(b => {
-          const k = typeof CFG.getBucketStorageKey === "function"
-            ? CFG.getBucketStorageKey(b)
-            : `carenavi_facilities_v3_${b}`;
-          try {
-            const raw = localStorage.getItem(k);
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (Array.isArray(parsed)) source.push(...parsed);
-            }
-          } catch (e) {}
-        });
-        if (source.length === 0) source = [...allFacilities];
-      }
-
-      if (source.length === 0) {
-        showToast("出力対象の事業所データが見つかりませんでした");
-        return;
-      }
-
-      const seen = new Set();
-      const uniqueItems = [];
-      source.forEach(item => {
-        if (!item || typeof item !== "object") return;
-        const id = String(item.id || generateAutoId(uniqueItems.length));
-        if (!seen.has(id)) {
-          seen.add(id);
-          uniqueItems.push(item);
-        }
-      });
-
-      const baseHeaders = [
-        "ID", "サービス種別ID", "サービス種別名", "事業所名", "運営法人名", "事業所番号",
-        "電話番号1", "電話番号2", "FAX番号", "窓口担当者", "所在地", "主担当エリア",
-        "対応エリア", "ホームページ"
-      ];
-      const tailHeaders = ["お気に入り", "メモ", "更新日"];
-      const customHeadersSet = new Set();
-
-      const rows = uniqueItems.map(item => {
-        const sid = getCanonicalServiceId(item.serviceType);
-        const resolved = CFG.resolveService(sid);
-        const sName = resolved?.sub?.name || sid;
-
-        const rowObj = {
-          "ID": item.id || "",
-          "サービス種別ID": sid,
-          "サービス種別名": sName,
-          "事業所名": item.name || "",
-          "運営法人名": item.corp || "",
-          "事業所番号": item.code || "",
-          "電話番号1": item.phone || "",
-          "電話番号2": item.phone2 || "",
-          "FAX番号": item.fax || "",
-          "窓口担当者": item.contact || "",
-          "所在地": item.address || "",
-          "主担当エリア": normalizeItemArea(item),
-          "対応エリア": item.areaText || "",
-          "ホームページ": item.homepage || "",
-          "お気に入り": item.favorite ? "1" : "",
-          "メモ": item.memo || "",
-          "更新日": item.updatedAt || ""
-        };
-
-        const cd = item.customData || {};
-        Object.entries(cd).forEach(([k, v]) => {
-          if (k === "photos" || k === "attachments" || k === "openSchedule") return;
-          if (!baseHeaders.includes(k) && !tailHeaders.includes(k)) {
-            customHeadersSet.add(k);
-            rowObj[k] = Array.isArray(v) ? v.join("；") : (v == null ? "" : String(v));
-          }
-        });
-
-        return rowObj;
-      });
-
-      const headers = [...baseHeaders, ...Array.from(customHeadersSet), ...tailHeaders];
-      const csvText = [
-        headers.map(escapeCsvCell).join(","),
-        ...rows.map(r => headers.map(h => escapeCsvCell(r[h])).join(","))
-      ].join("\r\n");
-
-      const blob = new Blob(["\uFEFF" + csvText], { type: "text/csv;charset=utf-8;" });
-      const now = new Date();
-      const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `ケアナビPro_全事業所一括_${ymd}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(a.href);
-      showToast(`全事業所一括CSV（${uniqueItems.length}件）をダウンロードしました`);
-    } catch (err) {
-      console.error(err);
-      showToast("全事業所一括CSVの作成に失敗しました");
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = origHtml;
-      }
-    }
+  function exportCsv(isTemplate) {
+    const schema = window.PAGE_SCHEMA;
+    const headers = getCsvHeaders(schema);
+    const rows = isTemplate ? [] : getServiceFacilities().map(item => facilityToCsvRow(item, schema, headers));
+    const lines = [headers.map(escapeCsvCell).join(","), ...rows.map(r => r.map(escapeCsvCell).join(","))];
+    const today = new Date().toISOString().slice(0, 10);
+    const filename = isTemplate
+      ? `carenavi_${getCanonicalServiceId(schema.serviceId)}_template.csv`
+      : `carenavi_${getCanonicalServiceId(schema.serviceId)}_${today}.csv`;
+    downloadCsvString(lines.join("\r\n"), filename);
+    showToast(isTemplate ? "テンプレートCSVをダウンロードしました" : `${rows.length}件のCSVをダウンロードしました`);
   }
-  window.exportAllFacilitiesCSV = exportAllFacilitiesCsvFromEngine;
+
+  async function exportAllFacilitiesCsvFromEngine() {
+    const bucket = getCurrentBucket();
+    let combined = [...allFacilities];
+
+    if (CFG.GAS_API_URL) {
+      try {
+        showToast("全サービスの最新データを取得中...");
+        const res = await fetch(`${CFG.GAS_API_URL}?bucket=all&t=${Date.now()}`, { cache: "no-store" });
+        const data = await res.json();
+        if (data.status === "ok" && Array.isArray(data.facilities)) {
+          combined = data.facilities;
+        }
+      } catch (e) {
+        console.warn("全件取得に失敗したためローカル/現在バケットのデータを使用します", e);
+      }
+    }
+
+    if (!combined.length) {
+      showToast("出力対象のデータがありません");
+      return;
+    }
+
+    const baseHeaders = [
+      "ID", "大分類", "サービス種別ID", "サービス種別名", "事業所・施設名", "運営法人名", "事業所番号",
+      "電話番号1", "電話番号2", "FAX番号", "主担当エリア", "所在地",
+      "対応エリア詳細", "窓口担当者", "営業時間", "定休日",
+      "ホームページURL", "お気に入り", "更新日", "ケアマネ共有メモ", "詳細項目（JSON）"
+    ];
+
+    const lines = [
+      baseHeaders.map(escapeCsvCell).join(","),
+      ...combined.map(item => {
+        const canonicalId = getCanonicalServiceId(item.serviceType || bucket);
+        const { major, sub } = CFG.resolveService(canonicalId);
+        const row = [
+          item.id || "",
+          major?.title || "",
+          canonicalId,
+          sub?.name || "",
+          item.name || "",
+          item.corp || "",
+          item.code || "",
+          item.phone || "",
+          item.phone2 || "",
+          item.fax || "",
+          normalizeItemArea(item) || "",
+          item.address || "",
+          item.areaText || "",
+          item.contact || "",
+          item.hours || "",
+          item.holidays || "",
+          item.homepage || "",
+          item.favorite ? "1" : "0",
+          item.updatedAt || "",
+          item.memo || "",
+          JSON.stringify(item.customData || {})
+        ];
+        return row.map(escapeCsvCell).join(",");
+      })
+    ];
+
+    const today = new Date().toISOString().slice(0, 10);
+    downloadCsvString(lines.join("\r\n"), `carenavi_all_facilities_${today}.csv`);
+    showToast(`全事業所 ${combined.length}件 の一括CSVをダウンロードしました`);
+  }
 
   function openCsvModal() {
     parsedCsvRows = [];
@@ -4086,272 +4077,257 @@
       row.push(cell);
       rows.push(row);
     }
-    return rows.filter(r => r.some(v => v.trim() !== ""));
+    return rows.filter(r => r.some(c => String(c).trim() !== ""));
   }
 
   function handleCsvFileSelect(e) {
     const file = e.target.files?.[0];
     if (!file) return;
     document.getElementById("csvFileName").textContent = file.name;
-    const activeAreas = getActiveAreas();
 
     const reader = new FileReader();
     reader.onload = ev => {
-      const matrix = parseCsvText(ev.target.result || "");
-      if (matrix.length < 2) {
-        showToast("CSVにデータ行がありません");
+      const rawRows = parseCsvText(ev.target.result || "");
+      if (rawRows.length < 2) {
+        showToast("データ行が見つかりません");
         return;
       }
-
-      const headers = matrix[0].map(h => h.trim());
-      const cols = getCsvColumnDefs();
-      const colMap = headers.map(h => {
-        const cleanH = h.replace(/（※情報更新日時点）/g, "").replace(/\(※情報更新日時点\)/g, "").trim();
-        return cols.find(c => c.label === cleanH || c.key === cleanH) || null;
-      });
-
-      const schema = window.PAGE_SCHEMA;
-      const canonicalServiceId = getCanonicalServiceId(schema.serviceId);
-      const today = new Date().toISOString().split("T")[0];
-      const results = [];
-
-      for (let r = 1; r < matrix.length; r++) {
-        const row = matrix[r];
-        const baseObj = {};
-        const customObj = {};
-        const rowObj = {};
-
-        headers.forEach((h, idx) => {
-          rowObj[h] = (row[idx] || "").trim();
-        });
-
-        colMap.forEach((col, idx) => {
-          if (!col) return;
-          const val = (row[idx] || "").trim();
-          if (col.type === "base") {
-            baseObj[col.key] = val;
-          } else if (col.key === MEDICAL_CARE_FIELD_KEY) {
-            const medTokens = parseMedicalCareTokens(val);
-            const freeStr = parseMedicalCareFreeText(val);
-            customObj[MEDICAL_CARE_FIELD_KEY] = medTokens;
-            customObj[MEDICAL_CARE_FREE_KEY] = freeStr;
-          } else if (col.fieldType === "number") {
-            customObj[col.key] = parseManYenNumber(val);
-          } else {
-            if (col.fieldType === "checkboxes") {
-              const items = val ? val.split(/[;；、]/).map(s => s.trim()).filter(Boolean) : [];
-              customObj[col.key] = expandLegacyValues(items);
-            } else {
-              customObj[col.key] = val;
-            }
-          }
-        });
-
-        if (!baseObj.name) continue;
-
-        let resolvedArea = baseObj.area || "";
-        if (resolvedArea && !activeAreas.includes(resolvedArea) && typeof CFG.normalizeAreaName === "function") {
-          resolvedArea = CFG.normalizeAreaName(resolvedArea);
-        }
-        if ((!resolvedArea || !activeAreas.includes(resolvedArea) || resolvedArea === "他") && baseObj.address) {
-          const detected = detectHoukatsuFromAddress(baseObj.address);
-          if (detected && activeAreas.includes(detected)) {
-            resolvedArea = detected;
-          }
-        }
-        if (!activeAreas.includes(resolvedArea)) {
-          resolvedArea = activeAreas[0];
-        }
-
-        const existing = baseObj.id ? allFacilities.find(f => f.id === baseObj.id) : null;
-        const parsedSchedule = isClinicScheduleService(canonicalServiceId)
-          ? buildClinicScheduleFromCsvRow(rowObj, existing?.clinicSchedule || null)
-          : null;
-
-        const mergedCustom = {
-          ...(existing?.customData || {}),
-          ...customObj
-        };
-        const autoBand = detectCostBandFromRange(getMonthlyFeeRangeForItem({ customData: mergedCustom }));
-        if (autoBand && !mergedCustom.costBand) {
-          mergedCustom.costBand = autoBand;
-        }
-
-        const record = {
-          ...(existing || {}),
-          id: existing ? existing.id : (baseObj.id || generateAutoId(r)),
-          serviceType: canonicalServiceId,
-          name: baseObj.name,
-          corp: baseObj.corp ?? (existing?.corp || ""),
-          code: baseObj.code ?? (existing?.code || ""),
-          phone: baseObj.phone ?? (existing?.phone || ""),
-          phone2: baseObj.phone2 ?? (existing?.phone2 || ""),
-          fax: baseObj.fax ?? (existing?.fax || ""),
-          area: resolvedArea,
-          contact: baseObj.contact ?? (existing?.contact || ""),
-          address: baseObj.address ?? (existing?.address || ""),
-          areaText: baseObj.areaText ?? (existing?.areaText || ""),
-          hours: baseObj.hours ?? (existing?.hours || ""),
-          holidays: baseObj.holidays ?? (existing?.holidays || ""),
-          homepage: baseObj.homepage ?? (existing?.homepage || ""),
-          memo: baseObj.memo ?? (existing?.memo || ""),
-          ...(parsedSchedule ? { clinicSchedule: parsedSchedule } : {}),
-          favorite: existing ? Boolean(existing.favorite) : false,
-          updatedAt: today,
-          customData: mergedCustom
-        };
-        delete record.customData.openSchedule;
-        results.push({ record, isUpdate: Boolean(existing) });
+      const headers = rawRows[0].map(h => String(h).trim());
+      const records = [];
+      for (let i = 1; i < rawRows.length; i++) {
+        const r = rawRows[i];
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = (r[idx] ?? "").trim(); });
+        const name = obj["事業所・施設名"] || obj["施設名"] || obj["名称"] || obj["name"] || "";
+        if (!name) continue;
+        records.push(obj);
       }
-
-      parsedCsvRows = results;
-      if (results.length === 0) {
-        showToast("取り込める有効な行が見つかりませんでした（「事業所名」列が必要です）");
-        return;
-      }
-
-      const newCount = results.filter(x => !x.isUpdate).length;
-      const updCount = results.filter(x => x.isUpdate).length;
-      document.getElementById("csvPreviewSummary").textContent =
-        `読み込み結果: 全 ${results.length} 件（新規追加: ${newCount} 件 / 既存更新: ${updCount} 件）`;
-
-      document.getElementById("csvPreviewHead").innerHTML = `
-        <tr>
-          <th class="px-2.5 py-1.5 border-b">区分</th>
-          <th class="px-2.5 py-1.5 border-b">事業所名</th>
-          <th class="px-2.5 py-1.5 border-b">主担当エリア</th>
-          <th class="px-2.5 py-1.5 border-b">所在地</th>
-        </tr>
-      `;
-      document.getElementById("csvPreviewBody").innerHTML = results.slice(0, 30).map(x => `
-        <tr>
-          <td class="px-2.5 py-1.5">${x.isUpdate ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">更新</span>' : '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 font-bold">新規</span>'}</td>
-          <td class="px-2.5 py-1.5 font-bold">${escapeHtml(x.record.name)}</td>
-          <td class="px-2.5 py-1.5">${escapeHtml(x.record.area)}</td>
-          <td class="px-2.5 py-1.5 text-slate-600">${escapeHtml(x.record.address)}</td>
-        </tr>
-      `).join("");
-
-      document.getElementById("csvPreviewBox").classList.remove("hidden");
+      parsedCsvRows = records;
+      renderCsvPreview(headers, records);
     };
     reader.readAsText(file, "UTF-8");
   }
 
-  async function executeCsvImport() {
-    if (parsedCsvRows.length === 0) return;
+  function renderCsvPreview(headers, records) {
+    const box = document.getElementById("csvPreviewBox");
+    const summary = document.getElementById("csvPreviewSummary");
+    const thead = document.getElementById("csvPreviewHead");
+    const tbody = document.getElementById("csvPreviewBody");
 
-    parsedCsvRows.forEach(({ record }) => {
-      const idx = allFacilities.findIndex(f => f.id === record.id);
-      if (idx !== -1) {
-        allFacilities[idx] = record;
+    const existingIds = new Set(allFacilities.map(f => f.id));
+    let updateCount = 0;
+    let newCount = 0;
+    records.forEach(r => {
+      const id = r["ID"] || r["id"] || "";
+      if (id && existingIds.has(id)) updateCount++;
+      else newCount++;
+    });
+
+    summary.textContent = `読み込み成功：全 ${records.length} 件（新規追加: ${newCount} 件 / 上書き更新: ${updateCount} 件）`;
+    const previewCols = headers.slice(0, 6);
+    thead.innerHTML = `<tr>${previewCols.map(h => `<th class="px-2.5 py-1.5 border-b border-slate-200 whitespace-nowrap">${escapeHtml(h)}</th>`).join("")}</tr>`;
+    tbody.innerHTML = records.slice(0, 10).map(r => `
+      <tr>${previewCols.map(h => `<td class="px-2.5 py-1.5 whitespace-nowrap max-w-[180px] truncate">${escapeHtml(r[h] || "")}</td>`).join("")}</tr>
+    `).join("") + (records.length > 10 ? `<tr><td colspan="${previewCols.length}" class="px-2.5 py-1.5 text-center text-slate-400">...他 ${records.length - 10} 件</td></tr>` : "");
+
+    box.classList.remove("hidden");
+  }
+
+  async function executeCsvImport() {
+    if (!parsedCsvRows.length) return;
+    const schema = window.PAGE_SCHEMA;
+    ensureClinicFilterGroup(schema);
+    const activeAreas = getActiveAreas();
+    const excludeMedCare = isMedicalCareExcludedService(schema.serviceId);
+    const today = new Date().toISOString().slice(0, 10);
+    let added = 0;
+    let updated = 0;
+
+    parsedCsvRows.forEach((obj, idx) => {
+      const rawId = obj["ID"] || obj["id"] || "";
+      const existingIdx = rawId ? allFacilities.findIndex(f => f.id === rawId) : -1;
+      const existing = existingIdx >= 0 ? allFacilities[existingIdx] : null;
+
+      const name = obj["事業所・施設名"] || obj["施設名"] || obj["名称"] || obj["name"] || "";
+      if (!name) return;
+
+      const addressVal = obj["所在地"] || obj["住所"] || existing?.address || "";
+      const rawArea = obj["主担当エリア"] || obj["エリア"] || "";
+      let areaVal = rawArea;
+      if (!areaVal && addressVal) {
+        areaVal = detectHoukatsuFromAddress(addressVal);
+      }
+      if (!areaVal && existing?.area) {
+        areaVal = existing.area;
+      }
+      if (!activeAreas.includes(areaVal)) {
+        areaVal = activeAreas[0];
+      }
+
+      const customData = existing && existing.customData ? { ...existing.customData } : {};
+      delete customData.openSchedule;
+
+      const csvMin = parseManYenNumber(obj["月額費用_最低(万円)"] ?? obj["月額費用（最低）"] ?? obj["最低月額費用"]);
+      const csvMax = parseManYenNumber(obj["月額費用_最高(万円)"] ?? obj["月額費用（最高）"] ?? obj["最高月額費用"]);
+      if (csvMin !== null) customData[MONTHLY_FEE_MIN_KEY] = csvMin;
+      if (csvMax !== null) customData[MONTHLY_FEE_MAX_KEY] = csvMax;
+      const autoBand = detectCostBandFromRange(getMonthlyFeeRangeForItem({ ...existing, customData }));
+      if (autoBand) customData.costBand = autoBand;
+
+      (schema.formFields || []).filter(f => !isWeekdayOrOpenScheduleItem(f) && !(excludeMedCare && isMedicalCareField(f))).forEach(f => {
+        if (isMinMaxManYenField(f)) return;
+        const cleanLbl = formatSchemaLabel(f.label);
+        const rawCell = obj[cleanLbl] ?? obj[f.label] ?? obj[f.key] ?? "";
+        if (isMedicalCareField(f)) {
+          const freeCell = obj[`${cleanLbl}（その他自由記入）`] ?? obj[`${f.label}（その他自由記入）`] ?? "";
+          const tokens = parseMedicalCareTokens(rawCell);
+          const freeFromCell = String(freeCell || "").trim();
+          const freeFromMain = parseMedicalCareFreeText(rawCell);
+          const combinedFree = Array.from(new Set([freeFromCell, freeFromMain].filter(Boolean))).join("、");
+
+          if (String(rawCell).trim() !== "" || freeFromCell !== "") {
+            customData[MEDICAL_CARE_FIELD_KEY] = tokens;
+            if (combinedFree) {
+              customData[MEDICAL_CARE_FREE_KEY] = combinedFree;
+            } else if (/その他/.test(String(rawCell))) {
+              customData[MEDICAL_CARE_FREE_KEY] = MEDICAL_CARE_OTHER_LABEL;
+            } else {
+              delete customData[MEDICAL_CARE_FREE_KEY];
+            }
+          }
+        } else if (f.type === "checkboxes") {
+          if (String(rawCell).trim() !== "") {
+            const parts = String(rawCell).split(/[;；、,]+/).map(s => s.trim()).filter(Boolean);
+            customData[f.key] = expandLegacyValues(parts);
+          }
+          if (f.key === "departments" || f.key === "department" || String(f.label || "").includes("診療科目")) {
+            const freeKey = f.freeTextKey || getDepartmentCustomKey(f.key);
+            const freeVal = obj[`${cleanLbl}（自由記入）`] ?? obj[`${f.label}（自由記入）`] ?? "";
+            if (String(freeVal).trim() !== "") {
+              customData[freeKey] = String(freeVal).trim();
+              if (!Array.isArray(customData[f.key])) customData[f.key] = [];
+              parseDepartmentTokens(freeVal).forEach(t => {
+                if (!customData[f.key].includes(t)) customData[f.key].push(t);
+              });
+            }
+          }
+        } else {
+          if (String(rawCell).trim() !== "") {
+            customData[f.key] = String(rawCell).trim();
+          }
+        }
+      });
+
+      const favRaw = (obj["お気に入り"] || "").toLowerCase();
+      const favorite = favRaw ? ["1", "true", "yes", "★", "済"].includes(favRaw) : Boolean(existing?.favorite);
+
+      const record = {
+        id: existing ? existing.id : (rawId || generateAutoId(idx)),
+        serviceType: getCanonicalServiceId(obj["サービス種別"] || existing?.serviceType || schema.serviceId),
+        name,
+        corp: obj["運営法人名"] ?? obj["法人名"] ?? existing?.corp ?? "",
+        code: obj["事業所番号"] ?? existing?.code ?? "",
+        phone: obj["電話番号1"] ?? obj["電話番号"] ?? existing?.phone ?? "",
+        phone2: obj["電話番号2"] ?? existing?.phone2 ?? "",
+        fax: obj["FAX番号"] ?? obj["FAX"] ?? existing?.fax ?? "",
+        area: areaVal,
+        address: addressVal,
+        areaText: obj["対応エリア詳細"] ?? obj["対応エリア"] ?? existing?.areaText ?? "",
+        contact: obj["窓口担当者"] ?? existing?.contact ?? "",
+        hours: obj["営業時間"] ?? existing?.hours ?? "",
+        holidays: obj["定休日"] ?? existing?.holidays ?? "",
+        homepage: obj["ホームページURL"] ?? obj["HP"] ?? existing?.homepage ?? "",
+        memo: obj["ケアマネ共有メモ"] ?? obj["備考"] ?? existing?.memo ?? "",
+        photos: existing?.photos || [],
+        attachments: existing?.attachments || [],
+        customData,
+        clinicSchedule: isClinicScheduleService(schema.serviceId)
+          ? buildClinicScheduleFromCsvRow(obj, existing?.clinicSchedule || null)
+          : (existing?.clinicSchedule || null),
+        favorite,
+        updatedAt: obj["更新日"] || today
+      };
+
+      if (existingIdx >= 0) {
+        allFacilities[existingIdx] = record;
+        updated++;
       } else {
         allFacilities.unshift(record);
+        added++;
       }
     });
 
-    const count = parsedCsvRows.length;
-    parsedCsvRows = [];
     document.getElementById("csvModal").classList.add("hidden");
-    initSidebarFilters(window.PAGE_SCHEMA);
+    initSidebarFilters(schema);
     applyFilters();
     await saveToCloud();
-    showToast(`${count} 件のCSVデータを一括取り込みしました`);
+    showToast(`CSV取り込み完了（新規 ${added}件 / 更新 ${updated}件）`);
   }
 
-  // =========================================================================
-  // 一括削除機能
-  // =========================================================================
   function openBulkDeleteModal() {
-    const list = getServiceFacilities();
-    const container = document.getElementById("bulkDeleteList");
-    if (list.length === 0) {
-      container.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">登録されているデータがありません</div>`;
+    const listEl = document.getElementById("bulkDeleteList");
+    const targets = getServiceFacilities();
+    if (!targets.length) {
+      listEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">削除可能なデータがありません</div>`;
     } else {
-      container.innerHTML = list.map(item => `
-        <label class="flex items-center justify-between gap-2 py-2.5 px-2 hover:bg-rose-50/50 rounded-lg cursor-pointer">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <input type="checkbox" class="bulk-del-cb w-4 h-4 rounded text-rose-600 shrink-0" value="${escapeHtml(item.id)}" />
+      listEl.innerHTML = targets.map(item => `
+        <label class="flex items-center justify-between gap-3 py-2.5 px-2 hover:bg-rose-50/50 rounded-lg cursor-pointer">
+          <div class="flex items-center gap-3 min-w-0">
+            <input type="checkbox" class="bulk-del-cb w-4 h-4 rounded text-rose-600" value="${item.id}" onchange="window.__updateBulkDeleteCount()" />
             <div class="min-w-0">
-              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name)}</div>
-              <div class="text-[11px] text-slate-500 truncate">${escapeHtml(normalizeItemArea(item) || "-")} / ${escapeHtml(item.address || "住所未登録")}</div>
+              <div class="text-sm font-bold text-slate-800 truncate">${escapeHtml(item.name)}</div>
+              <div class="text-xs text-slate-500 truncate">${escapeHtml(normalizeItemArea(item) || "-")} / ${escapeHtml(item.phone || "-")}</div>
             </div>
           </div>
           <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(item.updatedAt || "")}</span>
         </label>
       `).join("");
     }
-
-    container.querySelectorAll(".bulk-del-cb").forEach(cb => {
-      cb.onchange = updateBulkSelectedCount;
-    });
-    updateBulkSelectedCount();
+    updateBulkDeleteCount();
     document.getElementById("bulkDeleteModal").classList.remove("hidden");
   }
 
   function toggleBulkCheckboxes(mode) {
-    const filteredIds = new Set(getFilteredTargetFacilities().map(x => x.id));
+    const filteredIds = new Set(getFilteredTargetFacilities().map(f => f.id));
     document.querySelectorAll(".bulk-del-cb").forEach(cb => {
       if (mode === "all") cb.checked = true;
       else if (mode === "none") cb.checked = false;
       else if (mode === "filtered") cb.checked = filteredIds.has(cb.value);
     });
-    updateBulkSelectedCount();
+    updateBulkDeleteCount();
   }
 
-  function updateBulkSelectedCount() {
+  function updateBulkDeleteCount() {
     const count = document.querySelectorAll(".bulk-del-cb:checked").length;
     document.getElementById("bulkSelectedCount").textContent = count;
     document.getElementById("executeBulkDeleteBtn").disabled = count === 0;
   }
+  window.__updateBulkDeleteCount = updateBulkDeleteCount;
 
   async function executeBulkDelete() {
     const ids = Array.from(document.querySelectorAll(".bulk-del-cb:checked")).map(cb => cb.value);
-    if (ids.length === 0) return;
-    if (!confirm(`選択した ${ids.length} 件の事業所データを完全に削除しますか？\n（この操作は元に戻せません）`)) return;
-
+    if (!ids.length) return;
+    if (!confirm(`選択した ${ids.length} 件の事業所を完全に削除しますか？`)) return;
     const idSet = new Set(ids);
     allFacilities = allFacilities.filter(f => !idSet.has(f.id));
+    if (currentDetailId && idSet.has(currentDetailId)) closeDetailModal(true);
     document.getElementById("bulkDeleteModal").classList.add("hidden");
     initSidebarFilters(window.PAGE_SCHEMA);
     applyFilters();
     await saveToCloud();
-    showToast(`${ids.length} 件のデータを一括削除しました`);
+    showToast(`${ids.length} 件を削除しました`);
   }
 
-  window.__toggleFav = async id => {
-    const item = allFacilities.find(f => f.id === id);
-    if (!item) return;
-    item.favorite = !item.favorite;
-    applyFilters();
-    if (currentDetailId === id) {
-      renderDetailModal(id, false);
-    }
-    await saveToCloud();
-  };
-
-  window.__editItem = id => openFormModal(id);
-
-  window.__deleteItem = async id => {
-    if (!confirm("この事業所データを削除しますか？")) return;
-    allFacilities = allFacilities.filter(f => f.id !== id);
-    if (currentDetailId === id) {
-      closeDetailModal(true);
-    }
-    initSidebarFilters(window.PAGE_SCHEMA);
-    applyFilters();
-    await saveToCloud();
-    showToast("削除しました");
-  };
-
   function showToast(msg) {
+    const box = document.getElementById("toastContainer");
     const el = document.createElement("div");
-    el.className = "bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium";
+    el.className = "bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg";
     el.textContent = msg;
-    document.getElementById("toastContainer").appendChild(el);
-    setTimeout(() => el.remove(), 3000);
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
   }
 
   function escapeHtml(s) {
-    return s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   }
 })();
