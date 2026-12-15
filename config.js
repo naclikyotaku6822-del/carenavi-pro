@@ -5,7 +5,7 @@
 // =========================================================================
 (function () {
   const GAS_API_URL =
-    "https://script.google.com/macros/s/AKfycbzg42vJ0q8-7kY7yL3w3f2d0M5x3d4K5e6F7g8H9i0J1k2L3m4N5o6P7q8R9s0T1u2V3w4X5y6Z7a8B9c0/exec";
+    "https://script.google.com/macros/s/AKfycbw6E2nuGsNkNoCXZ4zxiGgVpcjsYtoD-6_YzZnlLYDdVFYLIwOB1h-LdeNOMqtJ9Bga9g/exec";
 
   const AREAS = [
     "片淵・長崎",
