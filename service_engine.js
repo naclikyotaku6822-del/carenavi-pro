@@ -1,4 +1,4 @@
-/* service_engine.js（前半） */
+/* service_engine.js（完全版） */
 (() => {
   "use strict";
 
@@ -346,7 +346,7 @@
     });
     return Array.from(new Set(notes)).join("、");
   }
-  /* service_engine.js（後半） */
+
   function getCanonicalServiceId(rawId) {
     const s = String(rawId || "").trim();
     if (!s) return "";
@@ -628,10 +628,12 @@
 
   window.__handleBrokenImage = (imgEl) => {
     if (!imgEl || imgEl.dataset.fallbackApplied === "1") return;
-    const curSrc = String(imgEl.getAttribute("src") || "");
+    const curSrc = String(imgEl.getAttribute("src") || "").trim();
+    if (!curSrc || curSrc === TRANSPARENT_PLACEHOLDER_GIF) return;
     const m = curSrc.match(/(?:\/d\/|[?&]id=|googleusercontent\.com\/d\/)([a-zA-Z0-9_-]+)/);
     if (m && m[1] && !curSrc.includes("export=view")) {
       imgEl.dataset.fallbackApplied = "1";
+      imgEl.classList.remove("opacity-30");
       imgEl.src = `https://drive.google.com/uc?export=view&id=${m[1]}`;
       return;
     }
@@ -2186,7 +2188,7 @@
           <button type="button" id="lightboxPrevBtn" class="absolute left-4 z-10 w-11 h-11 rounded-full bg-white/20 hover:bg-white/40 text-white flex items-center justify-center">
             <i class="fa-solid fa-chevron-left text-lg"></i>
           </button>
-          <img id="lightboxImg" src="" alt="拡大写真" onerror="window.__handleBrokenImage(this)" class="max-w-full max-h-[82vh] object-contain rounded-lg shadow-2xl" />
+          <img id="lightboxImg" alt="拡大写真" onerror="window.__handleBrokenImage(this)" class="max-w-full max-h-[82vh] object-contain rounded-lg shadow-2xl opacity-100" />
           <button type="button" id="lightboxNextBtn" class="absolute right-4 z-10 w-11 h-11 rounded-full bg-white/20 hover:bg-white/40 text-white flex items-center justify-center">
             <i class="fa-solid fa-chevron-right text-lg"></i>
           </button>
@@ -2584,6 +2586,7 @@
     if (!cur) return;
     const imgEl = document.getElementById("lightboxImg");
     imgEl.dataset.fallbackApplied = "0";
+    imgEl.classList.remove("opacity-30");
     document.getElementById("lightboxCounter").textContent = `${lightboxState.index + 1} / ${lightboxState.photos.length}`;
     document.getElementById("lightboxTitle").textContent = lightboxState.title;
     imgEl.src = normalizeDisplayImageUrl(cur.url || cur.dataUrl || "");
